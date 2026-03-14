@@ -11,7 +11,7 @@
 
 <!-- Animated Typing SVG -->
 <a href="https://github.com/inbharatai/SahaayakSeva">
-<img src="https://readme-typing-svg.demolab.com?font=Fira+Code&weight=600&size=22&pause=1000&color=059669&center=true&vCenter=true&repeat=true&width=900&height=45&lines=AI+Field+Assistant+for+India's+Anganwadi+Workers" alt="Typing SVG" />
+<img src="https://readme-typing-svg.demolab.com?font=Fira+Code&weight=600&size=22&pause=1000&color=059669&center=true&vCenter=true&repeat=true&width=1000&height=50&lines=AI+Field+Assistant+for+India's+Anganwadi+Workers" alt="Typing SVG" />
 </a>
 
 <br/><br/>
@@ -29,7 +29,7 @@
 ![FastAPI](https://img.shields.io/badge/FastAPI-009688?style=flat-square&logo=fastapi&logoColor=white)
 ![Next.js](https://img.shields.io/badge/Next.js_14-000000?style=flat-square&logo=next.js&logoColor=white)
 ![React](https://img.shields.io/badge/React_18-61DAFB?style=flat-square&logo=react&logoColor=black)
-![GPT-4o](https://img.shields.io/badge/GPT--4o--mini-412991?style=flat-square&logo=openai&logoColor=white)
+![GPT](https://img.shields.io/badge/GPT-412991?style=flat-square&logo=openai&logoColor=white)
 ![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=flat-square&logo=typescript&logoColor=white)
 ![SQLite](https://img.shields.io/badge/SQLite-003B57?style=flat-square&logo=sqlite&logoColor=white)
 ![Tailwind](https://img.shields.io/badge/Tailwind_CSS-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white)
@@ -84,8 +84,8 @@ Powered by GPT and Claude -- child/mother tracking, notes, reminders, reports, n
 |:--------|:------------|:------------|
 | **Child Growth Monitoring** | WHO weight-for-age classification for children 0-72 months | Auto-alerts for underweight children; visual AI screening from photos |
 | **Maternal Health Tracking** | Risk assessment for pregnant and lactating mothers | Flags high-risk pregnancies based on age, history, and checkup frequency |
-| **AI Chat Assistant** | Context-aware Q&A on health, nutrition, and government programs | GPT-4o-mini with persistent memory across sessions |
-| **Document Scanner** | Extract text from Aadhaar, ration cards, health records | Tesseract OCR (10 languages) + GPT-4o Vision for field identification |
+| **AI Chat Assistant** | Context-aware Q&A on health, nutrition, and government programs | GPT with persistent memory across sessions |
+| **Document Scanner** | Extract text from Aadhaar, ration cards, health records | Tesseract OCR (10 languages) + GPT Vision for field identification |
 | **Government Schemes** | Six major schemes: POSHAN, PMMVY, JSY, PMAY, ICDS, JSSK | AI-enriched search using live `.gov.in` web results |
 | **Nutrition Advisor** | Tailored dietary guidance by category | Covers infants, toddlers, pregnant, and lactating mothers; vegetarian options |
 | **News Feed** | Dual-tab feed: general news and government Seva notifications | Multilingual, state-aware, scored by trust, freshness, and locality |
@@ -145,8 +145,7 @@ Powered by GPT and Claude -- child/mother tracking, notes, reminders, reports, n
 | Decision | Reason |
 |:---------|:-------|
 | **No ORM** | Intentional raw SQLite for minimal dependencies and full control |
-| **AI via `utils/ai.py`** | All AI calls go through a single module -- routers never import OpenAI directly |
-| **Graceful Degradation** | Every AI feature returns a human-readable fallback when API keys are missing |
+| **AI via `utils/ai.py`** | All AI calls go through a single module -- routers never import AI clients directly |
 | **WHO Growth Engine** | Built-in weight-for-age classification using official WHO reference data |
 | **Parameterized Queries** | All SQL uses parameterized inputs -- no string interpolation, ever |
 
@@ -178,7 +177,7 @@ SahaayakSeva/
 |   |   +-- voice.py               # STT + TTS + voice Q&A
 |   |   +-- news.py                # Multilingual news feed
 |   +-- utils/
-|       +-- ai.py                  # OpenAI client, vision, safety
+|       +-- ai.py                  # AI client, vision, safety
 |       +-- growth.py              # WHO growth classification logic
 |       +-- audit.py               # Action audit logging
 |       +-- news_router.py         # News scoring, caching, fallback
@@ -267,7 +266,7 @@ git clone https://github.com/inbharatai/SahaayakSeva.git && cd SahaayakSeva
 cd backend
 python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
-cp .env.example .env                                 # then add your OPENAI_API_KEY
+cp .env.example .env                                 # then add your API keys
 
 # 3. Frontend (new terminal)
 cd frontend && npm install
@@ -328,8 +327,8 @@ cd frontend && npm run dev
 ![JWT](https://img.shields.io/badge/JWT-000000?style=for-the-badge&logo=jsonwebtokens&logoColor=white)
 
 ### AI and ML
-![OpenAI](https://img.shields.io/badge/GPT--4o--mini-412991?style=for-the-badge&logo=openai&logoColor=white)
-![Whisper](https://img.shields.io/badge/Whisper_(STT)-FF6F00?style=for-the-badge&logo=openai&logoColor=white)
+![GPT](https://img.shields.io/badge/GPT-412991?style=for-the-badge&logo=openai&logoColor=white)
+![Whisper](https://img.shields.io/badge/Whisper_(STT)-FF6F00?style=for-the-badge)
 ![Tesseract](https://img.shields.io/badge/Tesseract_OCR-4285F4?style=for-the-badge&logo=google&logoColor=white)
 ![Vosk](https://img.shields.io/badge/Vosk_(STT)-FF4444?style=for-the-badge)
 
@@ -398,7 +397,7 @@ cd frontend && npm run dev
 | **Nutrition** | Nutrition | `POST /api/nutrition/advice` &middot; `GET .../categories` &middot; `GET .../quick-guides` | AI nutrition advice with quick guides |
 | **Schemes** | Schemes | `GET /api/schemes/` &middot; `POST .../query` &middot; `GET .../{id}` | Government scheme lookup with AI-enriched web search |
 | **Reports** | Reports | `GET/POST /api/reports/` &middot; `GET/POST/PUT/DELETE .../visits` &middot; `GET .../dashboard` | Field visits, report generation, dashboard statistics |
-| **OCR** | Scanner | `POST /api/ocr/scan` &middot; `GET/DELETE .../documents` &middot; `POST .../reanalyze` | Document scanning with Tesseract + GPT-4o Vision analysis |
+| **OCR** | Scanner | `POST /api/ocr/scan` &middot; `GET/DELETE .../documents` &middot; `POST .../reanalyze` | Document scanning with Tesseract + GPT Vision analysis |
 | **Voice** | Voice | `POST /api/voice/transcribe` &middot; `POST .../speak` &middot; `POST .../qa` | Speech-to-text, text-to-speech, voice Q&A pipeline |
 | **Translation** | Translation | `POST /api/translation/translate` &middot; `GET .../languages` | Multilingual text translation (public -- no auth required) |
 | **News** | News | `GET /api/news/feed` &middot; `GET .../categories` &middot; `POST .../clear-cache` | State-wise categorized news with multilingual translation |
@@ -449,7 +448,7 @@ cd frontend && npm run dev
 
 | Variable | Required | Purpose |
 |:---------|:--------:|:--------|
-| `OPENAI_API_KEY` | For AI | Chat, vision, translation, nutrition advice |
+| `API_KEY` | For AI | Chat, vision, translation, nutrition advice |
 | `SERPER_API_KEY` | No | Live web search for schemes and news |
 | `SUPABASE_URL` | No | User authentication |
 | `SUPABASE_ANON_KEY` | No | User authentication |
@@ -465,7 +464,7 @@ cd frontend && npm run dev
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | No | Supabase anonymous key |
 
 > [!IMPORTANT]
-> **Without `OPENAI_API_KEY`:** Child/mother tracking, notes, reminders, reports, nutrition guides, and the scheme database remain fully functional. Only AI chat, vision analysis, and AI-powered translations require this key.
+> **Without an AI API key:** Child/mother tracking, notes, reminders, reports, nutrition guides, and the scheme database remain fully functional. Only AI chat, vision analysis, and AI-powered translations require an API key.
 
 </details>
 
@@ -530,7 +529,7 @@ This project is licensed under the **MIT License** -- see the [LICENSE](LICENSE)
 ![FastAPI](https://img.shields.io/badge/FastAPI-009688?style=flat-square&logo=fastapi&logoColor=white)
 ![Next.js](https://img.shields.io/badge/Next.js-000000?style=flat-square&logo=next.js&logoColor=white)
 ![React](https://img.shields.io/badge/React-61DAFB?style=flat-square&logo=react&logoColor=black)
-![OpenAI](https://img.shields.io/badge/OpenAI-412991?style=flat-square&logo=openai&logoColor=white)
+![GPT](https://img.shields.io/badge/GPT-412991?style=flat-square&logo=openai&logoColor=white)
 ![SQLite](https://img.shields.io/badge/SQLite-003B57?style=flat-square&logo=sqlite&logoColor=white)
 ![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=flat-square&logo=typescript&logoColor=white)
 ![Tailwind](https://img.shields.io/badge/Tailwind-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white)
