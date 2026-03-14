@@ -49,7 +49,7 @@
 
 ## What is Sahaayak Seva?
 
-**Sahaayak Seva** (&#2360;&#2361;&#2366;&#2351;&#2325; &#2360;&#2375;&#2357;&#2366; -- *"Helpful Service"* in Hindi) is an AI-powered field assistant designed for **India's 1.4 million Anganwadi workers**. It combines child growth monitoring, maternal health tracking, AI chat, voice I/O, document scanning, government scheme lookup, nutrition guidance, and multilingual news into one offline-capable PWA -- built for low-bandwidth, high-impact environments across **13 Indian languages**.
+**Sahaayak Seva** (&#2360;&#2361;&#2366;&#2351;&#2325; &#2360;&#2375;&#2357;&#2366; -- *"Helpful Service"* in Hindi) is an AI-powered field assistant designed for **India's 1.4 million Anganwadi workers**. It combines child growth monitoring, maternal health tracking, AI chat, voice I/O, document scanning, government scheme lookup, nutrition guidance, and multilingual news -- built for low-bandwidth, high-impact environments across **13 Indian languages**.
 
 <div align="center">
 
@@ -57,7 +57,7 @@
 
 </div>
 
-Powered by GPT and Claude -- child/mother tracking, notes, reminders, reports, offline nutrition guides, and the scheme database work fully without any API key.
+Powered by GPT and Claude -- child/mother tracking, notes, reminders, reports, nutrition guides, and the scheme database work fully without any API key.
 
 <br/>
 
@@ -76,7 +76,7 @@ Powered by GPT and Claude -- child/mother tracking, notes, reminders, reports, o
 <br/>
 
 <details>
-<summary><b>Full Feature List -- 13 capabilities (click to expand)</b></summary>
+<summary><b>Full Feature List -- 12 capabilities (click to expand)</b></summary>
 
 <br/>
 
@@ -91,9 +91,8 @@ Powered by GPT and Claude -- child/mother tracking, notes, reminders, reports, o
 | **News Feed** | Dual-tab feed: general news and government Seva notifications | Multilingual, state-aware, scored by trust, freshness, and locality |
 | **Voice I/O** | Speech-to-text and text-to-speech for hands-free operation | Whisper / VOSK (STT) and gTTS / Piper (TTS) |
 | **Translation** | Full UI and content translation across 13 Indian languages | Three modes: literal, natural, and formal |
-| **Notes and Reminders** | Field notes with browser notifications and iCalendar export | Searchable, shareable, offline-capable |
+| **Notes and Reminders** | Field notes with browser notifications and iCalendar export | Searchable, shareable |
 | **Reports and Visits** | Log field visits, generate reports, view dashboard statistics | Aggregate views for supervisors and auditors |
-| **Offline / PWA** | Queue actions offline, auto-sync on reconnect | Service worker caching and push notifications; installable on any device |
 | **WhatsApp Sharing** | Share notes, reports, and scanned documents | Native share sheet integration and WhatsApp click-to-chat |
 
 </details>
@@ -171,7 +170,7 @@ SahaayakSeva/
 |   |   +-- children.py            # Child CRUD + growth + visual screening
 |   |   +-- mothers.py             # Mother CRUD + risk + visual screening
 |   |   +-- notes.py               # Notes + reminders + iCal export
-|   |   +-- nutrition.py           # AI nutrition advice + offline guides
+|   |   +-- nutrition.py           # AI nutrition advice + guides
 |   |   +-- schemes.py             # Government scheme lookup + web search
 |   |   +-- reports.py             # Visits + reports + dashboard stats
 |   |   +-- ocr.py                 # Document scan + AI analysis
@@ -189,8 +188,6 @@ SahaayakSeva/
 |   +-- next.config.js             # Standalone output, strict mode
 |   +-- tailwind.config.js         # Custom seva color theme
 |   +-- public/
-|   |   +-- manifest.json          # PWA manifest
-|   |   +-- sw.js                  # Service worker
 |   |   +-- icons/                 # App icons (192, 512)
 |   +-- src/
 |       +-- app/
@@ -209,7 +206,7 @@ SahaayakSeva/
 |       |   +-- settings/          # App settings
 |       +-- components/            # Reusable UI components
 |       +-- hooks/                 # Custom React hooks
-|       +-- lib/                   # API client, i18n, sharing, offline
+|       +-- lib/                   # API client, i18n, sharing
 |       +-- locales/               # 13 language translation files
 |
 +-- scripts/                       # Utility and deployment scripts
@@ -334,7 +331,7 @@ cd frontend && npm run dev
 ![OpenAI](https://img.shields.io/badge/GPT--4o--mini-412991?style=for-the-badge&logo=openai&logoColor=white)
 ![Whisper](https://img.shields.io/badge/Whisper_(STT)-FF6F00?style=for-the-badge&logo=openai&logoColor=white)
 ![Tesseract](https://img.shields.io/badge/Tesseract_OCR-4285F4?style=for-the-badge&logo=google&logoColor=white)
-![Vosk](https://img.shields.io/badge/Vosk_(Offline)-FF4444?style=for-the-badge)
+![Vosk](https://img.shields.io/badge/Vosk_(STT)-FF4444?style=for-the-badge)
 
 </div>
 
@@ -398,7 +395,7 @@ cd frontend && npm run dev
 | **Mothers** | Mothers | `GET/POST/PUT/DELETE /api/mothers/` &middot; `POST .../visual-screening` &middot; `GET .../alerts/active` | Mother registration, risk assessment, high-risk alerts |
 | **Notes** | Notes | `GET/POST/PUT/DELETE /api/notes/` &middot; `POST .../summarize` | Field notes with AI summarization and full-text search |
 | **Reminders** | Reminders | `GET/POST/PUT/DELETE /api/notes/reminders` &middot; `GET .../ical` &middot; `POST .../check` | Scheduled reminders with push notifications and iCal export |
-| **Nutrition** | Nutrition | `POST /api/nutrition/advice` &middot; `GET .../categories` &middot; `GET .../quick-guides` | AI nutrition advice with offline-ready quick guides |
+| **Nutrition** | Nutrition | `POST /api/nutrition/advice` &middot; `GET .../categories` &middot; `GET .../quick-guides` | AI nutrition advice with quick guides |
 | **Schemes** | Schemes | `GET /api/schemes/` &middot; `POST .../query` &middot; `GET .../{id}` | Government scheme lookup with AI-enriched web search |
 | **Reports** | Reports | `GET/POST /api/reports/` &middot; `GET/POST/PUT/DELETE .../visits` &middot; `GET .../dashboard` | Field visits, report generation, dashboard statistics |
 | **OCR** | Scanner | `POST /api/ocr/scan` &middot; `GET/DELETE .../documents` &middot; `POST .../reanalyze` | Document scanning with Tesseract + GPT-4o Vision analysis |
@@ -468,7 +465,7 @@ cd frontend && npm run dev
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | No | Supabase anonymous key |
 
 > [!IMPORTANT]
-> **Without `OPENAI_API_KEY`:** Child/mother tracking, notes, reminders, reports, offline nutrition guides, and the scheme database remain fully functional. Only AI chat, vision analysis, and AI-powered translations require this key.
+> **Without `OPENAI_API_KEY`:** Child/mother tracking, notes, reminders, reports, nutrition guides, and the scheme database remain fully functional. Only AI chat, vision analysis, and AI-powered translations require this key.
 
 </details>
 
