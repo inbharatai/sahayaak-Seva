@@ -174,7 +174,7 @@ export const notesAPI = {
 // Voice
 export const voiceAPI = {
   transcribe: (file: File) => uploadFile<{ text: string }>('/api/voice/transcribe', file),
-  speak: (text: string) => request(`/api/voice/speak?text=${encodeURIComponent(text)}`, { method: 'POST' }),
+  speak: (text: string, lang: string = 'en') => request(`/api/voice/speak?text=${encodeURIComponent(text)}&lang=${lang}`, { method: 'POST' }),
   ask: (file: File) => uploadFile<{ question?: string; answer: string }>('/api/voice/ask', file),
 };
 

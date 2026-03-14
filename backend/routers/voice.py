@@ -90,11 +90,20 @@ async def transcribe_audio(file: UploadFile = File(...)):
         return {"text": "", "engine": "none", "error": "Neither Whisper API nor VOSK available"}
 
 
+_GTTS_LANG_MAP = {
+    "en": "en", "hi": "hi", "bn": "bn", "ta": "ta", "te": "te",
+    "mr": "mr", "gu": "gu", "kn": "kn", "ml": "ml", "pa": "pa",
+    "ur": "ur", "as": "as", "or": "or",
+}
+
+
 @router.post("/speak")
-async def text_to_speech(text: str):
+async def text_to_speech(text: str, lang: str = "en"):
     """Convert text to speech using Piper TTS or gTTS fallback."""
     if not text or len(text) > 5000:
         raise HTTPException(status_code=400, detail="Text must be 1-5000 characters")
+
+    tts_lang = _GTTS_LANG_MAP.get(lang, "en")
 
     # Try gTTS (more reliable cross-platform)
     try:
@@ -102,7 +111,7 @@ async def text_to_speech(text: str):
         import base64
         import io
 
-        tts = gTTS(text=text, lang="en")
+        tts = gTTS(text=text, lang=tts_lang)
         buffer = io.BytesIO()
         tts.write_to_fp(buffer)
         buffer.seek(0)
