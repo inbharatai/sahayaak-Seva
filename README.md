@@ -16,6 +16,11 @@
 
 <br/><br/>
 
+<!-- Built with Claude Code -->
+[![Built with Claude Code](https://img.shields.io/badge/Built_with-Claude_Code-6B4FBB?style=for-the-badge&logo=anthropic&logoColor=white)](https://claude.ai/claude-code)
+
+<br/>
+
 <!-- Badge Row 1 -->
 [![Version](https://img.shields.io/badge/v1.0.0-059669?style=for-the-badge&label=version)](https://github.com/inbharatai/SahaayakSeva/releases)
 [![Build](https://img.shields.io/badge/passing-047857?style=for-the-badge&logo=github-actions&logoColor=white&label=build)]()
