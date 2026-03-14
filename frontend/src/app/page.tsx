@@ -1,0 +1,375 @@
+'use client';
+
+import Link from 'next/link';
+import { Manrope, Playfair_Display } from 'next/font/google';
+import {
+  ArrowRight,
+  AudioLines,
+  BadgeCheck,
+  BellRing,
+  FileScan,
+  HeartHandshake,
+  Languages,
+  MapPinned,
+  ShieldCheck,
+  Smartphone,
+  Sparkles,
+  Stethoscope,
+} from 'lucide-react';
+import { useTranslation } from '@/lib/i18n';
+import { useInView } from '@/hooks/useInView';
+import { DeviceMockup, FieldWorkIllustration } from '@/components/Illustrations';
+import LanguageSelector from '@/components/LanguageSelector';
+
+const headingFont = Playfair_Display({
+  subsets: ['latin'],
+  weight: ['600', '700', '800'],
+});
+
+const bodyFont = Manrope({
+  subsets: ['latin'],
+  weight: ['400', '500', '600', '700', '800'],
+});
+
+const trustStats = [
+  { valueKey: 'trust_languages_value', labelKey: 'trust_languages_label' },
+  { valueKey: 'trust_schemes_value', labelKey: 'trust_schemes_label' },
+  { valueKey: 'trust_mobile_value', labelKey: 'trust_mobile_label' },
+  { valueKey: 'trust_workflows_value', labelKey: 'trust_workflows_label' },
+];
+
+const highlights = [
+  { titleKey: 'pill_voice', icon: AudioLines },
+  { titleKey: 'pill_gov', icon: ShieldCheck },
+  { titleKey: 'pill_mobile', icon: Smartphone },
+  { titleKey: 'pill_multilingual', icon: Languages },
+];
+
+const featureCards = [
+  {
+    titleKey: 'feature_ai_title',
+    descKey: 'feature_ai_desc',
+    icon: Sparkles,
+    accent: 'from-[#ffedd5] via-white to-[#fff7ed]',
+    ring: 'ring-[#f59e0b]/20',
+    iconColor: 'text-[#ea580c]',
+  },
+  {
+    titleKey: 'feature_growth_title',
+    descKey: 'feature_growth_desc',
+    icon: Stethoscope,
+    accent: 'from-[#dcfce7] via-white to-[#f0fdf4]',
+    ring: 'ring-[#16a34a]/20',
+    iconColor: 'text-[#15803d]',
+  },
+  {
+    titleKey: 'feature_docs_title',
+    descKey: 'feature_docs_desc',
+    icon: FileScan,
+    accent: 'from-[#dbeafe] via-white to-[#eff6ff]',
+    ring: 'ring-[#2563eb]/20',
+    iconColor: 'text-[#1d4ed8]',
+  },
+  {
+    titleKey: 'feature_reminders_title',
+    descKey: 'feature_reminders_desc',
+    icon: BellRing,
+    accent: 'from-[#ecfccb] via-white to-[#f7fee7]',
+    ring: 'ring-[#65a30d]/20',
+    iconColor: 'text-[#4d7c0f]',
+  },
+  {
+    titleKey: 'feature_scheme_title',
+    descKey: 'feature_scheme_desc',
+    icon: MapPinned,
+    accent: 'from-[#ede9fe] via-white to-[#f5f3ff]',
+    ring: 'ring-[#4338ca]/20',
+    iconColor: 'text-[#3730a3]',
+  },
+  {
+    titleKey: 'feature_field_title',
+    descKey: 'feature_field_desc',
+    icon: HeartHandshake,
+    accent: 'from-[#fee2e2] via-white to-[#fff1f2]',
+    ring: 'ring-[#dc2626]/20',
+    iconColor: 'text-[#be123c]',
+  },
+];
+
+const workflow = [
+  { step: '01', titleKey: 'workflow_1_title', descKey: 'workflow_1_desc' },
+  { step: '02', titleKey: 'workflow_2_title', descKey: 'workflow_2_desc' },
+  { step: '03', titleKey: 'workflow_3_title', descKey: 'workflow_3_desc' },
+];
+
+const promises = [
+  'promise_1',
+  'promise_2',
+  'promise_3',
+  'promise_4',
+];
+
+export default function Home() {
+  const { t } = useTranslation();
+  const { ref: featuresRef, isInView: featuresInView } = useInView({ once: true, threshold: 0.1 });
+  const { ref: workflowRef, isInView: workflowInView } = useInView({ once: true, threshold: 0.1 });
+  const { ref: storyRef, isInView: storyInView } = useInView({ once: true, threshold: 0.1 });
+  const { ref: mobileRef, isInView: mobileInView } = useInView({ once: true, threshold: 0.1 });
+  const { ref: ctaRef, isInView: ctaInView } = useInView({ once: true, threshold: 0.1 });
+
+  return (
+    <div className={`${bodyFont.className} landing-shell min-h-screen overflow-hidden bg-[#fffaf3] text-slate-900`}>
+      <div className="tricolor-mesh pointer-events-none absolute inset-0 opacity-90" />
+      <div className="pointer-events-none absolute inset-x-0 top-0 h-[520px] bg-[radial-gradient(circle_at_top,rgba(255,153,51,0.18),transparent_40%),radial-gradient(circle_at_85%_15%,rgba(6,78,59,0.16),transparent_26%),radial-gradient(circle_at_50%_55%,rgba(30,64,175,0.10),transparent_32%)]" />
+
+      <div className="relative mx-auto max-w-7xl px-4 pb-16 pt-4 sm:px-6 lg:px-8 lg:pb-24">
+        <header className="mb-8 rounded-full border border-white/70 bg-white/75 px-4 py-3 shadow-[0_16px_60px_rgba(15,23,42,0.08)] backdrop-blur md:mb-14 md:px-6 animate-fade-in-down">
+          <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+            <div className="flex items-center gap-3">
+              <svg width="44" height="44" viewBox="0 0 44 44" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="Sahaayak Seva" className="shrink-0">
+                <rect width="44" height="44" rx="12" fill="#0F0E0B"/>
+                <rect x="9" y="27" width="6" height="9" rx="2" fill="#FF9933"/>
+                <rect x="19" y="18" width="6" height="18" rx="2" fill="#E8E8E8"/>
+                <rect x="29" y="9" width="6" height="27" rx="2" fill="#22C55E"/>
+              </svg>
+              <div>
+                <div className="text-xs font-semibold uppercase tracking-[0.28em] text-[#ea580c]">{t('landing.brand_kicker')}</div>
+                <div className={`${headingFont.className} text-xl font-bold text-slate-900`}>{t('landing.hero_title')}</div>
+              </div>
+            </div>
+
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+              <div className="hidden sm:flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700">
+                <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
+                {t('landing.demo_mode')}
+              </div>
+              <div className="rounded-full border border-slate-200 bg-white/90 px-2 py-1">
+                <LanguageSelector />
+              </div>
+              <Link
+                href="/dashboard"
+                className="inline-flex items-center justify-center gap-1.5 rounded-full bg-slate-950 px-5 py-3 text-sm font-semibold text-white transition hover:bg-slate-800"
+              >
+                {t('landing.open_app')}
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+            </div>
+          </div>
+        </header>
+
+        <section className="relative grid gap-10 lg:grid-cols-[1.1fr_0.9fr] lg:items-center lg:gap-12">
+          <div className="max-w-3xl">
+            <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-orange-200 bg-white/80 px-4 py-2 text-xs font-semibold uppercase tracking-[0.22em] text-[#b45309] shadow-sm backdrop-blur animate-fade-in-down">
+              <BadgeCheck className="h-4 w-4" />
+              {t('landing.hero_badge')}
+            </div>
+
+            <h1 className={`${headingFont.className} max-w-4xl text-5xl font-semibold leading-[0.95] tracking-tight sm:text-6xl lg:text-7xl animate-fade-in-up bg-gradient-to-br from-slate-950 via-slate-800 to-[#b45309] bg-clip-text text-transparent`}>
+              {t('landing.hero_headline')}
+            </h1>
+
+            <p className="mt-6 max-w-2xl text-lg leading-8 text-slate-600 sm:text-xl animate-fade-in-up" style={{ animationDelay: '0.1s' }}>
+              {t('landing.hero_desc')}
+            </p>
+
+            <div className="mt-8 flex flex-col gap-3 sm:flex-row animate-fade-in-up" style={{ animationDelay: '0.2s' }}>
+              <Link
+                href="/dashboard"
+                className="inline-flex items-center justify-center gap-2 rounded-full bg-[linear-gradient(135deg,#ff9933_0%,#ea580c_55%,#138808_100%)] px-7 py-4 text-base font-semibold text-white shadow-[0_24px_70px_rgba(234,88,12,0.28)] transition hover:translate-y-[-1px]"
+              >
+                {t('landing.get_started')}
+                <ArrowRight className="h-4 w-4" />
+              </Link>
+              <Link
+                href="/dashboard"
+                className="inline-flex items-center justify-center gap-1.5 rounded-full border border-slate-200 bg-white/85 px-7 py-4 text-base font-semibold text-slate-900 shadow-sm transition hover:border-slate-300 hover:bg-white"
+              >
+                <span className="h-2.5 w-2.5 rounded-full bg-emerald-500 animate-pulse" />
+                {t('landing.try_without_login')}
+              </Link>
+            </div>
+
+            <div className="mt-8 flex flex-wrap gap-3 animate-fade-in-up" style={{ animationDelay: '0.3s' }}>
+              {highlights.map(({ titleKey, icon: Icon }) => (
+                <div
+                  key={titleKey}
+                  className="inline-flex items-center gap-2 rounded-full border border-white/80 bg-white/80 px-4 py-2 text-sm font-medium text-slate-700 shadow-sm backdrop-blur"
+                >
+                  <Icon className="h-4 w-4 text-[#0f766e]" />
+                  {t(`landing.${titleKey}`)}
+                </div>
+              ))}
+            </div>
+
+            <div className="mt-10 grid grid-cols-2 gap-4 sm:grid-cols-4 animate-fade-in-up" style={{ animationDelay: '0.4s' }}>
+              {trustStats.map((item) => (
+                <div key={item.valueKey} className="rounded-3xl border border-white/90 bg-white/85 p-4 shadow-[0_18px_40px_rgba(15,23,42,0.07)] backdrop-blur">
+                  <div className="text-2xl font-extrabold text-slate-950 sm:text-3xl">{t(`landing.${item.valueKey}`)}</div>
+                  <div className="mt-1 text-sm leading-5 text-slate-500">{t(`landing.${item.labelKey}`)}</div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="relative mx-auto w-full max-w-[540px] animate-fade-in-right" style={{ animationDelay: '0.2s' }}>
+            <div className="absolute -left-6 top-12 h-24 w-24 rounded-full bg-[#ff9933]/30 blur-2xl" />
+            <div className="absolute -right-6 top-32 h-28 w-28 rounded-full bg-[#138808]/25 blur-2xl" />
+            <div className="absolute bottom-6 left-1/2 h-28 w-28 -translate-x-1/2 rounded-full bg-[#1d4ed8]/20 blur-2xl" />
+
+            <div className="relative rounded-[2rem] border border-white/80 bg-[linear-gradient(180deg,rgba(255,255,255,0.95),rgba(255,255,255,0.75))] p-4 shadow-[0_30px_100px_rgba(15,23,42,0.16)] backdrop-blur-xl sm:p-5 overflow-hidden">
+              <DeviceMockup />
+            </div>
+          </div>
+        </section>
+
+        <section className="mt-10 relative rounded-[1.8rem] p-[1.5px] shadow-[0_16px_50px_rgba(15,23,42,0.12)]" style={{ background: 'linear-gradient(135deg,#FF9933 0%,#4338CA 50%,#138808 100%)' }}>
+          <div className="rounded-[1.7rem] bg-[#fffaf3] p-5 sm:p-6 flex gap-4 items-start">
+            <div className="shrink-0 rounded-2xl bg-gradient-to-br from-indigo-100 to-purple-100 p-3 mt-0.5">
+              <Sparkles className="h-5 w-5 text-indigo-600" />
+            </div>
+            <div className="flex-1 min-w-0">
+              <div className="flex items-center gap-2 mb-1.5">
+                <span className="inline-flex rounded-full bg-indigo-600 px-2.5 py-0.5 text-[10px] font-bold text-white uppercase tracking-wider">{t('common.new')}</span>
+                <h3 className="text-base font-bold text-slate-900 sm:text-lg">{t('landing.screening_strip_title')}</h3>
+              </div>
+              <p className="text-sm leading-5 text-slate-500">{t('landing.screening_strip_desc')}</p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <span className="rounded-full bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-700">{t('landing.screening_chip_1')}</span>
+                <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700">{t('landing.screening_chip_2')}</span>
+                <span className="rounded-full bg-red-50 px-2.5 py-1 text-xs font-semibold text-red-700">{t('landing.screening_chip_3')}</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section ref={storyRef} className="mt-16 grid gap-6 lg:grid-cols-[0.95fr_1.05fr] lg:items-center">
+          <div className="rounded-[2rem] border border-slate-200/80 bg-white/80 p-8 shadow-[0_24px_70px_rgba(15,23,42,0.07)] backdrop-blur">
+            <div className={`text-sm font-semibold uppercase tracking-[0.22em] text-[#b45309] ${storyInView ? 'animate-fade-in-left' : 'opacity-0'}`}>
+              {t('landing.story_kicker')}
+            </div>
+            <h2 className={`${headingFont.className} mt-3 text-3xl font-semibold tracking-tight text-slate-950 sm:text-4xl ${storyInView ? 'animate-fade-in-up' : 'opacity-0'}`} style={{ animationDelay: storyInView ? '0.1s' : '0s' }}>
+              {t('landing.story_title')}
+            </h2>
+            <p className={`mt-4 text-base leading-7 text-slate-600 sm:text-lg ${storyInView ? 'animate-fade-in-up' : 'opacity-0'}`} style={{ animationDelay: storyInView ? '0.2s' : '0s' }}>
+              {t('landing.story_desc')}
+            </p>
+
+            <div className=" mt-6 grid gap-3">
+              {promises.map((promiseKey, idx) => (
+                <div
+                  key={promiseKey}
+                  className={`flex items-start gap-3 rounded-2xl bg-slate-50 px-4 py-3 ${storyInView ? 'stagger-item in-view' : 'stagger-item'}`}
+                  style={{ animationDelay: storyInView ? `${0.3 + idx * 0.1}s` : '0s' }}
+                >
+                  <BadgeCheck className="mt-0.5 h-5 w-5 shrink-0 text-[#15803d]" />
+                  <span className="text-sm leading-6 text-slate-700 sm:text-base">{t(`landing.${promiseKey}`)}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div ref={featuresRef} className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            {featureCards.map(({ titleKey, descKey, icon: Icon, accent, ring, iconColor }, idx) => (
+              <article
+                key={titleKey}
+                className={`group rounded-[1.9rem] border border-white/80 bg-gradient-to-br ${accent} p-6 shadow-[0_18px_50px_rgba(15,23,42,0.08)] ring-1 ${ring} transition duration-300 hover:-translate-y-1 hover:shadow-[0_26px_70px_rgba(15,23,42,0.12)] ${featuresInView ? 'stagger-item in-view' : 'stagger-item'}`}
+                style={{ animationDelay: featuresInView ? `${idx * 0.1}s` : '0s' }}
+              >
+                <div className={`mb-5 inline-flex rounded-2xl bg-white/90 p-3 shadow-sm ${iconColor}`}>
+                  <Icon className="h-6 w-6" />
+                </div>
+                <h3 className="text-xl font-extrabold tracking-tight text-slate-950">{t(`landing.${titleKey}`)}</h3>
+                <p className="mt-3 text-sm leading-6 text-slate-600">{t(`landing.${descKey}`)}</p>
+              </article>
+            ))}
+          </div>
+        </section>
+
+        <section ref={workflowRef} className="mt-16 rounded-[2.25rem] border border-slate-200/80 bg-slate-950 px-6 py-8 text-white shadow-[0_30px_90px_rgba(15,23,42,0.18)] sm:px-8 sm:py-10 lg:px-10">
+          <div className="grid gap-8 lg:grid-cols-[0.9fr_1.1fr] lg:items-center">
+            <div>
+              <div className={`text-sm font-semibold uppercase tracking-[0.24em] text-orange-300 ${workflowInView ? 'animate-fade-in-down' : 'opacity-0'}`}>
+                {t('landing.workflow_kicker')}
+              </div>
+              <h2 className={`${headingFont.className} mt-3 text-3xl font-semibold tracking-tight text-white sm:text-4xl ${workflowInView ? 'animate-fade-in-up' : 'opacity-0'}`} style={{ animationDelay: workflowInView ? '0.1s' : '0s' }}>
+                {t('landing.workflow_title')}
+              </h2>
+              <p className={`mt-4 max-w-xl text-base leading-7 text-white/70 sm:text-lg ${workflowInView ? 'animate-fade-in-up' : 'opacity-0'}`} style={{ animationDelay: workflowInView ? '0.2s' : '0s' }}>
+                {t('landing.workflow_desc')}
+              </p>
+            </div>
+
+            <div className="grid gap-4 md:grid-cols-3">
+              {workflow.map((item, idx) => (
+                <div
+                  key={item.step}
+                  className={`rounded-[1.75rem] border border-white/10 bg-white/5 p-5 backdrop-blur ${workflowInView ? 'stagger-item in-view' : 'stagger-item'}`}
+                  style={{ animationDelay: workflowInView ? `${idx * 0.15}s` : '0s' }}
+                >
+                  <div className="text-sm font-semibold tracking-[0.24em] text-emerald-300">{item.step}</div>
+                  <h3 className="mt-4 text-xl font-bold text-white">{t(`landing.${item.titleKey}`)}</h3>
+                  <p className="mt-3 text-sm leading-6 text-white/70">{t(`landing.${item.descKey}`)}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        <section ref={mobileRef} className="mt-16 grid gap-6 lg:grid-cols-[1.05fr_0.95fr] lg:items-center">
+          <div className={`rounded-[2rem] border border-[#bfdbfe] bg-[linear-gradient(180deg,#eff6ff_0%,#ffffff_100%)] p-8 shadow-[0_24px_70px_rgba(37,99,235,0.10)] ${mobileInView ? 'animate-fade-in-left' : 'opacity-0'}`}>
+            <div className="inline-flex items-center gap-2 rounded-full border border-blue-200 bg-white px-4 py-2 text-xs font-semibold uppercase tracking-[0.2em] text-[#1d4ed8]">
+              <Smartphone className="h-4 w-4" />
+              {t('landing.mobile_kicker')}
+            </div>
+            <h2 className={`${headingFont.className} mt-4 text-3xl font-semibold tracking-tight text-slate-950 sm:text-4xl`}>
+              {t('landing.mobile_title')}
+            </h2>
+            <p className="mt-4 max-w-xl text-base leading-7 text-slate-600 sm:text-lg">{t('landing.mobile_desc')}</p>
+
+            <div className="mt-6 grid gap-4 sm:grid-cols-2">
+              <div className="rounded-[1.5rem] bg-white p-5 shadow-sm">
+                <div className="text-sm font-semibold uppercase tracking-[0.18em] text-[#0f766e]">{t('landing.mobile_card_1_label')}</div>
+                <div className="mt-2 text-lg font-bold text-slate-950">{t('landing.mobile_card_1_title')}</div>
+                <div className="mt-2 text-sm leading-6 text-slate-600">{t('landing.mobile_card_1_desc')}</div>
+              </div>
+              <div className="rounded-[1.5rem] bg-white p-5 shadow-sm">
+                <div className="text-sm font-semibold uppercase tracking-[0.18em] text-[#ea580c]">{t('landing.mobile_card_2_label')}</div>
+                <div className="mt-2 text-lg font-bold text-slate-950">{t('landing.mobile_card_2_title')}</div>
+                <div className="mt-2 text-sm leading-6 text-slate-600">{t('landing.mobile_card_2_desc')}</div>
+              </div>
+            </div>
+          </div>
+
+          <div className={`rounded-[2rem] border border-orange-100 bg-[linear-gradient(135deg,#fff7ed_0%,#ffffff_35%,#f0fdf4_100%)] p-8 shadow-[0_24px_70px_rgba(234,88,12,0.08)] ${mobileInView ? 'animate-fade-in-right' : 'opacity-0'}`}>
+            <div className="text-sm font-semibold uppercase tracking-[0.22em] text-[#b45309]">{t('landing.cta_kicker')}</div>
+            <h2 className={`${headingFont.className} mt-3 text-3xl font-semibold tracking-tight text-slate-950 sm:text-4xl`}>
+              {t('landing.cta_title')}
+            </h2>
+            <p className="mt-4 text-base leading-7 text-slate-600 sm:text-lg">{t('landing.cta_desc')}</p>
+
+            <div className="mt-6 flex flex-col gap-3 sm:flex-row">
+              <Link
+                href="/dashboard"
+                className="inline-flex items-center justify-center gap-2 rounded-full bg-slate-950 px-6 py-4 text-base font-semibold text-white transition hover:bg-slate-800"
+              >
+                {t('landing.cta_primary')}
+                <ArrowRight className="h-4 w-4" />
+              </Link>
+              <Link
+                href="/dashboard"
+                className="inline-flex items-center justify-center gap-1.5 rounded-full border border-emerald-300 bg-emerald-50 px-6 py-4 text-base font-semibold text-emerald-800 transition hover:bg-emerald-100"
+              >
+                <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
+                {t('landing.try_without_login')}
+              </Link>
+            </div>
+          </div>
+        </section>
+
+        <footer className="mt-16 border-t border-slate-200/80 pt-8 text-center">
+          <div className="text-xs font-medium text-slate-500 sm:text-sm">{t('landing.footer')}</div>
+        </footer>
+      </div>
+    </div>
+  );
+}

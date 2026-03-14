@@ -1,0 +1,267 @@
+from datetime import date, timedelta, datetime
+from fastapi import APIRouter, HTTPException, UploadFile, File, Form
+from fastapi import Query
+from models import MotherCreate, MotherResponse
+from database import get_db
+from utils.audit import log_action
+from utils.ai import visual_health_screening
+
+router = APIRouter(prefix="/api/mothers", tags=["Mothers"])
+
+
+@router.get("/", response_model=list[MotherResponse])
+def list_mothers(
+    limit: int = Query(default=100, ge=1, le=500),
+    offset: int = Query(default=0, ge=0),
+):
+    with get_db() as conn:
+        rows = conn.execute(
+            "SELECT * FROM mothers ORDER BY created_at DESC LIMIT ? OFFSET ?",
+            (limit, offset),
+        ).fetchall()
+        return [dict(r) for r in rows]
+
+
+@router.post("/", response_model=MotherResponse)
+def create_mother(mother: MotherCreate):
+    risk = _assess_risk(mother)
+
+    with get_db() as conn:
+        cursor = conn.execute(
+            """INSERT INTO mothers (name, age, phone, address, due_date, last_visit, health_notes, risk_level, num_children)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            (mother.name, mother.age, mother.phone, mother.address,
+             str(mother.due_date) if mother.due_date else None,
+             str(mother.last_visit) if mother.last_visit else None,
+             mother.health_notes, risk, mother.num_children)
+        )
+        mother_id = cursor.lastrowid
+        row = conn.execute("SELECT * FROM mothers WHERE id = ?", (mother_id,)).fetchone()
+
+    log_action("create_mother", "mother", entity_id=mother_id, details=f"{mother.name} - risk: {risk}")
+    return dict(row)
+
+
+@router.get("/{mother_id}", response_model=MotherResponse)
+def get_mother(mother_id: int):
+    with get_db() as conn:
+        row = conn.execute("SELECT * FROM mothers WHERE id = ?", (mother_id,)).fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="Mother not found")
+        return dict(row)
+
+
+@router.put("/{mother_id}", response_model=MotherResponse)
+def update_mother(mother_id: int, mother: MotherCreate):
+    risk = _assess_risk(mother)
+
+    with get_db() as conn:
+        existing = conn.execute("SELECT id FROM mothers WHERE id = ?", (mother_id,)).fetchone()
+        if not existing:
+            raise HTTPException(status_code=404, detail="Mother not found")
+
+        conn.execute(
+            """UPDATE mothers SET name=?, age=?, phone=?, address=?, due_date=?, last_visit=?,
+            health_notes=?, risk_level=?, num_children=?, updated_at=CURRENT_TIMESTAMP WHERE id=?""",
+            (mother.name, mother.age, mother.phone, mother.address,
+             str(mother.due_date) if mother.due_date else None,
+             str(mother.last_visit) if mother.last_visit else None,
+             mother.health_notes, risk, mother.num_children, mother_id)
+        )
+        row = conn.execute("SELECT * FROM mothers WHERE id = ?", (mother_id,)).fetchone()
+
+    log_action("update_mother", "mother", entity_id=mother_id)
+    return dict(row)
+
+
+@router.delete("/{mother_id}")
+def delete_mother(mother_id: int):
+    with get_db() as conn:
+        existing = conn.execute("SELECT id FROM mothers WHERE id = ?", (mother_id,)).fetchone()
+        if not existing:
+            raise HTTPException(status_code=404, detail="Mother not found")
+        conn.execute("DELETE FROM mothers WHERE id = ?", (mother_id,))
+    log_action("delete_mother", "mother", entity_id=mother_id)
+    return {"status": "deleted"}
+
+
+@router.get("/alerts/all")
+def get_alerts():
+    """Get alerts for high risk, missed checkups, and near delivery."""
+    today = date.today()
+    alerts = []
+
+    with get_db() as conn:
+        # High risk pregnancies
+        high_risk = conn.execute(
+            "SELECT * FROM mothers WHERE risk_level = 'high'"
+        ).fetchall()
+        for m in high_risk:
+            alerts.append({
+                "type": "high_risk",
+                "severity": "critical",
+                "mother_id": m["id"],
+                "mother_name": m["name"],
+                "message": f"High risk pregnancy: {m['name']}. Health notes: {m['health_notes'] or 'N/A'}"
+            })
+
+        # Near delivery (due within 30 days)
+        near_due = conn.execute(
+            "SELECT * FROM mothers WHERE due_date IS NOT NULL AND due_date BETWEEN ? AND ?",
+            (str(today), str(today + timedelta(days=30)))
+        ).fetchall()
+        for m in near_due:
+            days_left = (date.fromisoformat(m["due_date"]) - today).days
+            alerts.append({
+                "type": "near_delivery",
+                "severity": "warning",
+                "mother_id": m["id"],
+                "mother_name": m["name"],
+                "message": f"{m['name']} is due in {days_left} days ({m['due_date']})"
+            })
+
+        # Missed checkups (last visit > 30 days ago)
+        all_mothers = conn.execute("SELECT * FROM mothers WHERE last_visit IS NOT NULL").fetchall()
+        for m in all_mothers:
+            last = date.fromisoformat(m["last_visit"])
+            if (today - last).days > 30:
+                alerts.append({
+                    "type": "missed_checkup",
+                    "severity": "warning",
+                    "mother_id": m["id"],
+                    "mother_name": m["name"],
+                    "message": f"{m['name']} has not visited in {(today - last).days} days (last: {m['last_visit']})"
+                })
+
+    return {"alerts": alerts, "count": len(alerts)}
+
+
+@router.get("/stats/summary")
+def mothers_stats():
+    with get_db() as conn:
+        total = conn.execute("SELECT COUNT(*) as cnt FROM mothers").fetchone()["cnt"]
+        high_risk = conn.execute("SELECT COUNT(*) as cnt FROM mothers WHERE risk_level = 'high'").fetchone()["cnt"]
+        today = str(date.today())
+        near_due = conn.execute(
+            "SELECT COUNT(*) as cnt FROM mothers WHERE due_date BETWEEN ? AND ?",
+            (today, str(date.today() + timedelta(days=30)))
+        ).fetchone()["cnt"]
+
+        return {"total": total, "high_risk": high_risk, "near_delivery_30d": near_due}
+
+
+def _assess_risk(mother: MotherCreate) -> str:
+    """Assess pregnancy risk level based on available data."""
+    risk_factors = 0
+
+    if mother.age and (mother.age <= 18 or mother.age >= 35):
+        risk_factors += 1
+
+    if mother.health_notes:
+        high_risk_keywords = [
+            "diabetes", "hypertension", "bp", "bleeding", "anemia",
+            "hiv", "hepatitis", "preeclampsia", "eclampsia", "placenta",
+            "twins", "multiple", "previous cesarean", "c-section"
+        ]
+        notes_lower = mother.health_notes.lower()
+        for keyword in high_risk_keywords:
+            if keyword in notes_lower:
+                risk_factors += 1
+
+    if mother.num_children and mother.num_children >= 4:
+        risk_factors += 1
+
+    if risk_factors >= 2:
+        return "high"
+    elif risk_factors == 1:
+        return "moderate"
+    return "normal"
+
+
+@router.post("/{mother_id}/visual-screening")
+async def visual_screen_mother(
+    mother_id: int,
+    file: UploadFile = File(...),
+    worker_note: str = Form(default=""),
+    ui_locale: str = Form(default="en"),
+):
+    """Run AI visual screening on a mother image (non-diagnostic)."""
+    with get_db() as conn:
+        mother = conn.execute("SELECT * FROM mothers WHERE id = ?", (mother_id,)).fetchone()
+        if not mother:
+            raise HTTPException(status_code=404, detail="Mother not found")
+        mother_data = dict(mother)
+
+    content_type = file.content_type or "image/jpeg"
+    if content_type.startswith("video/"):
+        raise HTTPException(
+            status_code=400,
+            detail="Video upload is supported via frontend frame extraction. Please retry from app.",
+        )
+
+    media = await file.read()
+    if not media:
+        raise HTTPException(status_code=400, detail="Uploaded file is empty")
+    if len(media) > 8 * 1024 * 1024:
+        raise HTTPException(status_code=413, detail="File too large. Max supported size is 8MB")
+
+    context = (
+        f"name={mother_data.get('name')}, age={mother_data.get('age')}, risk_level={mother_data.get('risk_level')}, "
+        f"due_date={mother_data.get('due_date')}, health_notes={mother_data.get('health_notes')}, note={worker_note[:300]}"
+    )
+    result = visual_health_screening(media, content_type, "mother", context, output_language=ui_locale)
+    if not result.get("success"):
+        msg = result.get("error") or "AI visual screening failed"
+        status = 400 if "Only image files" in msg else 503
+        raise HTTPException(status_code=status, detail=msg)
+
+    analysis = result.get("analysis") or {}
+    risk = analysis.get("risk_level", "unknown")
+    summary = analysis.get("summary") or result.get("raw") or "No summary generated"
+
+    # Save screening output under mother record and global notes.
+    timestamp = datetime.utcnow().strftime("%Y-%m-%d %H:%M")
+    screening_note = f"[AI Screening {timestamp}] Risk: {risk}. {summary}"
+    with get_db() as conn:
+        existing_health_notes = mother_data.get("health_notes") or ""
+        merged_notes = f"{existing_health_notes}\n\n{screening_note}".strip()
+        conn.execute(
+            "UPDATE mothers SET health_notes = ?, updated_at=CURRENT_TIMESTAMP WHERE id = ?",
+            (merged_notes, mother_id),
+        )
+        conn.execute(
+            "INSERT INTO notes (title, content, category, tags) VALUES (?, ?, ?, ?)",
+            (
+                f"Mother Screening: {mother_data.get('name')}",
+                screening_note,
+                "health",
+                f"ai_screening,mother_{mother_id}",
+            ),
+        )
+
+        # Generate follow-up reminder for high-risk findings (deduplicated by title if pending).
+        if str(risk).lower() == "high":
+            reminder_title = f"URGENT follow-up: {mother_data.get('name')}"
+            existing_reminder = conn.execute(
+                "SELECT id FROM reminders WHERE title = ? AND is_completed = 0 LIMIT 1",
+                (reminder_title,),
+            ).fetchone()
+            if not existing_reminder:
+                due = (datetime.utcnow() + timedelta(minutes=15)).isoformat()
+                conn.execute(
+                    "INSERT INTO reminders (title, description, due_date, category) VALUES (?, ?, ?, ?)",
+                    (
+                        reminder_title,
+                        f"High-risk AI screening flagged for mother {mother_data.get('name')}. Arrange ANM/doctor review.",
+                        due,
+                        "checkup",
+                    ),
+                )
+
+    log_action("visual_screen_mother", "mother", entity_id=mother_id, details=f"risk={risk}")
+    return {
+        "mother_id": mother_id,
+        "filename": file.filename,
+        "content_type": content_type,
+        "result": analysis or {"raw": result.get("raw")},
+    }

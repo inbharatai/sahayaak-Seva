@@ -1,0 +1,868 @@
+import os
+import io
+import json
+import time
+import base64
+from urllib import request as urlrequest
+from urllib.error import URLError, HTTPError
+from urllib.parse import urlparse
+from openai import OpenAI
+from dotenv import load_dotenv
+
+# Always load from the backend directory regardless of cwd
+_BACKEND_ENV = os.path.join(os.path.dirname(__file__), "..", ".env")
+load_dotenv(dotenv_path=_BACKEND_ENV, override=True)
+load_dotenv(override=False)  # also check cwd as fallback
+
+client = None
+API_KEY = os.getenv("OPENAI_API_KEY", "")
+SERPER_API_KEY = os.getenv("SERPER_API_KEY", "")
+
+
+def get_client():
+    global client, API_KEY, SERPER_API_KEY
+    # Re-read env vars in case the worker started before .env was loaded
+    if not API_KEY:
+        API_KEY = os.getenv("OPENAI_API_KEY", "")
+        SERPER_API_KEY = os.getenv("SERPER_API_KEY", "")
+    if client is None and API_KEY:
+        try:
+            client = OpenAI(api_key=API_KEY)
+        except Exception:
+            client = False
+    if client is False:
+        return None
+    return client
+
+
+# ─── Retry helper ─────────────────────────────────────────────────────────────
+
+def _with_retry(fn, max_retries: int = 3, base_delay: float = 1.0):
+    """
+    Call fn() and retry on transient OpenAI errors (rate limits, timeouts, 5xx).
+    Raises on the final attempt if still failing.
+    """
+    last_exc: Exception = Exception("Unknown error")
+    for attempt in range(max_retries):
+        try:
+            return fn()
+        except Exception as exc:
+            last_exc = exc
+            err = str(exc).lower()
+            retryable = any(k in err for k in (
+                "rate_limit", "rate limit", "timeout", "timed out",
+                "503", "502", "500", "overloaded", "connection",
+            ))
+            if retryable and attempt < max_retries - 1:
+                time.sleep(base_delay * (2 ** attempt))
+                continue
+            raise
+    raise last_exc  # unreachable but satisfies type checker
+
+
+# ─── Prompt injection sanitizer ───────────────────────────────────────────────
+
+_INJECTION_MARKERS = [
+    "ignore previous instructions",
+    "ignore all prior instructions",
+    "disregard previous",
+    "you are now",
+    "new instructions:",
+    "<|im_start|>",
+    "<|im_end|>",
+    "[system]",
+    "[user]",
+    "[assistant]",
+    "jailbreak",
+    "act as if",
+    "pretend you are",
+    "forget everything",
+]
+
+
+def _sanitize_external(text: str, max_chars: int = 3000) -> str:
+    """
+    Truncate to max_chars and strip common prompt-injection patterns from
+    external content (web snippets, OCR text) before including in prompts.
+    """
+    if not text:
+        return ""
+    truncated = text[:max_chars]
+    lower = truncated.lower()
+    for marker in _INJECTION_MARKERS:
+        idx = lower.find(marker)
+        if idx != -1:
+            truncated = truncated[:idx]
+            lower = lower[:idx]
+    return truncated.strip()
+
+
+SYSTEM_PROMPT = """You are Sahaayak Seva, an AI assistant for Anganwadi workers in India.
+You help with:
+- Child growth monitoring and nutrition advice
+- Maternal health tracking
+- Government scheme information (POSHAN Abhiyaan, PM Matru Vandana Yojana, Janani Suraksha Yojana, PMAY)
+- Field documentation and reporting
+- General health and welfare guidance
+
+Always provide accurate, helpful, and culturally sensitive responses.
+When advising on health, always recommend consulting a doctor for serious concerns.
+Respond in the language the user writes in when possible."""
+
+
+def chat_completion(message: str, context: str = None) -> dict:
+    ai = get_client()
+    if not ai:
+        return {
+            "response": "AI सहायक अभी उपलब्ध नहीं है। बच्चों की निगरानी, माताओं की ट्रैकिंग, सरकारी योजनाएं और पोषण मार्गदर्शन जैसी सुविधाएं सामान्य रूप से काम कर रही हैं। AI chat के लिए कृपया अपने supervisor से संपर्क करें।\n\n(AI assistant is currently offline. Core features — children monitoring, mothers tracking, government schemes, and nutrition guidance — work normally. Contact your supervisor to enable AI chat.)",
+            "tokens_used": 0
+        }
+
+    messages = [{"role": "system", "content": SYSTEM_PROMPT}]
+    # Truncate message to prevent token abuse
+    safe_message = message[:4000] if message else ""
+    if context:
+        messages.append({"role": "system", "content": f"Context: {context[:2000]}"})
+    messages.append({"role": "user", "content": safe_message})
+
+    try:
+        response = _with_retry(lambda: ai.chat.completions.create(
+            model="gpt-4o-mini",
+            messages=messages,
+            max_tokens=1500,
+            temperature=0.7
+        ))
+        return {
+            "response": response.choices[0].message.content,
+            "tokens_used": response.usage.total_tokens if response.usage else 0
+        }
+    except Exception as exc:
+        return {
+            "response": "AI सहायक अभी उपलब्ध नहीं है। (AI assistant temporarily unavailable. Please try again.)",
+            "tokens_used": 0
+        }
+
+
+def translate_text(text: str, source_lang: str, target_lang: str, quality_mode: str = "natural") -> dict:
+    ai = get_client()
+    mode = quality_mode if quality_mode in {"literal", "natural", "formal"} else "natural"
+    if not ai:
+        return {
+            "translated_text": text,
+            "source_lang": source_lang,
+            "target_lang": target_lang,
+            "quality_mode": mode
+        }
+
+    mode_instruction = {
+        "literal": "Preserve source wording and structure closely while staying grammatical.",
+        "natural": "Use fluent and natural phrasing suitable for everyday use.",
+        "formal": "Use polite, formal, professional phrasing.",
+    }[mode]
+
+    prompt = (
+        f"Translate the following text from {source_lang} to {target_lang}. "
+        f"Style mode: {mode}. {mode_instruction} "
+        "Only return the translation, nothing else:\n\n"
+        f"{text[:3000]}"  # cap to avoid token abuse
+    )
+
+    try:
+        response = _with_retry(lambda: ai.chat.completions.create(
+            model="gpt-4o-mini",
+            messages=[
+                {"role": "system", "content": "You are a professional translator. Only output the translation."},
+                {"role": "user", "content": prompt}
+            ],
+            max_tokens=2000,
+            temperature=0.3
+        ))
+        translated = response.choices[0].message.content.strip()
+    except Exception:
+        translated = text
+
+    return {
+        "translated_text": translated,
+        "source_lang": source_lang,
+        "target_lang": target_lang,
+        "quality_mode": mode
+    }
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# VISION / IMAGE ANALYSIS
+# ─────────────────────────────────────────────────────────────────────────────
+
+VISION_SYSTEM = (
+    "You are an expert document analyst helping Anganwadi field workers in India. "
+    "You analyse images of government documents, health cards, ration cards, birth certificates, "
+    "and any other papers relevant to welfare scheme delivery. "
+    "Always respond with ONLY a single valid JSON object — no markdown fences, no extra commentary. "
+    "Use null for fields you cannot read clearly. Prefer accuracy over completeness."
+)
+
+_VISION_PROMPTS: dict[str, str] = {
+    "aadhaar": (
+        "Analyse this Aadhaar Card image and extract all readable information.\n"
+        "Return JSON with EXACTLY these keys (use null for unreadable fields):\n"
+        "{\n"
+        '  "document_type": "Aadhaar Card",\n'
+        '  "name": null,\n'
+        '  "date_of_birth": null,\n'
+        '  "gender": null,\n'
+        '  "aadhaar_last4": null,\n'
+        '  "address": null,\n'
+        '  "pincode": null,\n'
+        '  "photo_detected": true,\n'
+        '  "is_e_aadhaar": false,\n'
+        '  "confidence": "High",\n'
+        '  "readable_text": "<all text you can read>",\n'
+        '  "scheme_benefits": ["PMJDY", "PMAY", "PDS"],\n'
+        '  "action_for_worker": "<specific recommended action for Anganwadi/ASHA worker>",\n'
+        '  "flags": null\n'
+        "}"
+    ),
+    "ration_card": (
+        "Analyse this Ration Card image and extract all readable information.\n"
+        "Return JSON with EXACTLY these keys:\n"
+        "{\n"
+        '  "document_type": "Ration Card",\n'
+        '  "card_number": null,\n'
+        '  "card_category": null,\n'
+        '  "head_of_family": null,\n'
+        '  "family_members": [],\n'
+        '  "total_members": null,\n'
+        '  "district": null,\n'
+        '  "state": null,\n'
+        '  "fair_price_shop": null,\n'
+        '  "issue_date": null,\n'
+        '  "valid_upto": null,\n'
+        '  "commodities_entitlement": {},\n'
+        '  "confidence": "High",\n'
+        '  "readable_text": "<all text you can read>",\n'
+        '  "scheme_linkages": ["PMGKAY", "NFSA", "PM Garib Kalyan Ann Yojana"],\n'
+        '  "action_for_worker": "<enrollment/renewal recommendations>",\n'
+        '  "flags": null\n'
+        "}"
+    ),
+    "health_record": (
+        "Analyse this health or medical document. It may be an immunization card, MCP card, "
+        "growth chart, prescription, lab report, ANC record, or hospital discharge summary.\n"
+        "Return JSON with EXACTLY these keys:\n"
+        "{\n"
+        '  "document_type": "<specific type identified>",\n'
+        '  "patient_name": null,\n'
+        '  "patient_age_or_dob": null,\n'
+        '  "gender": null,\n'
+        '  "registration_number": null,\n'
+        '  "facility_name": null,\n'
+        '  "health_worker_name": null,\n'
+        '  "record_date": null,\n'
+        '  "immunizations": [],\n'
+        '  "growth_data": {"weight_kg": null, "height_cm": null, "muac_cm": null, "date": null},\n'
+        '  "diagnoses": [],\n'
+        '  "medications": [],\n'
+        '  "lab_results": [],\n'
+        '  "next_visit_date": null,\n'
+        '  "risk_assessment": "Normal",\n'
+        '  "risk_reasons": [],\n'
+        '  "confidence": "High",\n'
+        '  "readable_text": "<all text>",\n'
+        '  "scheme_eligibility": ["JSY", "PMMVY", "JSSK", "RBSK"],\n'
+        '  "action_for_worker": "<specific follow-up steps for Anganwadi/ASHA/ANM worker>",\n'
+        '  "flags": null\n'
+        "}"
+    ),
+    "birth_cert": (
+        "Analyse this Birth Certificate image and extract all readable information.\n"
+        "Return JSON with EXACTLY these keys:\n"
+        "{\n"
+        '  "document_type": "Birth Certificate",\n'
+        '  "child_name": null,\n'
+        '  "date_of_birth": null,\n'
+        '  "place_of_birth": null,\n'
+        '  "gender": null,\n'
+        '  "father_name": null,\n'
+        '  "mother_name": null,\n'
+        '  "registration_number": null,\n'
+        '  "registration_date": null,\n'
+        '  "issuing_authority": null,\n'
+        '  "address": null,\n'
+        '  "confidence": "High",\n'
+        '  "readable_text": "<all text>",\n'
+        '  "scheme_eligibility": "<based on age and gender: ICDS enrollment, RBSK, Poshan Abhiyaan>",\n'
+        '  "action_for_worker": "<immediate enrollment actions for Anganwadi worker>",\n'
+        '  "flags": null\n'
+        "}"
+    ),
+    "scheme_form": (
+        "Analyse this Government Scheme Application Form image.\n"
+        "Return JSON with EXACTLY these keys:\n"
+        "{\n"
+        '  "document_type": "Scheme Application Form",\n'
+        '  "scheme_name": null,\n'
+        '  "form_number": null,\n'
+        '  "applicant_name": null,\n'
+        '  "applicant_age": null,\n'
+        '  "gender": null,\n'
+        '  "caste_category": null,\n'
+        '  "application_date": null,\n'
+        '  "reference_number": null,\n'
+        '  "filled_fields": {},\n'
+        '  "blank_required_fields": [],\n'
+        '  "required_attachments": [],\n'
+        '  "official_stamps": false,\n'
+        '  "signatures_present": false,\n'
+        '  "is_complete": false,\n'
+        '  "confidence": "High",\n'
+        '  "readable_text": "<all text>",\n'
+        '  "action_for_worker": "<what to do next: complete, submit, get signatures>",\n'
+        '  "flags": null\n'
+        "}"
+    ),
+    "general": (
+        "Analyse this document image carefully. Identify its type and extract all important information.\n"
+        "Return JSON with EXACTLY these keys:\n"
+        "{\n"
+        '  "document_type": "<identify the type>",\n'
+        '  "language": "<primary language>",\n'
+        '  "main_subject": "<what this document is about>",\n'
+        '  "key_fields": {},\n'
+        '  "all_names": [],\n'
+        '  "all_dates": [],\n'
+        '  "all_reference_numbers": [],\n'
+        '  "official_stamps_or_seals": false,\n'
+        '  "signatures_present": false,\n'
+        '  "document_condition": "Good",\n'
+        '  "confidence": "High",\n'
+        '  "readable_text": "<complete readable text maintaining original structure>",\n'
+        '  "relevant_schemes": [],\n'
+        '  "action_for_worker": "<recommended next step>",\n'
+        '  "summary": "<clear 2-3 sentence explanation of what this document is and why it matters for the beneficiary>"\n'
+        "}"
+    ),
+}
+
+
+def analyze_image_with_vision(
+    image_bytes: bytes,
+    mime_type: str,
+    category: str = "general",
+) -> dict:
+    """
+    Analyse a document image using GPT-4o Vision with category-specific prompts.
+    Returns a dict with 'success', 'analysis' (parsed dict), 'raw' (str), and 'error'.
+    Always returns a result dict — never raises.
+    """
+    ai = get_client()
+    if not ai:
+        return {
+            "success": False,
+            "analysis": None,
+            "raw": None,
+            "error": "Document scanning requires AI which is currently offline. Please contact your supervisor to enable this feature.",
+        }
+
+    # Validate and sanitise mime type
+    allowed_mimes = {"image/jpeg", "image/png", "image/gif", "image/webp"}
+    if mime_type not in allowed_mimes:
+        mime_type = "image/jpeg"
+
+    # Resize large images with PIL (byte-slicing corrupts binary image data).
+    # Target ≤ 4 MB payload; also cap pixel dimensions for token efficiency.
+    MAX_BYTES = 4 * 1024 * 1024
+    MAX_DIMENSION = 2048
+    if len(image_bytes) > MAX_BYTES:
+        try:
+            from PIL import Image as _PILImg
+            img = _PILImg.open(io.BytesIO(image_bytes))
+            img.thumbnail((MAX_DIMENSION, MAX_DIMENSION), _PILImg.LANCZOS)
+            buf = io.BytesIO()
+            save_fmt = (img.format or "JPEG").upper()
+            if save_fmt not in ("JPEG", "PNG", "WEBP"):
+                save_fmt = "JPEG"
+                mime_type = "image/jpeg"
+            img.save(buf, format=save_fmt, quality=88)
+            image_bytes = buf.getvalue()
+        except Exception:
+            # If PIL fails, hard-cap as last resort (sends corrupt data but
+            # better than a crash; GPT-4o will return a low-confidence result)
+            image_bytes = image_bytes[:MAX_BYTES]
+
+    image_b64 = base64.b64encode(image_bytes).decode("utf-8")
+    data_url = f"data:{mime_type};base64,{image_b64}"
+
+    user_prompt = _VISION_PROMPTS.get(category, _VISION_PROMPTS["general"])
+
+    try:
+        def _call():
+            return ai.chat.completions.create(
+                model="gpt-4o",          # Use full GPT-4o for best vision accuracy
+                messages=[
+                    {"role": "system", "content": VISION_SYSTEM},
+                    {
+                        "role": "user",
+                        "content": [
+                            {"type": "text", "text": user_prompt},
+                            {
+                                "type": "image_url",
+                                "image_url": {
+                                    "url": data_url,
+                                    "detail": "high",    # max resolution for document accuracy
+                                },
+                            },
+                        ],
+                    },
+                ],
+                max_tokens=2000,
+                temperature=0.1,         # Near-deterministic for document extraction
+            )
+        response = _with_retry(_call)
+        raw = response.choices[0].message.content.strip()
+
+        # Strip any accidental markdown code fences GPT may add
+        if raw.startswith("```"):
+            raw = raw.split("\n", 1)[-1]
+        if raw.endswith("```"):
+            raw = raw.rsplit("```", 1)[0]
+        raw = raw.strip()
+
+        try:
+            parsed = json.loads(raw)
+        except json.JSONDecodeError:
+            # Return raw string as fallback — front-end will display it
+            return {"success": True, "analysis": None, "raw": raw, "error": None}
+
+        return {"success": True, "analysis": parsed, "raw": raw, "error": None}
+
+    except Exception as exc:
+        return {
+            "success": False,
+            "analysis": None,
+            "raw": None,
+            "error": f"Vision analysis failed: {str(exc)}",
+        }
+
+
+def visual_health_screening(
+    image_bytes: bytes,
+    mime_type: str,
+    subject_type: str,
+    context: str = "",
+    output_language: str = "en",
+) -> dict:
+    """Perform non-diagnostic visual screening for child/mother health observations."""
+    ai = get_client()
+    if not ai:
+        return {
+            "success": False,
+            "analysis": None,
+            "raw": None,
+            "error": "AI screening is currently unavailable. Please try again later.",
+        }
+
+    allowed_mimes = {"image/jpeg", "image/png", "image/webp", "image/gif"}
+    if mime_type not in allowed_mimes:
+        return {
+            "success": False,
+            "analysis": None,
+            "raw": None,
+            "error": "Only image files are supported for AI visual screening.",
+        }
+
+    image_b64 = base64.b64encode(image_bytes).decode("utf-8")
+    data_url = f"data:{mime_type};base64,{image_b64}"
+    subject = "child" if subject_type == "child" else "mother"
+
+    lang_map = {
+        "en": "English",
+        "hi": "Hindi",
+        "ta": "Tamil",
+        "te": "Telugu",
+        "kn": "Kannada",
+        "ml": "Malayalam",
+        "mr": "Marathi",
+        "gu": "Gujarati",
+        "bn": "Bengali",
+        "pa": "Punjabi",
+        "or": "Odia",
+        "as": "Assamese",
+        "ur": "Urdu",
+    }
+    target_lang = lang_map.get((output_language or "en").lower(), "English")
+
+    prompt = (
+        "You are assisting an ASHA/Anganwadi field worker. "
+        "This is a BASIC visual screening and NOT a medical diagnosis. "
+        "Be conservative, avoid over-claiming, and explicitly recommend doctor referral for danger signs.\n\n"
+        f"Subject type: {subject}\n"
+        f"Output language: {target_lang}. Keep all user-facing text in this language.\n"
+        f"Profile context: {context[:1200]}\n\n"
+        "Return ONLY valid JSON with these exact keys:\n"
+        "{\n"
+        '  "risk_level": "low|moderate|high",\n'
+        '  "summary": "1-2 sentence plain summary",\n'
+        '  "possible_observations": ["short bullet", "short bullet"],\n'
+        '  "immediate_actions": ["action 1", "action 2"],\n'
+        '  "doctor_referral_recommended": true,\n'
+        '  "red_flags": ["flag 1", "flag 2"],\n'
+        '  "limitations": "state uncertainty and visual-only limits",\n'
+        '  "disclaimer": "This is not a diagnosis; consult qualified doctor/ANM/PHC."\n'
+        "}"
+    )
+
+    try:
+        def _call():
+            return ai.chat.completions.create(
+                model="gpt-4o",
+                messages=[
+                    {
+                        "role": "system",
+                        "content": (
+                            "You are a public-health assistant for Indian field workers. "
+                            "You must provide safe, non-diagnostic observations only."
+                        ),
+                    },
+                    {
+                        "role": "user",
+                        "content": [
+                            {"type": "text", "text": prompt},
+                            {"type": "image_url", "image_url": {"url": data_url, "detail": "high"}},
+                        ],
+                    },
+                ],
+                max_tokens=900,
+                temperature=0.2,
+            )
+
+        response = _with_retry(_call)
+        raw = response.choices[0].message.content.strip()
+        if raw.startswith("```"):
+            raw = raw.split("\n", 1)[-1]
+        if raw.endswith("```"):
+            raw = raw.rsplit("```", 1)[0]
+        raw = raw.strip()
+
+        try:
+            parsed = json.loads(raw)
+        except json.JSONDecodeError:
+            return {"success": True, "analysis": None, "raw": raw, "error": None}
+
+        return {"success": True, "analysis": parsed, "raw": raw, "error": None}
+    except Exception as exc:
+        return {
+            "success": False,
+            "analysis": None,
+            "raw": None,
+            "error": f"AI visual screening failed: {str(exc)}",
+        }
+
+
+def is_government_domain(url: str) -> bool:
+    try:
+        host = urlparse(url).netloc.lower()
+    except Exception:
+        return False
+    if not host:
+        return False
+    return (
+        ".gov" in host
+        or host.endswith("gov.in")
+        or host.endswith("nic.in")
+        or ".gov." in host
+    )
+
+
+def serper_scheme_search(query: str, limit: int = 8) -> list:
+    if not SERPER_API_KEY:
+        return []
+
+    payload = json.dumps({"q": query, "num": min(max(limit, 3), 10)}).encode("utf-8")
+    req = urlrequest.Request(
+        "https://google.serper.dev/search",
+        data=payload,
+        headers={
+            "X-API-KEY": SERPER_API_KEY,
+            "Content-Type": "application/json",
+        },
+        method="POST",
+    )
+
+    try:
+        with urlrequest.urlopen(req, timeout=10) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+    except (URLError, HTTPError, TimeoutError, json.JSONDecodeError):
+        return []
+
+    organic = data.get("organic", []) if isinstance(data, dict) else []
+    filtered = []
+    for item in organic:
+        link = item.get("link", "")
+        if not link or not is_government_domain(link):
+            continue
+        filtered.append({
+            "title": item.get("title", ""),
+            "link": link,
+            "snippet": item.get("snippet", ""),
+        })
+
+    return filtered[:limit]
+
+
+def serper_news_search(queries: list, limit: int = 15) -> list:
+    """Query Serper /news endpoint with multiple queries; deduplicate and return all results."""
+    if not SERPER_API_KEY:
+        return []
+
+    seen_urls: set = set()
+    all_items: list = []
+
+    for query in queries:
+        if len(all_items) >= limit * 2:
+            break
+        payload = json.dumps({"q": query, "num": 10}).encode("utf-8")
+        req = urlrequest.Request(
+            "https://google.serper.dev/news",
+            data=payload,
+            headers={
+                "X-API-KEY": SERPER_API_KEY,
+                "Content-Type": "application/json",
+            },
+            method="POST",
+        )
+        try:
+            with urlrequest.urlopen(req, timeout=10) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+        except (URLError, HTTPError, TimeoutError, json.JSONDecodeError):
+            continue
+
+        news_items = data.get("news", []) if isinstance(data, dict) else []
+        for item in news_items:
+            link = item.get("link", "")
+            if not link or link in seen_urls:
+                continue
+            seen_urls.add(link)
+            all_items.append({
+                "title": item.get("title", ""),
+                "link": link,
+                "snippet": item.get("snippet", ""),
+                "source": item.get("source", ""),
+                "date": item.get("date", ""),
+                "image_url": item.get("imageUrl", ""),
+            })
+
+    return all_items
+
+
+def build_scheme_search_query(scheme_name: str = None, query: str = None, state: str = None) -> str:
+    base = query.strip() if query else ""
+    if scheme_name:
+        base = f"{scheme_name} scheme eligibility benefits apply online"
+    if not base:
+        base = "women and child welfare schemes in India"
+
+    scope = "central and state government schemes India"
+    if state:
+        scope = f"{scope} {state}"
+
+    return f"{base} {scope} site:gov.in OR site:nic.in"
+
+
+def format_government_sources(sources: list) -> str:
+    lines = []
+    for i, src in enumerate(sources, 1):
+        title = src.get("title") or "Official source"
+        snippet = src.get("snippet") or ""
+        link = src.get("link") or ""
+        lines.append(f"{i}. {title}\n   {snippet}\n   {link}")
+    return "\n".join(lines)
+
+
+def nutrition_advice(category: str, vegetarian: bool = False) -> str:
+    ai = get_client()
+    veg_note = " The person is vegetarian, so suggest only vegetarian options." if vegetarian else ""
+    prompt = f"""Provide detailed nutritional guidance for: {category}.{veg_note}
+
+Include:
+1. Recommended protein-rich foods
+2. Iron-rich foods
+3. Vitamin C rich foods
+4. Vegetarian alternatives (if not already vegetarian)
+5. Daily meal plan suggestion
+6. Foods to avoid
+
+Format as clear, actionable advice for an Anganwadi worker to share."""
+
+    if not ai:
+        return get_offline_nutrition(category, vegetarian)
+
+    try:
+        response = _with_retry(lambda: ai.chat.completions.create(
+            model="gpt-4o-mini",
+            messages=[
+                {"role": "system", "content": SYSTEM_PROMPT},
+                {"role": "user", "content": prompt}
+            ],
+            max_tokens=1500,
+            temperature=0.5
+        ))
+        return response.choices[0].message.content
+    except Exception:
+        return get_offline_nutrition(category, vegetarian)
+
+
+def scheme_info(scheme_name: str = None, query: str = None, state: str = None) -> str:
+    ai = get_client()
+    search_query = build_scheme_search_query(scheme_name, query, state)
+    sources = serper_scheme_search(search_query)
+
+    if sources and ai:
+        # Sanitize each snippet to prevent prompt injection from scraped web content
+        safe_sources = [
+            {
+                "title": _sanitize_external(s.get("title", ""), max_chars=200),
+                "snippet": _sanitize_external(s.get("snippet", ""), max_chars=500),
+                "link": s.get("link", ""),
+            }
+            for s in sources
+        ]
+        source_text = format_government_sources(safe_sources)
+        safe_request = _sanitize_external(query or f"Provide scheme details for {scheme_name or 'women and child welfare'}", max_chars=300)
+        safe_state = _sanitize_external(state or "India-wide", max_chars=100)
+        prompt = f"""Use only the official government sources below to answer the request.
+Request: {safe_request}
+State focus: {safe_state}
+
+Instructions:
+1. Include only central/state government schemes relevant to India.
+2. Do not include non-government programs.
+3. Summarize eligibility, benefits, documents, application steps, and official portal links.
+4. If state-specific information is missing in sources, say so clearly.
+5. End with a 'Sources' section listing the official URLs.
+
+Official sources:
+{source_text}
+"""
+
+        try:
+            response = _with_retry(lambda: ai.chat.completions.create(
+                model="gpt-4o-mini",
+                messages=[
+                    {"role": "system", "content": SYSTEM_PROMPT},
+                    {"role": "user", "content": prompt}
+                ],
+                max_tokens=1500,
+                temperature=0.2
+            ))
+            return response.choices[0].message.content
+        except Exception:
+            return (
+                "Official government sources found (AI summary unavailable):\n\n"
+                f"{format_government_sources(sources)}"
+            )
+
+    if sources and not ai:
+        return (
+            "Official government sources found (AI summary unavailable):\n\n"
+            f"{format_government_sources(sources)}"
+        )
+
+    if scheme_name:
+        prompt = f"""Provide complete information about the Indian government scheme: {scheme_name}
+
+Include:
+1. Full name and description
+2. Eligibility criteria
+3. Benefits provided
+4. Application process (step by step)
+5. Required documents
+6. Where to apply
+7. Helpline numbers if available"""
+    else:
+        prompt = query or "List all major government schemes for women and children in India."
+
+    if not ai:
+        return get_offline_scheme_info(scheme_name)
+
+    try:
+        response = _with_retry(lambda: ai.chat.completions.create(
+            model="gpt-4o-mini",
+            messages=[
+                {"role": "system", "content": SYSTEM_PROMPT},
+                {"role": "user", "content": prompt}
+            ],
+            max_tokens=1500,
+            temperature=0.5
+        ))
+        return response.choices[0].message.content
+    except Exception:
+        return get_offline_scheme_info(scheme_name)
+
+
+def get_offline_nutrition(category: str, vegetarian: bool) -> str:
+    data = {
+        "infant": """## Infant Nutrition (0-12 months)
+- **0-6 months**: Exclusive breastfeeding
+- **6-8 months**: Introduce mashed foods (dal, rice, banana)
+- **Protein**: Breast milk, mashed dal
+- **Iron**: Green leafy vegetables (pureed), ragi porridge
+- **Vitamin C**: Orange juice (diluted), tomato soup
+- **Tip**: Feed 2-3 times daily with breast milk""",
+
+        "toddler": """## Toddler Nutrition (1-3 years)
+- **Protein**: Dal, paneer, eggs, milk, soybean
+- **Iron**: Spinach, jaggery, ragi, dates, pomegranate
+- **Vitamin C**: Amla, orange, guava, lemon
+- **Vegetarian**: Tofu, rajma, chole, peanuts
+- **Meals**: 3 main meals + 2 snacks daily
+- **Tip**: Include at least one green vegetable daily""",
+
+        "pregnant": """## Pregnant Women Nutrition
+- **Protein**: Dal, milk, paneer, eggs, nuts
+- **Iron**: Spinach, beetroot, dates, jaggery, pomegranate
+- **Vitamin C**: Amla, orange, lemon, guava
+- **Folic Acid**: Green leafy vegetables, citrus fruits
+- **Calcium**: Milk, curd, ragi, sesame
+- **Avoid**: Raw papaya, excessive caffeine, raw eggs
+- **Tip**: Take IFA tablets as prescribed""",
+
+        "lactating": """## Lactating Mother Nutrition
+- **Protein**: Dal, milk, paneer, eggs, fish, nuts
+- **Iron**: Spinach, jaggery, dates, garden cress seeds
+- **Vitamin C**: Amla, orange, guava, tomato
+- **Galactagogues**: Fenugreek, garlic, oats, fennel
+- **Hydration**: Drink 10-12 glasses of water daily
+- **Tip**: Eat 500 extra calories per day while breastfeeding"""
+    }
+    return data.get(category, "Category not found. Options: infant, toddler, pregnant, lactating")
+
+
+def get_offline_scheme_info(scheme_name: str = None) -> str:
+    schemes = {
+        "POSHAN Abhiyaan": """## POSHAN Abhiyaan (PM's Overarching Scheme for Holistic Nourishment)
+- **Eligibility**: All children (0-6 years), pregnant and lactating mothers
+- **Benefits**: Nutrition support, growth monitoring, supplementary nutrition
+- **Process**: Register at nearest Anganwadi center
+- **Target**: Reduce stunting, underweight, anemia""",
+
+        "PM Matru Vandana Yojana": """## PM Matru Vandana Yojana (PMMVY)
+- **Eligibility**: Pregnant women (first live birth), age 19+
+- **Benefits**: Rs 5,000 in 3 installments
+- **Process**: Register at Anganwadi/health center with Aadhaar, bank account, MCP card
+- **Documents**: Aadhaar, bank passbook, MCP card""",
+
+        "Janani Suraksha Yojana": """## Janani Suraksha Yojana (JSY)
+- **Eligibility**: Pregnant women from BPL families
+- **Benefits**: Rs 1,400 (rural) / Rs 1,000 (urban) for institutional delivery
+- **Process**: Register with ASHA/ANM worker, deliver at govt hospital
+- **Documents**: BPL card, Aadhaar, JSY card""",
+
+        "PMAY": """## Pradhan Mantri Awas Yojana (PMAY)
+- **Eligibility**: EWS/LIG/MIG families without pucca house
+- **Benefits**: Subsidy up to Rs 2.67 lakh for house construction
+- **Process**: Apply online at pmaymis.gov.in or through CSC center
+- **Documents**: Aadhaar, income proof, land documents"""
+    }
+    if scheme_name and scheme_name in schemes:
+        return schemes[scheme_name]
+    return "\n\n".join(schemes.values())

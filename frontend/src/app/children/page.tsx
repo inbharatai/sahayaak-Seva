@@ -1,0 +1,318 @@
+'use client';
+
+import { useState, useEffect } from 'react';
+import { childrenAPI } from '@/lib/api';
+import { addToOfflineQueue, isOnline } from '@/lib/offline';
+import { useTranslation } from '@/lib/i18n';
+import { mediaToScreeningImage } from '@/lib/media';
+import MedicalDisclaimer from '@/components/MedicalDisclaimer';
+import type { Child, GrowthResult, ScreeningResult } from '@/lib/types';
+
+export default function ChildrenPage() {
+  const [children, setChildren] = useState<Child[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [showForm, setShowForm] = useState(false);
+  const [editId, setEditId] = useState<number | null>(null);
+  const [form, setForm] = useState({
+    name: '', age_months: '', weight: '', height: '', gender: 'unknown',
+    guardian_name: '', guardian_phone: '', notes: ''
+  });
+  const [growthResult, setGrowthResult] = useState<GrowthResult | null>(null);
+  const [screeningByChildId, setScreeningByChildId] = useState<Record<number, ScreeningResult>>({});
+  const [screeningLoadingId, setScreeningLoadingId] = useState<number | null>(null);
+  const { t, locale } = useTranslation();
+
+  useEffect(() => { loadChildren(); }, []);
+
+  async function loadChildren() {
+    try {
+      const data = await childrenAPI.list();
+      setChildren(data);
+    } catch (e) { console.error('Failed to load children:', e); }
+    finally { setLoading(false); }
+  }
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    const payload = {
+      name: form.name,
+      age_months: parseInt(form.age_months),
+      weight: parseFloat(form.weight),
+      height: parseFloat(form.height),
+      gender: form.gender,
+      guardian_name: form.guardian_name || null,
+      guardian_phone: form.guardian_phone || null,
+      notes: form.notes || null
+    };
+
+    if (!isOnline()) {
+      addToOfflineQueue('/api/children/', 'POST', payload);
+      alert(t('common.offline_saved'));
+      resetForm();
+      return;
+    }
+
+    try {
+      if (editId) {
+        await childrenAPI.update(editId, payload);
+      } else {
+        await childrenAPI.create(payload);
+      }
+      resetForm();
+      loadChildren();
+    } catch (e: unknown) {
+      alert(e instanceof Error ? e.message : 'Failed to save');
+    }
+  }
+
+  async function assessGrowth() {
+    if (!form.age_months || !form.weight || !form.height) return;
+    try {
+      const result = await childrenAPI.assessGrowth({
+        age_months: parseInt(form.age_months),
+        weight: parseFloat(form.weight),
+        height: parseFloat(form.height),
+        gender: form.gender
+      });
+      setGrowthResult(result);
+    } catch (e) {
+      console.error('Failed to assess growth:', e);
+      alert('Request failed');
+    }
+  }
+
+  function editChild(child: Child) {
+    setForm({
+      name: child.name,
+      age_months: String(child.age_months),
+      weight: String(child.weight),
+      height: String(child.height),
+      gender: child.gender,
+      guardian_name: child.guardian_name || '',
+      guardian_phone: child.guardian_phone || '',
+      notes: child.notes || ''
+    });
+    setEditId(child.id);
+    setShowForm(true);
+  }
+
+  async function deleteChild(id: number) {
+    if (!confirm(t('children.delete_confirm'))) return;
+    try {
+      await childrenAPI.delete(id);
+      loadChildren();
+    } catch (e) { console.error('Failed to delete child:', e); }
+  }
+
+  function resetForm() {
+    setForm({ name: '', age_months: '', weight: '', height: '', gender: 'unknown', guardian_name: '', guardian_phone: '', notes: '' });
+    setEditId(null);
+    setShowForm(false);
+    setGrowthResult(null);
+  }
+
+  async function handleVisualScreening(child: Child, selectedFile?: File) {
+    if (!selectedFile) return;
+    try {
+      setScreeningLoadingId(child.id);
+      const imageFile = await mediaToScreeningImage(selectedFile);
+      const response = await childrenAPI.visualScreening(child.id, imageFile, child.notes || '', locale);
+      setScreeningByChildId(prev => ({ ...prev, [child.id]: response.result || {} }));
+      loadChildren();
+    } catch (e: unknown) {
+      alert(e instanceof Error ? e.message : t('common.visual_screening_failed'));
+    } finally {
+      setScreeningLoadingId(null);
+    }
+  }
+
+  function riskStyle(level?: string) {
+    if (level === 'high') return 'bg-red-100 text-red-700';
+    if (level === 'moderate') return 'bg-yellow-100 text-yellow-700';
+    return 'bg-green-100 text-green-700';
+  }
+
+  function classificationBadge(c: string | null) {
+    if (!c) return null;
+    const styles: Record<string, string> = {
+      normal: 'bg-green-100 text-green-700',
+      moderate_underweight: 'bg-yellow-100 text-yellow-700',
+      severe_underweight: 'bg-red-100 text-red-700'
+    };
+    const labels: Record<string, string> = {
+      normal: t('children.normal'),
+      moderate_underweight: t('children.moderate_underweight'),
+      severe_underweight: t('children.severe_underweight')
+    };
+    return <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${styles[c] || 'bg-gray-100 text-gray-600'}`}>{labels[c] || c}</span>;
+  }
+
+  if (loading) {
+    return <div className="flex items-center justify-center h-64"><div className="animate-spin w-8 h-8 border-4 border-seva-500 border-t-transparent rounded-full" /></div>;
+  }
+
+  return (
+    <div className="max-w-6xl mx-auto space-y-6">
+      <MedicalDisclaimer />
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-2xl font-bold text-gray-900">👶 {t('children.title')}</h1>
+          <p className="text-gray-500 text-sm">{children.length} {t('children.registered')}</p>
+        </div>
+        <button
+          onClick={() => { resetForm(); setShowForm(!showForm); }}
+          className="px-4 py-2 bg-seva-500 text-white rounded-lg text-sm font-medium hover:bg-seva-600"
+        >
+          {showForm ? t('common.cancel') : `+ ${t('children.add_child')}`}
+        </button>
+      </div>
+
+      {showForm && (
+        <form onSubmit={handleSubmit} className="bg-white rounded-xl border p-4 space-y-4">
+          <h2 className="font-semibold text-gray-800">{editId ? t('children.edit_child') : t('children.register_new')}</h2>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label htmlFor="child-name" className="block text-sm font-medium text-gray-700 mb-1">{t('common.name')} *</label>
+              <input id="child-name" type="text" required value={form.name} onChange={e => setForm({ ...form, name: e.target.value })}
+                className="w-full border rounded-lg px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label htmlFor="child-age" className="block text-sm font-medium text-gray-700 mb-1">{t('children.age_months')} *</label>
+              <input id="child-age" type="number" required min="0" max="72" value={form.age_months} onChange={e => setForm({ ...form, age_months: e.target.value })}
+                inputMode="numeric" className="w-full border rounded-lg px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label htmlFor="child-weight" className="block text-sm font-medium text-gray-700 mb-1">{t('children.weight_kg')} *</label>
+              <input id="child-weight" type="number" required step="0.1" min="0.1" max="50" value={form.weight} onChange={e => setForm({ ...form, weight: e.target.value })}
+                inputMode="decimal" className="w-full border rounded-lg px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label htmlFor="child-height" className="block text-sm font-medium text-gray-700 mb-1">{t('children.height_cm')} *</label>
+              <input id="child-height" type="number" required step="0.1" min="1" max="200" value={form.height} onChange={e => setForm({ ...form, height: e.target.value })}
+                inputMode="decimal" className="w-full border rounded-lg px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label htmlFor="child-gender" className="block text-sm font-medium text-gray-700 mb-1">{t('children.gender')}</label>
+              <select id="child-gender" value={form.gender} onChange={e => setForm({ ...form, gender: e.target.value })}
+                className="w-full border rounded-lg px-3 py-2 text-sm">
+                <option value="unknown">{t('children.unknown')}</option>
+                <option value="male">{t('children.male')}</option>
+                <option value="female">{t('children.female')}</option>
+              </select>
+            </div>
+            <div>
+              <label htmlFor="child-guardian" className="block text-sm font-medium text-gray-700 mb-1">{t('children.guardian_name')}</label>
+              <input id="child-guardian" type="text" value={form.guardian_name} onChange={e => setForm({ ...form, guardian_name: e.target.value })}
+                className="w-full border rounded-lg px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label htmlFor="child-phone" className="block text-sm font-medium text-gray-700 mb-1">{t('children.guardian_phone')}</label>
+              <input id="child-phone" type="tel" value={form.guardian_phone} onChange={e => setForm({ ...form, guardian_phone: e.target.value })}
+                inputMode="tel" className="w-full border rounded-lg px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label htmlFor="child-notes" className="block text-sm font-medium text-gray-700 mb-1">{t('common.notes')}</label>
+              <input id="child-notes" type="text" value={form.notes} onChange={e => setForm({ ...form, notes: e.target.value })}
+                className="w-full border rounded-lg px-3 py-2 text-sm" />
+            </div>
+          </div>
+
+          <div className="flex gap-2">
+            <button type="submit" className="px-4 py-2 bg-seva-500 text-white rounded-lg text-sm font-medium hover:bg-seva-600">
+              {editId ? t('common.update') : t('children.register_btn')}
+            </button>
+            <button type="button" onClick={assessGrowth}
+              className="px-4 py-2 bg-blue-500 text-white rounded-lg text-sm font-medium hover:bg-blue-600">
+              📊 {t('children.assess_growth')}
+            </button>
+          </div>
+
+          {growthResult && (
+            <div className={`p-4 rounded-lg ${
+              growthResult.classification === 'normal' ? 'bg-green-50 border border-green-200' :
+              growthResult.classification === 'moderate_underweight' ? 'bg-yellow-50 border border-yellow-200' :
+              'bg-red-50 border border-red-200'
+            }`}>
+              <h3 className="font-medium mb-2">{t('children.growth_result')}</h3>
+              <p className="text-sm"><strong>{t('children.classification')}:</strong> {classificationBadge(growthResult.classification)}</p>
+              <p className="text-sm mt-1"><strong>{t('children.weight_label')}:</strong> {growthResult.weight} kg ({t('children.median_weight')}: {growthResult.median_weight} kg, {t('children.ratio')}: {growthResult.weight_ratio})</p>
+              <p className="text-sm mt-2">{growthResult.advice}</p>
+            </div>
+          )}
+        </form>
+      )}
+
+      {/* Children List */}
+      <div className="space-y-3">
+        {children.map(child => (
+          <div key={child.id} className="bg-white rounded-xl border p-4 card-hover">
+            <div className="flex items-start justify-between">
+              <div className="flex-1">
+                <div className="flex items-center gap-2 mb-1">
+                  <span className="font-semibold text-gray-900">{child.name}</span>
+                  {classificationBadge(child.classification)}
+                </div>
+                <div className="text-sm text-gray-500 space-x-3">
+                  <span>{t('children.age_label')}: {child.age_months} {t('common.months_unit')}</span>
+                  <span>{t('children.weight_label_short')}: {child.weight} {t('common.kg_unit')}</span>
+                  <span>{t('children.height_label')}: {child.height} {t('common.cm_unit')}</span>
+                  {child.gender !== 'unknown' && <span>{t('children.gender_label')}: {child.gender}</span>}
+                </div>
+                {child.guardian_name && <p className="text-xs text-gray-400 mt-1">{t('children.guardian')}: {child.guardian_name} {child.guardian_phone && `(${child.guardian_phone})`}</p>}
+                {child.notes && <p className="text-xs text-gray-400 mt-1">{t('common.notes')}: {child.notes}</p>}
+
+                {screeningByChildId[child.id] && (
+                  <div className="mt-3 p-3 rounded-lg border bg-blue-50 border-blue-200">
+                    <div className="flex items-center gap-2 mb-1">
+                      <span className="text-xs font-semibold text-blue-900">{t('common.ai_visual_screening')}</span>
+                      <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${riskStyle(screeningByChildId[child.id].risk_level)}`}>
+                        {(screeningByChildId[child.id].risk_level || 'low').toUpperCase()}
+                      </span>
+                    </div>
+                    {screeningByChildId[child.id].summary && (
+                      <p className="text-xs text-blue-900">{screeningByChildId[child.id].summary}</p>
+                    )}
+                    {screeningByChildId[child.id].immediate_actions && screeningByChildId[child.id].immediate_actions!.length > 0 && (
+                      <p className="text-xs text-blue-800 mt-1">{t('common.next_label')}: {screeningByChildId[child.id].immediate_actions!.join(' | ')}</p>
+                    )}
+                    {screeningByChildId[child.id].doctor_referral_recommended && (
+                      <p className="text-xs text-red-700 mt-1 font-medium">{t('common.doctor_referral_recommended')}</p>
+                    )}
+                  </div>
+                )}
+              </div>
+              <div className="flex gap-1">
+                <label
+                  className={`p-2.5 text-sm cursor-pointer transition-opacity min-w-[44px] min-h-[44px] flex items-center justify-center ${screeningLoadingId === child.id ? 'opacity-40 pointer-events-none' : 'text-gray-400 hover:text-blue-600'}`}
+                  title="AI visual screening from photo/video"
+                >
+                  {screeningLoadingId === child.id ? '⏳' : '📷'}
+                  <input
+                    type="file"
+                    accept="image/*,video/*"
+                    className="hidden"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      handleVisualScreening(child, file);
+                      e.currentTarget.value = '';
+                    }}
+                    disabled={screeningLoadingId === child.id}
+                  />
+                </label>
+                <button onClick={() => editChild(child)} className="p-2.5 text-gray-400 hover:text-blue-500 text-sm min-w-[44px] min-h-[44px] flex items-center justify-center" aria-label={`Edit ${child.name}`}>✏️</button>
+                <button onClick={() => deleteChild(child.id)} className="p-2.5 text-gray-400 hover:text-red-500 text-sm min-w-[44px] min-h-[44px] flex items-center justify-center" aria-label={`Delete ${child.name}`}>🗑️</button>
+              </div>
+            </div>
+            {screeningLoadingId === child.id && <p className="text-xs text-blue-700 mt-2">{t('common.analyzing_media')}</p>}
+          </div>
+        ))}
+        {children.length === 0 && (
+          <div className="text-center py-12 text-gray-400">
+            <div className="text-4xl mb-2">👶</div>
+            <p>{t('children.no_children')}</p>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

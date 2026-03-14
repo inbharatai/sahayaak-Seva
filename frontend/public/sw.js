@@ -1,0 +1,153 @@
+const CACHE_NAME = 'sahayak-seva-v2';
+const SW_URL = new URL(self.location.href);
+const API_BASE = SW_URL.searchParams.get('apiBase') || 'http://localhost:8001';
+const REMINDER_STORE_KEY = 'sahayak-seva-reminder-keys';
+
+let seenReminderKeys = new Set();
+
+function shouldNotify(reminder) {
+  if (reminder.is_completed) return false;
+  const dueAt = new Date(reminder.due_date).getTime();
+  const now = Date.now();
+  const threshold = 15 * 60 * 1000;
+  return dueAt <= now + threshold;
+}
+
+async function syncPendingReminderNotifications() {
+  try {
+    const response = await fetch(`${API_BASE}/api/notes/reminders/pending`);
+    if (!response.ok) return;
+
+    const reminders = await response.json();
+    for (const reminder of reminders) {
+      const key = `${reminder.id}:${reminder.due_date}`;
+      if (!shouldNotify(reminder) || seenReminderKeys.has(key)) {
+        continue;
+      }
+
+      await self.registration.showNotification(reminder.title, {
+        body: reminder.description || `Due ${new Date(reminder.due_date).toLocaleString()}`,
+        tag: key,
+        icon: '/icon-192.png',
+        badge: '/icon-192.png',
+        data: { url: '/reports' },
+      });
+      seenReminderKeys.add(key);
+    }
+  } catch {
+    // ignore reminder sync errors
+  }
+}
+const OFFLINE_URLS = [
+  '/',
+  '/dashboard',
+  '/chat',
+  '/children',
+  '/mothers',
+  '/nutrition',
+  '/schemes',
+  '/scanner',
+  '/reports',
+  '/settings',
+  '/auth',
+];
+
+self.addEventListener('install', (event) => {
+  event.waitUntil(
+    caches.open(CACHE_NAME).then((cache) => {
+      return cache.addAll(OFFLINE_URLS).catch(() => {
+        // Some URLs may fail during first install, that's ok
+      });
+    })
+  );
+  self.skipWaiting();
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    (async () => {
+      const keys = await caches.keys();
+      await Promise.all(
+        keys.filter((key) => key !== CACHE_NAME).map((key) => caches.delete(key))
+      );
+
+      if ('periodicSync' in self.registration) {
+        try {
+          await self.registration.periodicSync.register('reminder-sync', {
+            minInterval: 15 * 60 * 1000,
+          });
+        } catch {
+          // periodic sync may be unavailable
+        }
+      }
+    })()
+  );
+  self.clients.claim();
+});
+
+self.addEventListener('message', (event) => {
+  if (event.data?.type === 'SYNC_REMINDERS') {
+    event.waitUntil(syncPendingReminderNotifications());
+  }
+});
+
+self.addEventListener('periodicsync', (event) => {
+  if (event.tag === 'reminder-sync') {
+    event.waitUntil(syncPendingReminderNotifications());
+  }
+});
+
+self.addEventListener('fetch', (event) => {
+  const { request } = event;
+
+  // Skip non-GET requests
+  if (request.method !== 'GET') return;
+
+  // Skip API calls - let them go through normally
+  if (request.url.includes('/api/')) return;
+
+  event.respondWith(
+    caches.match(request).then((cached) => {
+      const fetchPromise = fetch(request)
+        .then((response) => {
+          // Cache successful responses
+          if (response.ok) {
+            const clone = response.clone();
+            caches.open(CACHE_NAME).then((cache) => {
+              cache.put(request, clone);
+            });
+          }
+          return response;
+        })
+        .catch(() => {
+          // If both fetch and cache fail, return offline page
+          if (request.mode === 'navigate') {
+            return caches.match('/dashboard');
+          }
+          return cached;
+        });
+
+      // Network first, fallback to cache
+      return fetchPromise || cached;
+    })
+  );
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const targetUrl = (event.notification.data && event.notification.data.url) || '/reports';
+  event.waitUntil(
+    clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
+      for (const client of clientList) {
+        if ('focus' in client) {
+          client.navigate(targetUrl);
+          return client.focus();
+        }
+      }
+      if (clients.openWindow) {
+        return clients.openWindow(targetUrl);
+      }
+      return undefined;
+    })
+  );
+});
