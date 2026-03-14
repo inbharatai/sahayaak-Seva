@@ -11,7 +11,7 @@
 
 <!-- Animated Typing SVG -->
 <a href="https://github.com/inbharatai/SahaayakSeva">
-<img src="https://readme-typing-svg.demolab.com?font=Fira+Code&weight=600&size=22&pause=1000&color=059669&center=true&vCenter=true&multiline=true&repeat=true&width=580&height=30&lines=AI+Field+Assistant+for+India's+Anganwadi+Workers" alt="Typing SVG" />
+<img src="https://readme-typing-svg.demolab.com?font=Fira+Code&weight=600&size=22&pause=1000&color=059669&center=true&vCenter=true&multiline=true&repeat=true&width=720&height=30&lines=AI+Field+Assistant+for+India's+Anganwadi+Workers" alt="Typing SVG" />
 </a>
 
 <br/><br/>
@@ -57,7 +57,7 @@
 
 </div>
 
-Powered by OpenAI GPT-4o-mini with graceful degradation -- child/mother tracking, notes, reminders, reports, offline nutrition guides, and the scheme database work fully without any API key.
+Powered by GPT and Claude -- child/mother tracking, notes, reminders, reports, offline nutrition guides, and the scheme database work fully without any API key.
 
 <br/>
 
