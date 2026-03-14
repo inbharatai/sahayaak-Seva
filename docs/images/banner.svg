@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 220" width="800" height="220">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#059669"/>
+      <stop offset="100%" stop-color="#047857"/>
+    </linearGradient>
+    <clipPath id="roundedClip">
+      <rect width="800" height="220" rx="16" ry="16"/>
+    </clipPath>
+  </defs>
+
+  <g clip-path="url(#roundedClip)">
+    <!-- Background -->
+    <rect width="800" height="220" fill="url(#bgGrad)"/>
+
+    <!-- Decorative circles - left -->
+    <circle cx="60" cy="40" r="80" fill="white" opacity="0.05"/>
+    <circle cx="30" cy="160" r="50" fill="white" opacity="0.04"/>
+    <circle cx="120" cy="190" r="35" fill="white" opacity="0.03"/>
+
+    <!-- Decorative circles - right -->
+    <circle cx="740" cy="60" r="90" fill="white" opacity="0.05"/>
+    <circle cx="770" cy="180" r="45" fill="white" opacity="0.04"/>
+    <circle cx="680" cy="200" r="30" fill="white" opacity="0.03"/>
+
+    <!-- Bar chart elements - left edge -->
+    <rect x="16" y="140" width="6" height="40" rx="3" fill="white" opacity="0.08"/>
+    <rect x="28" y="120" width="6" height="60" rx="3" fill="white" opacity="0.08"/>
+    <rect x="40" y="100" width="6" height="80" rx="3" fill="white" opacity="0.08"/>
+    <rect x="52" y="130" width="6" height="50" rx="3" fill="white" opacity="0.08"/>
+    <rect x="64" y="110" width="6" height="70" rx="3" fill="white" opacity="0.08"/>
+
+    <!-- Bar chart elements - right edge -->
+    <rect x="728" y="130" width="6" height="50" rx="3" fill="white" opacity="0.08"/>
+    <rect x="740" y="100" width="6" height="80" rx="3" fill="white" opacity="0.08"/>
+    <rect x="752" y="120" width="6" height="60" rx="3" fill="white" opacity="0.08"/>
+    <rect x="764" y="90" width="6" height="90" rx="3" fill="white" opacity="0.08"/>
+    <rect x="776" y="110" width="6" height="70" rx="3" fill="white" opacity="0.08"/>
+
+    <!-- Title: Sahaayak Seva -->
+    <text x="400" y="82" text-anchor="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="52" font-weight="700" fill="white" letter-spacing="-0.5">Sahaayak Seva</text>
+
+    <!-- Hindi subtitle -->
+    <text x="400" y="118" text-anchor="middle" font-family="Noto Sans Devanagari, Segoe UI, sans-serif" font-size="26" fill="#d1fae5">सहायक सेवा</text>
+
+    <!-- Tagline -->
+    <text x="400" y="160" text-anchor="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="14" fill="#a7f3d0" letter-spacing="3">AI-POWERED FIELD ASSISTANT FOR ANGANWADI WORKERS</text>
+
+    <!-- Thin decorative line -->
+    <rect x="300" y="170" width="200" height="1.5" rx="1" fill="white" opacity="0.2"/>
+  </g>
+</svg>

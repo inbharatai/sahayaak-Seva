@@ -1,0 +1,87 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 420" width="900" height="420">
+  <defs>
+    <linearGradient id="cardBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#f0fdf4"/>
+      <stop offset="100%" stop-color="#ecfdf5"/>
+    </linearGradient>
+    <linearGradient id="headerBg" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#059669"/>
+      <stop offset="100%" stop-color="#047857"/>
+    </linearGradient>
+    <filter id="shadow">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#000" flood-opacity="0.08"/>
+    </filter>
+  </defs>
+  <rect width="900" height="420" rx="16" fill="url(#cardBg)"/>
+  <rect width="900" height="52" rx="16" fill="url(#headerBg)"/>
+  <rect y="36" width="900" height="16" fill="url(#headerBg)"/>
+  <text x="450" y="34" text-anchor="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="18" font-weight="600" fill="white" letter-spacing="2">CORE FEATURES</text>
+
+  <rect x="30" y="72" width="170" height="100" rx="12" fill="white" filter="url(#shadow)"/>
+  <text x="115" y="100" text-anchor="middle" font-size="24">&#x1F476;</text>
+  <text x="115" y="120" text-anchor="middle" font-family="Segoe UI, sans-serif" font-size="11" font-weight="600" fill="#065f46">Child Growth</text>
+  <text x="115" y="136" text-anchor="middle" font-family="Segoe UI, sans-serif" font-size="9" fill="#6b7280">WHO standards, 0-72mo</text>
+  <text x="115" y="150" text-anchor="middle" font-family="Segoe UI, sans-serif" font-size="9" fill="#6b7280">Visual AI screening</text>
+
+  <rect x="215" y="72" width="170" height="100" rx="12" fill="white" filter="url(#shadow)"/>
+  <text x="300" y="100" text-anchor="middle" font-size="24">&#x1F930;</text>
+  <text x="300" y="120" text-anchor="middle" font-family="Segoe UI, sans-serif" font-size="11" font-weight="600" fill="#065f46">Maternal Health</text>
+  <text x="300" y="136" text-anchor="middle" font-family="Segoe UI, sans-serif" font-size="9" fill="#6b7280">Risk assessment</text>
+  <text x="300" y="150" text-anchor="middle" font-family="Segoe UI, sans-serif" font-size="9" fill="#6b7280">High-risk alerts</text>
+
+  <rect x="400" y="72" width="170" height="100" rx="12" fill="white" filter="url(#shadow)"/>
+  <text x="485" y="100" text-anchor="middle" font-size="24">&#x1F916;</text>
+  <text x="485" y="120" text-anchor="middle" font-family="Segoe UI, sans-serif" font-size="11" font-weight="600" fill="#065f46">AI Chat</text>
+  <text x="485" y="136" text-anchor="middle" font-family="Segoe UI, sans-serif" font-size="9" fill="#6b7280">GPT-4o-mini + memory</text>
+  <text x="485" y="150" text-anchor="middle" font-family="Segoe UI, sans-serif" font-size="9" fill="#6b7280">Gov scheme search</text>
+
+  <rect x="585" y="72" width="170" height="100" rx="12" fill="white" filter="url(#shadow)"/>
+  <text x="670" y="100" text-anchor="middle" font-size="24">&#x1F4F7;</text>
+  <text x="670" y="120" text-anchor="middle" font-family="Segoe UI, sans-serif" font-size="11" font-weight="600" fill="#065f46">Doc Scanner</text>
+  <text x="670" y="136" text-anchor="middle" font-family="Segoe UI, sans-serif" font-size="9" fill="#6b7280">Aadhaar, ration cards</text>
+  <text x="670" y="150" text-anchor="middle" font-family="Segoe UI, sans-serif" font-size="9" fill="#6b7280">10 lang OCR + Vision</text>
+
+  <rect x="30" y="188" width="170" height="100" rx="12" fill="white" filter="url(#shadow)"/>
+  <text x="115" y="216" text-anchor="middle" font-size="24">&#x1F3DB;</text>
+  <text x="115" y="236" text-anchor="middle" font-family="Segoe UI, sans-serif" font-size="11" font-weight="600" fill="#065f46">Gov Schemes</text>
+  <text x="115" y="252" text-anchor="middle" font-family="Segoe UI, sans-serif" font-size="9" fill="#6b7280">6 major schemes</text>
+  <text x="115" y="266" text-anchor="middle" font-family="Segoe UI, sans-serif" font-size="9" fill="#6b7280">Live .gov.in search</text>
+
+  <rect x="215" y="188" width="170" height="100" rx="12" fill="white" filter="url(#shadow)"/>
+  <text x="300" y="216" text-anchor="middle" font-size="24">&#x1F399;</text>
+  <text x="300" y="236" text-anchor="middle" font-family="Segoe UI, sans-serif" font-size="11" font-weight="600" fill="#065f46">Voice I/O</text>
+  <text x="300" y="252" text-anchor="middle" font-family="Segoe UI, sans-serif" font-size="9" fill="#6b7280">Whisper / VOSK STT</text>
+  <text x="300" y="266" text-anchor="middle" font-family="Segoe UI, sans-serif" font-size="9" fill="#6b7280">gTTS / Piper TTS</text>
+
+  <rect x="400" y="188" width="170" height="100" rx="12" fill="white" filter="url(#shadow)"/>
+  <text x="485" y="216" text-anchor="middle" font-size="24">&#x1F310;</text>
+  <text x="485" y="236" text-anchor="middle" font-family="Segoe UI, sans-serif" font-size="11" font-weight="600" fill="#065f46">Translation</text>
+  <text x="485" y="252" text-anchor="middle" font-family="Segoe UI, sans-serif" font-size="9" fill="#6b7280">13 Indian languages</text>
+  <text x="485" y="266" text-anchor="middle" font-family="Segoe UI, sans-serif" font-size="9" fill="#6b7280">3 quality modes</text>
+
+  <rect x="585" y="188" width="170" height="100" rx="12" fill="white" filter="url(#shadow)"/>
+  <text x="670" y="216" text-anchor="middle" font-size="24">&#x1F957;</text>
+  <text x="670" y="236" text-anchor="middle" font-family="Segoe UI, sans-serif" font-size="11" font-weight="600" fill="#065f46">Nutrition Advisor</text>
+  <text x="670" y="252" text-anchor="middle" font-family="Segoe UI, sans-serif" font-size="9" fill="#6b7280">Tailored dietary plans</text>
+  <text x="670" y="266" text-anchor="middle" font-family="Segoe UI, sans-serif" font-size="9" fill="#6b7280">Vegetarian options</text>
+
+  <rect x="120" y="304" width="170" height="100" rx="12" fill="white" filter="url(#shadow)"/>
+  <text x="205" y="332" text-anchor="middle" font-size="24">&#x1F4F0;</text>
+  <text x="205" y="352" text-anchor="middle" font-family="Segoe UI, sans-serif" font-size="11" font-weight="600" fill="#065f46">News Feed</text>
+  <text x="205" y="368" text-anchor="middle" font-family="Segoe UI, sans-serif" font-size="9" fill="#6b7280">State-aware, scored</text>
+  <text x="205" y="382" text-anchor="middle" font-family="Segoe UI, sans-serif" font-size="9" fill="#6b7280">Multilingual</text>
+
+  <rect x="305" y="304" width="170" height="100" rx="12" fill="white" filter="url(#shadow)"/>
+  <text x="390" y="332" text-anchor="middle" font-size="24">&#x1F4DD;</text>
+  <text x="390" y="352" text-anchor="middle" font-family="Segoe UI, sans-serif" font-size="11" font-weight="600" fill="#065f46">Notes + Reminders</text>
+  <text x="390" y="368" text-anchor="middle" font-family="Segoe UI, sans-serif" font-size="9" fill="#6b7280">iCal, push alerts</text>
+  <text x="390" y="382" text-anchor="middle" font-family="Segoe UI, sans-serif" font-size="9" fill="#6b7280">Full-text search</text>
+
+  <rect x="490" y="304" width="170" height="100" rx="12" fill="white" filter="url(#shadow)"/>
+  <text x="575" y="332" text-anchor="middle" font-size="24">&#x1F4CA;</text>
+  <text x="575" y="352" text-anchor="middle" font-family="Segoe UI, sans-serif" font-size="11" font-weight="600" fill="#065f46">Reports + Visits</text>
+  <text x="575" y="368" text-anchor="middle" font-family="Segoe UI, sans-serif" font-size="9" fill="#6b7280">Field visit logging</text>
+  <text x="575" y="382" text-anchor="middle" font-family="Segoe UI, sans-serif" font-size="9" fill="#6b7280">Dashboard stats</text>
+
+  <rect y="414" width="900" height="6" rx="0" fill="url(#headerBg)"/>
+</svg>

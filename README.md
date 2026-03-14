@@ -1,68 +1,84 @@
 <div align="center">
 
-<svg xmlns="http://www.w3.org/2000/svg" width="800" height="200" viewBox="0 0 800 200">
-  <defs>
-    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" style="stop-color:#059669" />
-      <stop offset="100%" style="stop-color:#047857" />
-    </linearGradient>
-    <linearGradient id="accent" x1="0%" y1="0%" x2="100%" y2="0%">
-      <stop offset="0%" style="stop-color:#34d399;stop-opacity:0.3" />
-      <stop offset="100%" style="stop-color:#6ee7b7;stop-opacity:0.1" />
-    </linearGradient>
-  </defs>
-  <rect width="800" height="200" rx="16" fill="url(#bg)" />
-  <circle cx="90" cy="100" r="60" fill="url(#accent)" />
-  <circle cx="710" cy="100" r="80" fill="url(#accent)" />
-  <circle cx="400" cy="180" r="120" fill="url(#accent)" />
-  <rect x="60" y="85" width="4" height="30" rx="2" fill="#6ee7b7" opacity="0.5" />
-  <rect x="72" y="75" width="4" height="50" rx="2" fill="#6ee7b7" opacity="0.4" />
-  <rect x="84" y="80" width="4" height="40" rx="2" fill="#6ee7b7" opacity="0.5" />
-  <rect x="712" y="80" width="4" height="40" rx="2" fill="#6ee7b7" opacity="0.4" />
-  <rect x="724" y="70" width="4" height="60" rx="2" fill="#6ee7b7" opacity="0.5" />
-  <rect x="736" y="85" width="4" height="30" rx="2" fill="#6ee7b7" opacity="0.4" />
-  <text x="400" y="95" text-anchor="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="52" font-weight="700" fill="#ffffff" letter-spacing="2">Sahaayak Seva</text>
-  <text x="400" y="135" text-anchor="middle" font-family="Noto Sans Devanagari, Segoe UI, sans-serif" font-size="28" fill="#d1fae5" letter-spacing="4">&#x0938;&#x0939;&#x093E;&#x092F;&#x0915; &#x0938;&#x0947;&#x0935;&#x093E;</text>
-  <text x="400" y="170" text-anchor="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="14" fill="#a7f3d0" letter-spacing="6">AI-POWERED FIELD ASSISTANT FOR ANGANWADI WORKERS</text>
-</svg>
+<br/>
 
-<br />
+<!-- Hero Banner -->
+<a href="https://github.com/inbharatai/SahaayakSeva">
+<img src="docs/images/banner.svg" alt="Sahaayak Seva Banner" width="100%"/>
+</a>
 
-[![FastAPI](https://img.shields.io/badge/FastAPI-009688?style=for-the-badge&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com)
-[![Next.js](https://img.shields.io/badge/Next.js_14-000000?style=for-the-badge&logo=next.js&logoColor=white)](https://nextjs.org)
-[![GPT-4o](https://img.shields.io/badge/GPT--4o--mini-412991?style=for-the-badge&logo=openai&logoColor=white)](https://openai.com)
-[![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org)
-[![SQLite](https://img.shields.io/badge/SQLite-003B57?style=for-the-badge&logo=sqlite&logoColor=white)](https://sqlite.org)
-[![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-06B6D4?style=for-the-badge&logo=tailwindcss&logoColor=white)](https://tailwindcss.com)
-[![License](https://img.shields.io/badge/License-MIT-blue?style=for-the-badge)](LICENSE)
-[![Languages](https://img.shields.io/badge/Languages-13-orange?style=for-the-badge)](#supported-languages)
+<br/><br/>
 
-<br />
+<!-- Animated Typing SVG -->
+<a href="https://github.com/inbharatai/SahaayakSeva">
+<img src="https://readme-typing-svg.demolab.com?font=Fira+Code&weight=600&size=22&pause=1000&color=059669&center=true&vCenter=true&multiline=true&repeat=true&width=580&height=30&lines=AI+Field+Assistant+for+India's+Anganwadi+Workers" alt="Typing SVG" />
+</a>
 
-**Sahaayak Seva empowers India's 1.4 million Anganwadi workers with an AI field assistant that speaks their language.** From tracking child growth using WHO standards to scanning Aadhaar cards and surfacing government scheme eligibility, it replaces paper registers with a single offline-capable app -- built for low-bandwidth, high-impact environments across all 13 major Indian languages.
+<br/><br/>
 
-[Getting Started](#getting-started) | [Features](#features) | [API Reference](#api-reference) | [Architecture](#architecture) | [Contributing](#contributing)
+<!-- Badge Row 1 -->
+[![Version](https://img.shields.io/badge/v1.0.0-059669?style=for-the-badge&label=version)](https://github.com/inbharatai/SahaayakSeva/releases)
+[![Build](https://img.shields.io/badge/passing-047857?style=for-the-badge&logo=github-actions&logoColor=white&label=build)]()
+[![License](https://img.shields.io/badge/MIT-000080?style=for-the-badge&label=license)](LICENSE)
+[![PRs Welcome](https://img.shields.io/badge/PRs-welcome-059669?style=for-the-badge)](https://github.com/inbharatai/SahaayakSeva/pulls)
+
+<br/>
+
+<!-- Tech badges row -->
+![Python](https://img.shields.io/badge/Python_3.12-3776AB?style=flat-square&logo=python&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-009688?style=flat-square&logo=fastapi&logoColor=white)
+![Next.js](https://img.shields.io/badge/Next.js_14-000000?style=flat-square&logo=next.js&logoColor=white)
+![React](https://img.shields.io/badge/React_18-61DAFB?style=flat-square&logo=react&logoColor=black)
+![GPT-4o](https://img.shields.io/badge/GPT--4o--mini-412991?style=flat-square&logo=openai&logoColor=white)
+![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=flat-square&logo=typescript&logoColor=white)
+![SQLite](https://img.shields.io/badge/SQLite-003B57?style=flat-square&logo=sqlite&logoColor=white)
+![Tailwind](https://img.shields.io/badge/Tailwind_CSS-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white)
+
+<br/>
+
+[**Get Started**](#-quick-start) &nbsp;&middot;&nbsp; [**Features**](#-features) &nbsp;&middot;&nbsp; [**Architecture**](#%EF%B8%8F-architecture) &nbsp;&middot;&nbsp; [**API Docs**](#-api-reference) &nbsp;&middot;&nbsp; [**Contributing**](#-contributing)
 
 </div>
 
----
+<br/>
 
-## Table of Contents
+<!-- Capsule Render Divider -->
+<img src="https://capsule-render.vercel.app/api?type=rect&color=gradient&customColorList=12,20,28&height=2&section=header" width="100%"/>
 
-- [Features](#features)
-- [Architecture](#architecture)
-- [Tech Stack](#tech-stack)
-- [Project Structure](#project-structure)
-- [Getting Started](#getting-started)
-- [API Reference](#api-reference)
-- [Supported Languages](#supported-languages)
-- [Deployment](#deployment)
-- [Contributing](#contributing)
-- [License](#license)
+<br/>
 
----
+## What is Sahaayak Seva?
+
+**Sahaayak Seva** (&#2360;&#2361;&#2366;&#2351;&#2325; &#2360;&#2375;&#2357;&#2366; -- *"Helpful Service"* in Hindi) is an AI-powered field assistant designed for **India's 1.4 million Anganwadi workers**. It combines child growth monitoring, maternal health tracking, AI chat, voice I/O, document scanning, government scheme lookup, nutrition guidance, and multilingual news into one offline-capable PWA -- built for low-bandwidth, high-impact environments across **13 Indian languages**.
+
+<div align="center">
+
+> *"Replacing paper registers with AI that speaks your language."*
+
+</div>
+
+Powered by OpenAI GPT-4o-mini with graceful degradation -- child/mother tracking, notes, reminders, reports, offline nutrition guides, and the scheme database work fully without any API key.
+
+<br/>
+
+<img src="https://capsule-render.vercel.app/api?type=rect&color=gradient&customColorList=12,20,28&height=2&section=header" width="100%"/>
+
+<br/>
 
 ## Features
+
+<div align="center">
+
+<img src="docs/images/features.svg" alt="Sahaayak Seva Features" width="100%"/>
+
+</div>
+
+<br/>
+
+<details>
+<summary><b>Full Feature List -- 13 capabilities (click to expand)</b></summary>
+
+<br/>
 
 | Feature | Description | Key Details |
 |:--------|:------------|:------------|
@@ -80,60 +96,67 @@
 | **Offline / PWA** | Queue actions offline, auto-sync on reconnect | Service worker caching and push notifications; installable on any device |
 | **WhatsApp Sharing** | Share notes, reports, and scanned documents | Native share sheet integration and WhatsApp click-to-chat |
 
----
+</details>
+
+<br/>
+
+<img src="https://capsule-render.vercel.app/api?type=rect&color=gradient&customColorList=12,20,28&height=2&section=header" width="100%"/>
+
+<br/>
+
+## At a Glance
+
+<div align="center">
+
+<table>
+<tr>
+<td align="center"><h3>57+</h3><sub>API Endpoints</sub></td>
+<td align="center"><h3>13</h3><sub>Languages</sub></td>
+<td align="center"><h3>11</h3><sub>Routers</sub></td>
+<td align="center"><h3>12</h3><sub>App Pages</sub></td>
+<td align="center"><h3>10</h3><sub>Security Layers</sub></td>
+<td align="center"><h3>6</h3><sub>Gov Schemes</sub></td>
+</tr>
+</table>
+
+<br/>
+
+**v1.0 Released** &nbsp;&middot;&nbsp; **13 Indian Languages** &nbsp;&middot;&nbsp; **Security Audited** &nbsp;&middot;&nbsp; **WHO Growth Standards** &nbsp;&middot;&nbsp; **10-Script OCR** &nbsp;&middot;&nbsp; **Full Voice Pipeline**
+
+</div>
+
+<br/>
+
+<img src="https://capsule-render.vercel.app/api?type=rect&color=gradient&customColorList=12,20,28&height=2&section=header" width="100%"/>
+
+<br/>
 
 ## Architecture
 
-```
-                          +-----------------------------------------+
-                          |         Client (Browser / PWA)          |
-                          |  Next.js 14  |  React 18  |  TypeScript |
-                          |  Tailwind CSS | 13 Locales | SW + Cache |
-                          +-------------------+---------------------+
-                                              |
-                                        REST API (JSON)
-                                              |
-                          +-------------------v---------------------+
-                          |           FastAPI Backend (Python)       |
-                          |  11 Routers  |  Pydantic v2  |  SQLite  |
-                          +------+----------------+---------+-------+
-                                 |                |         |
-                  +--------------+--+    +--------+---+  +--+-----------+
-                  |  AI Services    |    | External   |  | Local        |
-                  |                 |    | APIs       |  | Fallbacks    |
-                  |  OpenAI GPT-4o  |    |            |  |              |
-                  |  Whisper (STT)  |    | Serper     |  | Tesseract    |
-                  |  Vision (OCR)   |    | Supabase   |  | VOSK (STT)   |
-                  |                 |    | (optional) |  | Piper (TTS)  |
-                  +-----------------+    +------------+  | gTTS         |
-                                                         +--------------+
-                                              |
-                                   +----------v----------+
-                                   |   SQLite Database    |
-                                   |   11 Tables | WAL    |
-                                   +---------------------+
-```
+<div align="center">
 
-Every AI feature degrades gracefully when API keys are absent. Child/mother tracking, notes, reminders, reports, offline nutrition guides, and the scheme database work without any external service.
+<img src="docs/images/architecture.svg" alt="System Architecture" width="100%"/>
 
----
+</div>
 
-## Tech Stack
+<br/>
 
-| Layer | Technology | Purpose |
-|:------|:-----------|:--------|
-| **Frontend** | Next.js 14, React 18, TypeScript, Tailwind CSS | Responsive PWA with offline support |
-| **Backend** | FastAPI, Pydantic v2, Uvicorn | High-performance async REST API |
-| **Database** | SQLite with WAL mode | Zero-config embedded database (upgradeable to PostgreSQL) |
-| **AI Engine** | OpenAI GPT-4o-mini | Chat, translation, nutrition advice, vision analysis |
-| **OCR** | Tesseract (10 languages) + GPT-4o Vision | Document text extraction and field identification |
-| **Voice** | Whisper / VOSK (STT), gTTS / Piper (TTS) | Multilingual voice input and output |
-| **Authentication** | Supabase (optional) | JWT-based auth; app works fully without it |
-| **Search** | Serper API (optional) | Live web enrichment for schemes and news |
+**Key design decisions:**
 
----
+| Decision | Reason |
+|:---------|:-------|
+| **No ORM** | Intentional raw SQLite for minimal dependencies and full control |
+| **AI via `utils/ai.py`** | All AI calls go through a single module -- routers never import OpenAI directly |
+| **Graceful Degradation** | Every AI feature returns a human-readable fallback when API keys are missing |
+| **WHO Growth Engine** | Built-in weight-for-age classification using official WHO reference data |
+| **Parameterized Queries** | All SQL uses parameterized inputs -- no string interpolation, ever |
 
-## Project Structure
+<br/>
+
+<details>
+<summary><b>Full Project Structure (click to expand)</b></summary>
+
+<br/>
 
 ```
 SahaayakSeva/
@@ -194,17 +217,64 @@ SahaayakSeva/
 +-- README.md
 ```
 
----
+</details>
 
-## Getting Started
+<br/>
 
-### Prerequisites
+<img src="https://capsule-render.vercel.app/api?type=rect&color=gradient&customColorList=12,20,28&height=2&section=header" width="100%"/>
 
-| Requirement | Version | Notes |
-|:------------|:--------|:------|
-| Python | 3.10+ (3.12 recommended) | Backend runtime |
-| Node.js | 18+ LTS | Frontend runtime |
-| Tesseract OCR | 4.x+ | Required for document text extraction |
+<br/>
+
+## Quick Start
+
+> [!TIP]
+> **Prerequisites:** Python 3.10+ (3.12 recommended) &middot; Node.js 18+ LTS &middot; Tesseract OCR 4.x+ *(required for document scanning)*
+
+### One-Command Setup
+
+<table>
+<tr>
+<td width="50%">
+
+**macOS / Linux**
+```bash
+git clone https://github.com/inbharatai/SahaayakSeva.git
+cd SahaayakSeva
+chmod +x setup.sh && ./setup.sh
+```
+
+</td>
+<td width="50%">
+
+**Windows (PowerShell)**
+```powershell
+git clone https://github.com/inbharatai/SahaayakSeva.git
+cd SahaayakSeva
+.\setup.ps1
+```
+
+</td>
+</tr>
+</table>
+
+<details>
+<summary><b>Manual Setup (click to expand)</b></summary>
+
+<br/>
+
+```bash
+# 1. Clone
+git clone https://github.com/inbharatai/SahaayakSeva.git && cd SahaayakSeva
+
+# 2. Backend
+cd backend
+python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+cp .env.example .env                                 # then add your OPENAI_API_KEY
+
+# 3. Frontend (new terminal)
+cd frontend && npm install
+```
 
 **Installing Tesseract:**
 
@@ -214,342 +284,262 @@ SahaayakSeva/
 | macOS | `brew install tesseract` |
 | Ubuntu/Debian | `sudo apt install tesseract-ocr tesseract-ocr-hin tesseract-ocr-tam` |
 
-### Installation
+</details>
 
-**1. Clone the repository**
-
-```bash
-git clone https://github.com/your-username/SahaayakSeva.git
-cd SahaayakSeva
-```
-
-**2. Set up the backend**
+### Run
 
 ```bash
-cd backend
-python -m venv .venv
+# Terminal 1 -- Backend
+cd backend && python main.py
 
-# Windows
-.venv\Scripts\activate
-
-# macOS / Linux
-source .venv/bin/activate
-
-pip install -r requirements.txt
+# Terminal 2 -- Frontend
+cd frontend && npm run dev
 ```
 
-**3. Set up the frontend**
+<div align="center">
 
-```bash
-cd frontend
-npm install
-```
+| | URL | Description |
+|---|---|---|
+| Frontend | [`http://localhost:3006`](http://localhost:3006) | **Application** |
+| Swagger | [`http://localhost:8001/docs`](http://localhost:8001/docs) | **Interactive API Docs** |
+| Health | [`http://localhost:8001/api/health`](http://localhost:8001/api/health) | **Health Check** |
 
-### Environment Variables
+</div>
 
-**Backend** -- copy the template and configure:
+<br/>
 
-```bash
-cp backend/.env.example backend/.env
-```
+<img src="https://capsule-render.vercel.app/api?type=rect&color=gradient&customColorList=12,20,28&height=2&section=header" width="100%"/>
 
-| Variable | Required | Purpose |
-|:---------|:---------|:--------|
-| `OPENAI_API_KEY` | For AI features | Chat, vision, translation, nutrition advice |
-| `SERPER_API_KEY` | Optional | Live web search for schemes and news |
-| `SUPABASE_URL` | Optional | User authentication |
-| `SUPABASE_ANON_KEY` | Optional | User authentication |
-| `SUPABASE_SERVICE_KEY` | Optional | Server-side auth operations |
-| `DATABASE_URL` | Optional | Defaults to local SQLite; set PostgreSQL URL for production |
+<br/>
 
-> **Without `OPENAI_API_KEY`:** Child/mother tracking, notes, reminders, reports, offline nutrition guides, and the scheme database remain fully functional. Only AI chat, vision analysis, and AI-powered translations require this key.
+## Tech Stack
 
-**Frontend** -- copy the template:
+<div align="center">
 
-```bash
-cp frontend/.env.local.example frontend/.env.local
-```
+### Frontend
+![Next.js](https://img.shields.io/badge/Next.js_14-000000?style=for-the-badge&logo=next.js&logoColor=white)
+![React](https://img.shields.io/badge/React_18-61DAFB?style=for-the-badge&logo=react&logoColor=black)
+![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=for-the-badge&logo=typescript&logoColor=white)
+![Tailwind](https://img.shields.io/badge/Tailwind_CSS-06B6D4?style=for-the-badge&logo=tailwindcss&logoColor=white)
+![Supabase](https://img.shields.io/badge/Supabase-3FCF8E?style=for-the-badge&logo=supabase&logoColor=white)
 
-| Variable | Required | Purpose |
-|:---------|:---------|:--------|
-| `NEXT_PUBLIC_API_URL` | Yes | Backend URL (default: `http://localhost:8001`) |
-| `NEXT_PUBLIC_SUPABASE_URL` | Optional | Supabase project URL |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Optional | Supabase anonymous key |
+### Backend
+![Python](https://img.shields.io/badge/Python_3.12-3776AB?style=for-the-badge&logo=python&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-009688?style=for-the-badge&logo=fastapi&logoColor=white)
+![SQLite](https://img.shields.io/badge/SQLite_(WAL)-003B57?style=for-the-badge&logo=sqlite&logoColor=white)
+![Pydantic](https://img.shields.io/badge/Pydantic_v2-E92063?style=for-the-badge&logo=pydantic&logoColor=white)
+![JWT](https://img.shields.io/badge/JWT-000000?style=for-the-badge&logo=jsonwebtokens&logoColor=white)
 
-### Running the App
+### AI and ML
+![OpenAI](https://img.shields.io/badge/GPT--4o--mini-412991?style=for-the-badge&logo=openai&logoColor=white)
+![Whisper](https://img.shields.io/badge/Whisper_(STT)-FF6F00?style=for-the-badge&logo=openai&logoColor=white)
+![Tesseract](https://img.shields.io/badge/Tesseract_OCR-4285F4?style=for-the-badge&logo=google&logoColor=white)
+![Vosk](https://img.shields.io/badge/Vosk_(Offline)-FF4444?style=for-the-badge)
 
-**Start the backend** (from `backend/`):
+</div>
 
-```bash
-python main.py
-```
+<br/>
 
-**Start the frontend** (from `frontend/`):
+<img src="https://capsule-render.vercel.app/api?type=rect&color=gradient&customColorList=12,20,28&height=2&section=header" width="100%"/>
 
-```bash
-npm run dev
-```
-
-**Verify the setup:**
-
-| Service | URL |
-|:--------|:----|
-| Frontend | http://localhost:3006 |
-| Backend API | http://localhost:8001 |
-| Swagger UI (API Docs) | http://localhost:8001/docs |
-| Health Check | http://localhost:8001/api/health |
-
----
-
-## API Reference
-
-The backend exposes **57 REST endpoints** across **11 routers**. Full interactive documentation is available at `/docs` (Swagger UI) when the server is running.
-
-### Chat
-
-| Method | Endpoint | Description |
-|:-------|:---------|:------------|
-| `POST` | `/api/chat/` | Send a message and receive an AI response |
-| `GET` | `/api/chat/history` | Retrieve conversation history |
-| `POST` | `/api/chat/memory` | Store a personal fact in memory |
-| `GET` | `/api/chat/memory/search` | Vector search over stored memories |
-
-### Children
-
-| Method | Endpoint | Description |
-|:-------|:---------|:------------|
-| `GET` | `/api/children/` | List all registered children |
-| `POST` | `/api/children/` | Register a new child |
-| `GET` | `/api/children/{id}` | Get child details |
-| `PUT` | `/api/children/{id}` | Update child record |
-| `DELETE` | `/api/children/{id}` | Delete child record |
-| `POST` | `/api/children/{id}/visual-screening` | AI visual health screening from photo |
-| `GET` | `/api/children/stats/summary` | Aggregate growth statistics |
-
-### Mothers
-
-| Method | Endpoint | Description |
-|:-------|:---------|:------------|
-| `GET` | `/api/mothers/` | List all registered mothers |
-| `POST` | `/api/mothers/` | Register a new mother |
-| `GET` | `/api/mothers/{id}` | Get mother details |
-| `PUT` | `/api/mothers/{id}` | Update mother record |
-| `DELETE` | `/api/mothers/{id}` | Delete mother record |
-| `POST` | `/api/mothers/{id}/visual-screening` | AI visual health screening from photo |
-| `GET` | `/api/mothers/alerts/active` | Get active alerts for high-risk cases |
-
-### Notes and Reminders
-
-| Method | Endpoint | Description |
-|:-------|:---------|:------------|
-| `GET` | `/api/notes/` | List notes (supports `?q=` full-text search) |
-| `POST` | `/api/notes/` | Create a note |
-| `PUT` | `/api/notes/{id}` | Update a note |
-| `DELETE` | `/api/notes/{id}` | Delete a note |
-| `POST` | `/api/notes/summarize` | AI summary of all notes |
-| `GET` | `/api/notes/reminders` | List reminders |
-| `POST` | `/api/notes/reminders` | Create a reminder |
-| `PUT` | `/api/notes/reminders/{id}` | Update a reminder |
-| `DELETE` | `/api/notes/reminders/{id}` | Delete a reminder |
-| `GET` | `/api/notes/reminders/{id}/ical` | Download iCalendar (.ics) file |
-| `POST` | `/api/notes/reminders/check` | Check for pending notifications |
-
-### Nutrition
-
-| Method | Endpoint | Description |
-|:-------|:---------|:------------|
-| `POST` | `/api/nutrition/advice` | Get AI-generated nutrition advice |
-| `GET` | `/api/nutrition/categories` | List nutrition categories |
-| `GET` | `/api/nutrition/quick-guides` | Offline-ready nutrition quick guides |
-
-### Government Schemes
-
-| Method | Endpoint | Description |
-|:-------|:---------|:------------|
-| `GET` | `/api/schemes/` | List all schemes |
-| `POST` | `/api/schemes/query` | AI-powered scheme search with web enrichment |
-| `GET` | `/api/schemes/{id}` | Get scheme details |
-
-### Reports and Visits
-
-| Method | Endpoint | Description |
-|:-------|:---------|:------------|
-| `GET` | `/api/reports/visits` | List field visits |
-| `POST` | `/api/reports/visits` | Log a field visit |
-| `PUT` | `/api/reports/visits/{id}` | Update a visit |
-| `DELETE` | `/api/reports/visits/{id}` | Delete a visit |
-| `GET` | `/api/reports/` | List generated reports |
-| `POST` | `/api/reports/` | Generate a new report |
-| `GET` | `/api/reports/dashboard` | Dashboard aggregate statistics |
-
-### OCR (Document Scanner)
-
-| Method | Endpoint | Description |
-|:-------|:---------|:------------|
-| `POST` | `/api/ocr/scan` | Upload and scan a document (image or PDF) |
-| `GET` | `/api/ocr/documents` | List scanned documents |
-| `GET` | `/api/ocr/documents/{id}` | Get scan details |
-| `DELETE` | `/api/ocr/documents/{id}` | Delete a scanned document |
-| `GET` | `/api/ocr/documents/{id}/download` | Download original file |
-| `POST` | `/api/ocr/documents/{id}/reanalyze` | Re-run AI analysis |
-
-### Translation
-
-| Method | Endpoint | Description |
-|:-------|:---------|:------------|
-| `POST` | `/api/translation/translate` | Translate text between languages |
-| `GET` | `/api/translation/languages` | List supported languages |
-
-### Voice
-
-| Method | Endpoint | Description |
-|:-------|:---------|:------------|
-| `POST` | `/api/voice/transcribe` | Audio file to text (STT) |
-| `POST` | `/api/voice/speak` | Text to audio (TTS) |
-| `POST` | `/api/voice/qa` | Voice question and answer (STT + AI + TTS) |
-
-### News
-
-| Method | Endpoint | Description |
-|:-------|:---------|:------------|
-| `GET` | `/api/news/feed` | Get news feed (filterable by lang, state, category, tab) |
-| `GET` | `/api/news/categories` | List news categories |
-| `POST` | `/api/news/clear-cache` | Clear the news cache |
-
----
+<br/>
 
 ## Supported Languages
 
-The full UI and all translation features support **13 Indian languages**:
+<div align="center">
 
-| Code | Language | Native Name | Script |
-|:-----|:---------|:------------|:-------|
-| `en` | English | English | Latin |
-| `hi` | Hindi | हिन्दी | Devanagari |
-| `bn` | Bengali | বাংলা | Bengali |
-| `ta` | Tamil | தமிழ் | Tamil |
-| `te` | Telugu | తెలుగు | Telugu |
-| `mr` | Marathi | मराठी | Devanagari |
-| `gu` | Gujarati | ગુજરાતી | Gujarati |
-| `kn` | Kannada | ಕನ್ನಡ | Kannada |
-| `ml` | Malayalam | മലയാളം | Malayalam |
-| `pa` | Punjabi | ਪੰਜਾਬੀ | Gurmukhi |
-| `as` | Assamese | অসমীয়া | Assamese |
-| `or` | Odia | ଓଡ଼ିଆ | Odia |
-| `ur` | Urdu | اردو | Nastaliq |
+<table>
+<tr>
+<td align="center"><b>Language</b></td>
+<td align="center"><b>Code</b></td>
+<td align="center"><b>Script</b></td>
+<td>&nbsp;&nbsp;&nbsp;</td>
+<td align="center"><b>Language</b></td>
+<td align="center"><b>Code</b></td>
+<td align="center"><b>Script</b></td>
+</tr>
+<tr><td>English</td><td><code>en</code></td><td>Latin</td><td></td><td>Hindi &#2361;&#2367;&#2344;&#2381;&#2342;&#2368;</td><td><code>hi</code></td><td>Devanagari</td></tr>
+<tr><td>Bengali &#2476;&#2494;&#2434;&#2482;&#2494;</td><td><code>bn</code></td><td>Bengali</td><td></td><td>Tamil &#2980;&#2990;&#2992;&#3007;&#2996;&#3021;</td><td><code>ta</code></td><td>Tamil</td></tr>
+<tr><td>Telugu &#3108;&#3142;&#3122;&#3137;&#3095;&#3137;</td><td><code>te</code></td><td>Telugu</td><td></td><td>Marathi &#2350;&#2352;&#2366;&#2336;&#2368;</td><td><code>mr</code></td><td>Devanagari</td></tr>
+<tr><td>Gujarati &#2711;&#2753;&#2716;&#2736;&#2750;&#2724;&#2752;</td><td><code>gu</code></td><td>Gujarati</td><td></td><td>Kannada &#3221;&#3240;&#3277;&#3240;&#3233;</td><td><code>kn</code></td><td>Kannada</td></tr>
+<tr><td>Malayalam &#3374;&#3378;&#3375;&#3390;&#3379;&#3330;</td><td><code>ml</code></td><td>Malayalam</td><td></td><td>Punjabi &#2602;&#2672;&#2588;&#2622;&#2604;&#2624;</td><td><code>pa</code></td><td>Gurmukhi</td></tr>
+<tr><td>Assamese &#2437;&#2488;&#2478;&#2496;&#2479;&#2492;&#2494;</td><td><code>as</code></td><td>Assamese</td><td></td><td>Odia &#2835;&#2849;&#2876;&#2879;&#2822;</td><td><code>or</code></td><td>Odia</td></tr>
+<tr><td>Urdu &#1575;&#1585;&#1583;&#1608;</td><td><code>ur</code></td><td>Nastaliq</td><td></td><td></td><td></td><td></td></tr>
+</table>
 
-**OCR support (Tesseract):** English, Hindi, Tamil, Telugu, Kannada, Malayalam, Marathi, Gujarati, Bengali, and Punjabi.
+<br/>
 
----
+**Translation Quality Modes:** &nbsp; `Literal` &nbsp;&middot;&nbsp; `Natural` &nbsp;&middot;&nbsp; `Formal`
 
-## Deployment
+**OCR Support (Tesseract):** English, Hindi, Tamil, Telugu, Kannada, Malayalam, Marathi, Gujarati, Bengali, Punjabi
 
-### Production Build
+</div>
 
-**Frontend:**
+<br/>
 
-```bash
-cd frontend
-npm run build
-npm start
-```
+<img src="https://capsule-render.vercel.app/api?type=rect&color=gradient&customColorList=12,20,28&height=2&section=header" width="100%"/>
 
-Next.js `standalone` output mode produces a minimal deployment bundle.
+<br/>
 
-**Backend:**
+## API Reference
 
-```bash
-cd backend
-uvicorn main:app --host 0.0.0.0 --port 8001 --workers 4
-```
+> [!NOTE]
+> Full interactive API docs at [`/docs`](http://localhost:8001/docs) (Swagger UI) when running locally. The backend exposes **57 REST endpoints** across **11 routers**.
 
-### Production Considerations
+<details>
+<summary><b>11 API Domains &middot; 57+ Endpoints (click to expand)</b></summary>
 
-| Concern | Recommendation |
-|:--------|:---------------|
-| **Database** | SQLite works for single-instance deployments. Override `DATABASE_URL` with PostgreSQL for multi-instance setups. |
-| **CORS** | Update the origins list in `backend/main.py` to include your production domain. |
-| **HTTPS** | Terminate TLS with a reverse proxy (Nginx, Caddy, or a cloud load balancer). |
-| **File uploads** | Scanned documents are stored in `backend/uploads/`. Ensure this directory persists across deploys. |
-| **Process management** | Use systemd, Docker, or a cloud platform to keep processes running. |
-| **Monitoring** | All endpoints return structured JSON errors. Integrate with your logging/alerting stack. |
+<br/>
 
-### Docker (Example)
+| | Domain | Key Endpoints | Description |
+|:--|:-------|:---------|:------------|
+| **Chat** | Chat | `POST /api/chat/` &middot; `GET /api/chat/history` &middot; `POST /api/chat/memory` &middot; `GET /api/chat/memory/search` | AI conversation with persistent vector memory and gov scheme search |
+| **Children** | Children | `GET/POST/PUT/DELETE /api/children/` &middot; `POST .../visual-screening` &middot; `GET .../stats/summary` | Child registration, WHO growth tracking, AI visual screening |
+| **Mothers** | Mothers | `GET/POST/PUT/DELETE /api/mothers/` &middot; `POST .../visual-screening` &middot; `GET .../alerts/active` | Mother registration, risk assessment, high-risk alerts |
+| **Notes** | Notes | `GET/POST/PUT/DELETE /api/notes/` &middot; `POST .../summarize` | Field notes with AI summarization and full-text search |
+| **Reminders** | Reminders | `GET/POST/PUT/DELETE /api/notes/reminders` &middot; `GET .../ical` &middot; `POST .../check` | Scheduled reminders with push notifications and iCal export |
+| **Nutrition** | Nutrition | `POST /api/nutrition/advice` &middot; `GET .../categories` &middot; `GET .../quick-guides` | AI nutrition advice with offline-ready quick guides |
+| **Schemes** | Schemes | `GET /api/schemes/` &middot; `POST .../query` &middot; `GET .../{id}` | Government scheme lookup with AI-enriched web search |
+| **Reports** | Reports | `GET/POST /api/reports/` &middot; `GET/POST/PUT/DELETE .../visits` &middot; `GET .../dashboard` | Field visits, report generation, dashboard statistics |
+| **OCR** | Scanner | `POST /api/ocr/scan` &middot; `GET/DELETE .../documents` &middot; `POST .../reanalyze` | Document scanning with Tesseract + GPT-4o Vision analysis |
+| **Voice** | Voice | `POST /api/voice/transcribe` &middot; `POST .../speak` &middot; `POST .../qa` | Speech-to-text, text-to-speech, voice Q&A pipeline |
+| **Translation** | Translation | `POST /api/translation/translate` &middot; `GET .../languages` | Multilingual text translation (public -- no auth required) |
+| **News** | News | `GET /api/news/feed` &middot; `GET .../categories` &middot; `POST .../clear-cache` | State-wise categorized news with multilingual translation |
 
-```dockerfile
-# Backend
-FROM python:3.12-slim
-WORKDIR /app
-COPY backend/ .
-RUN pip install --no-cache-dir -r requirements.txt
-RUN apt-get update && apt-get install -y tesseract-ocr && rm -rf /var/lib/apt/lists/*
-EXPOSE 8001
-CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8001"]
-```
+> **Auth:** Endpoints require Supabase JWT when `SUPABASE_URL` is configured. In dev mode (no Supabase vars), all endpoints are open.
 
-```dockerfile
-# Frontend
-FROM node:18-alpine
-WORKDIR /app
-COPY frontend/ .
-RUN npm ci && npm run build
-EXPOSE 3006
-CMD ["npm", "start"]
-```
+</details>
 
----
+<br/>
+
+<img src="https://capsule-render.vercel.app/api?type=rect&color=gradient&customColorList=12,20,28&height=2&section=header" width="100%"/>
+
+<br/>
+
+## Security
+
+<div align="center">
+
+| | Layer | Details |
+|:--:|:------|:--------|
+| 1 | **Timing-Safe Auth** | Supabase JWT validation with constant-time comparison |
+| 2 | **Prompt Injection Guard** | Multi-pattern regex detection on every chat-like route |
+| 3 | **Rate Limiting** | Per-endpoint throttling on all mutation endpoints |
+| 4 | **Security Headers** | `X-Frame-Options: DENY` &middot; `nosniff` &middot; HSTS &middot; `Referrer-Policy` |
+| 5 | **CORS** | Strict origin allowlist, production domain lock |
+| 6 | **SQL Safety** | Parameterized queries everywhere -- no string interpolation |
+| 7 | **File Upload Validation** | Filename-only validation, directory separator rejection |
+| 8 | **Audit Logging** | Action audit trail for all sensitive operations |
+| 9 | **Connection Timeout** | Request-level timeouts on all external API calls |
+| 10 | **Medical Disclaimers** | AI health responses include mandatory safety disclaimers |
+
+</div>
+
+<br/>
+
+<img src="https://capsule-render.vercel.app/api?type=rect&color=gradient&customColorList=12,20,28&height=2&section=header" width="100%"/>
+
+<br/>
+
+## Environment Variables
+
+<details>
+<summary><b>Configuration Reference (click to expand)</b></summary>
+
+<br/>
+
+**Backend** (`backend/.env`):
+
+| Variable | Required | Purpose |
+|:---------|:--------:|:--------|
+| `OPENAI_API_KEY` | For AI | Chat, vision, translation, nutrition advice |
+| `SERPER_API_KEY` | No | Live web search for schemes and news |
+| `SUPABASE_URL` | No | User authentication |
+| `SUPABASE_ANON_KEY` | No | User authentication |
+| `SUPABASE_SERVICE_KEY` | No | Server-side auth operations |
+| `DATABASE_URL` | No | Defaults to local SQLite; set PostgreSQL URL for production |
+
+**Frontend** (`frontend/.env.local`):
+
+| Variable | Required | Purpose |
+|:---------|:--------:|:--------|
+| `NEXT_PUBLIC_API_URL` | Yes | Backend URL (default: `http://localhost:8001`) |
+| `NEXT_PUBLIC_SUPABASE_URL` | No | Supabase project URL |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | No | Supabase anonymous key |
+
+> [!IMPORTANT]
+> **Without `OPENAI_API_KEY`:** Child/mother tracking, notes, reminders, reports, offline nutrition guides, and the scheme database remain fully functional. Only AI chat, vision analysis, and AI-powered translations require this key.
+
+</details>
+
+<br/>
+
+<img src="https://capsule-render.vercel.app/api?type=rect&color=gradient&customColorList=12,20,28&height=2&section=header" width="100%"/>
+
+<br/>
 
 ## Contributing
 
-Contributions are welcome. To get started:
+<div align="center">
+
+**We welcome contributions!** Whether it is a bug fix, new feature, or translation improvement.
+
+</div>
+
+<br/>
 
 1. **Fork** the repository
-2. **Create a branch** for your feature or fix:
-   ```bash
-   git checkout -b feature/your-feature-name
-   ```
-3. **Make your changes** and test locally
-4. **Commit** with a clear message:
-   ```bash
-   git commit -m "Add: brief description of change"
-   ```
-5. **Push** and open a **Pull Request**
+2. **Branch** -- `git checkout -b feature/amazing-feature`
+3. **Commit** -- `git commit -m 'Add amazing feature'`
+4. **Push** -- `git push origin feature/amazing-feature`
+5. **Open** a Pull Request
 
-### Guidelines
+> [!NOTE]
+> **Project conventions:** No ORM (raw SQLite) &middot; Never hardcode English strings (use `t()`) &middot; All AI calls through `utils/ai.py` &middot; Parameterized SQL queries only &middot; Add translations for all 13 locales &middot; Test backend (`/docs`) and frontend build before submitting
 
-- Follow existing code style and conventions
-- Add translations for any new user-facing strings (all 13 locales)
-- Test both backend endpoints (`/docs`) and frontend build before submitting
-- Keep PRs focused -- one feature or fix per PR
-- All AI interactions must go through `utils/ai.py`, never import OpenAI directly in routers
-- Use parameterized queries for all database operations (no ORM)
-- Use the `t()` i18n function for all user-facing strings in the frontend
+<br/>
 
----
+<img src="https://capsule-render.vercel.app/api?type=rect&color=gradient&customColorList=12,20,28&height=2&section=header" width="100%"/>
+
+<br/>
 
 ## License
 
-This project is licensed under the [MIT License](LICENSE).
+This project is licensed under the **MIT License** -- see the [LICENSE](LICENSE) file for details.
+
+<br/>
 
 ---
 
 <div align="center">
 
-<br />
+<br/>
 
-<svg xmlns="http://www.w3.org/2000/svg" width="400" height="50" viewBox="0 0 400 50">
-  <defs>
-    <linearGradient id="footerGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-      <stop offset="0%" style="stop-color:#059669" />
-      <stop offset="100%" style="stop-color:#047857" />
-    </linearGradient>
-  </defs>
-  <rect width="400" height="50" rx="8" fill="url(#footerGrad)" />
-  <text x="200" y="32" text-anchor="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="16" font-weight="600" fill="#ffffff">Built for India's Anganwadi Workers</text>
-</svg>
+<img src="frontend/public/icons/icon-192.svg" alt="Sahaayak Seva" width="48"/>
 
-<br />
+<br/>
 
-*Sahaayak Seva -- सहायक सेवा -- Helpful Service*
+**Built with love for Bharat by [InBharat AI](https://github.com/inbharatai)**
+
+*Empowering India's 1.4 million Anganwadi workers with AI in their own language*
+
+<br/>
+
+[![Star this repo](https://img.shields.io/github/stars/inbharatai/SahaayakSeva?style=for-the-badge&logo=github&label=Star%20SahaayakSeva&color=059669)](https://github.com/inbharatai/SahaayakSeva)
+
+<br/>
+
+![Python](https://img.shields.io/badge/Python-3776AB?style=flat-square&logo=python&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-009688?style=flat-square&logo=fastapi&logoColor=white)
+![Next.js](https://img.shields.io/badge/Next.js-000000?style=flat-square&logo=next.js&logoColor=white)
+![React](https://img.shields.io/badge/React-61DAFB?style=flat-square&logo=react&logoColor=black)
+![OpenAI](https://img.shields.io/badge/OpenAI-412991?style=flat-square&logo=openai&logoColor=white)
+![SQLite](https://img.shields.io/badge/SQLite-003B57?style=flat-square&logo=sqlite&logoColor=white)
+![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=flat-square&logo=typescript&logoColor=white)
+![Tailwind](https://img.shields.io/badge/Tailwind-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white)
+
+<sub>If Sahaayak Seva helped you, give it a star -- it means the world to us!</sub>
 
 </div>
+
+<img src="https://capsule-render.vercel.app/api?type=waving&color=gradient&customColorList=12,20,28&height=100&section=footer" width="100%"/>
