@@ -22,10 +22,10 @@
 <br/>
 
 <!-- Badge Row 1 -->
+[![Private](https://img.shields.io/badge/Private_Enterprise_Repo-FF0000?style=for-the-badge&logo=github&logoColor=white)]()
 [![Version](https://img.shields.io/badge/v1.0.0-059669?style=for-the-badge&label=version)](https://github.com/inbharatai/SahaayakSeva/releases)
 [![Build](https://img.shields.io/badge/passing-047857?style=for-the-badge&logo=github-actions&logoColor=white&label=build)]()
 [![License](https://img.shields.io/badge/MIT-000080?style=for-the-badge&label=license)](LICENSE)
-[![PRs Welcome](https://img.shields.io/badge/PRs-welcome-059669?style=for-the-badge)](https://github.com/inbharatai/SahaayakSeva/pulls)
 
 <br/>
 

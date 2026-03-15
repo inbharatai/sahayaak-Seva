@@ -196,6 +196,11 @@ async def scan_document(
             )
             if vision_result.get("success") and vision_result.get("analysis"):
                 ai_analysis_json = json.dumps(vision_result["analysis"], ensure_ascii=False)
+                if not extracted_text:
+                    extracted_text = vision_result["analysis"].get("readable_text", "")
+                    if extracted_text:
+                        from utils.ai import _sanitize_external
+                        extracted_text = _sanitize_external(extracted_text, max_chars=8000)
             elif vision_result.get("raw"):
                 ai_analysis_json = json.dumps(
                     {"raw_text": vision_result["raw"], "error": vision_result.get("error")},
@@ -293,6 +298,13 @@ def reanalyze_document(doc_id: int):
     ai_analysis_json: str | None = None
     if vision_result.get("success") and vision_result.get("analysis"):
         ai_analysis_json = json.dumps(vision_result["analysis"], ensure_ascii=False)
+        if not row["extracted_text"]:
+            new_text = vision_result["analysis"].get("readable_text", "")
+            if new_text:
+                from utils.ai import _sanitize_external
+                new_text = _sanitize_external(new_text, max_chars=8000)
+                with get_db() as conn:
+                    conn.execute("UPDATE documents SET extracted_text = ? WHERE id = ?", (new_text, doc_id))
     elif vision_result.get("raw"):
         ai_analysis_json = json.dumps(
             {"raw_text": vision_result["raw"], "error": vision_result.get("error")},
