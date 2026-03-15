@@ -99,16 +99,33 @@ _GTTS_LANG_MAP = {
 
 @router.post("/speak")
 async def text_to_speech(text: str, lang: str = "en"):
-    """Convert text to speech using Piper TTS or gTTS fallback."""
+    """Convert text to speech. Priority: OpenAI tts-1-hd → gTTS → Piper."""
     if not text or len(text) > 5000:
         raise HTTPException(status_code=400, detail="Text must be 1-5000 characters")
 
+    import base64
     tts_lang = _GTTS_LANG_MAP.get(lang, "en")
 
-    # Try gTTS (more reliable cross-platform)
+    # 1) Try OpenAI tts-1-hd (natural, HD voice)
+    ai = get_client()
+    if ai:
+        try:
+            voice = "nova"  # natural female voice — works well for Indian languages
+            response = ai.audio.speech.create(
+                model="tts-1-hd",
+                voice=voice,
+                input=text,
+            )
+            audio_bytes = response.content
+            audio_b64 = base64.b64encode(audio_bytes).decode()
+            log_action("voice_speak", "voice", details="openai-tts-1-hd")
+            return {"audio_base64": audio_b64, "format": "mp3", "engine": "openai-tts-1-hd"}
+        except Exception:
+            pass  # fall through to gTTS
+
+    # 2) Try gTTS (reliable, multilingual, but robotic)
     try:
         from gtts import gTTS
-        import base64
         import io
 
         tts = gTTS(text=text, lang=tts_lang)
@@ -123,10 +140,9 @@ async def text_to_speech(text: str, lang: str = "en"):
     except ImportError:
         pass
 
-    # Try Piper TTS
+    # 3) Try Piper TTS (local binary)
     try:
         import subprocess
-        import base64
 
         with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as tmp:
             tmp_path = tmp.name

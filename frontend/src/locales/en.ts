@@ -109,6 +109,7 @@ const en = {
     error_save_note: "Failed to save note.",
     stop_recording: "Stop recording",
     start_recording: "Start voice input",
+    read_aloud: "Read Aloud",
   },
   children: {
     title: "Child Growth Monitoring",

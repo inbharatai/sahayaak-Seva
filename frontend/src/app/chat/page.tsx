@@ -17,11 +17,12 @@ export default function ChatPage() {
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
   const [recording, setRecording] = useState(false);
+  const [ttsLoading, setTtsLoading] = useState<number | null>(null);
   const [showTranslate, setShowTranslate] = useState(false);
   const [translateText, setTranslateText] = useState('');
   const [targetLang, setTargetLang] = useState('hi');
   const [translatedResult, setTranslatedResult] = useState('');
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
@@ -124,6 +125,24 @@ export default function ChatPage() {
     }
   }
 
+  async function speakMessage(text: string, index: number) {
+    setTtsLoading(index);
+    try {
+      const res = await voiceAPI.speak(text, locale || 'en') as { audio_base64?: string; format?: string; error?: string };
+      if (res.audio_base64) {
+        const audioSrc = `data:audio/${res.format || 'mp3'};base64,${res.audio_base64}`;
+        const audio = new Audio(audioSrc);
+        audio.play();
+      } else if (res.error) {
+        console.warn('TTS error:', res.error);
+      }
+    } catch (e) {
+      console.error('TTS failed:', e);
+    } finally {
+      setTtsLoading(null);
+    }
+  }
+
   return (
     <div className="max-w-4xl mx-auto flex flex-col" style={{ height: 'calc(100dvh - 120px)' }}>
       <div className="flex items-center justify-between mb-4">
@@ -218,12 +237,21 @@ export default function ChatPage() {
                 {msg.timestamp.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
               </div>
               {msg.role === 'assistant' && (
-                <button
-                  onClick={() => saveAsNote(msg.content)}
-                  className="text-xs text-gray-400 hover:text-gray-600 mt-1 min-h-[44px] flex items-center"
-                >
-                  📌 {t('chat.save_note')}
-                </button>
+                <div className="flex items-center gap-2 mt-1">
+                  <button
+                    onClick={() => speakMessage(msg.content, i)}
+                    disabled={ttsLoading === i}
+                    className="text-xs text-gray-400 hover:text-gray-600 min-h-[44px] flex items-center"
+                  >
+                    {ttsLoading === i ? '⏳' : '🔊'} {t('chat.read_aloud') || 'Read Aloud'}
+                  </button>
+                  <button
+                    onClick={() => saveAsNote(msg.content)}
+                    className="text-xs text-gray-400 hover:text-gray-600 min-h-[44px] flex items-center"
+                  >
+                    📌 {t('chat.save_note')}
+                  </button>
+                </div>
               )}
             </div>
           </div>
