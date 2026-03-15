@@ -126,7 +126,12 @@ export default function Home() {
         <header className="mb-8 rounded-full border border-white/70 bg-white/75 px-4 py-3 shadow-[0_16px_60px_rgba(15,23,42,0.08)] backdrop-blur md:mb-14 md:px-6 animate-fade-in-down">
           <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
             <div className="flex items-center gap-3">
-              <img src="/logo.png" alt="Sahaayak Seva" width="44" height="44" className="shrink-0 rounded-xl" />
+              <svg width="44" height="44" viewBox="0 0 44 44" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="Sahaayak Seva" className="shrink-0">
+                <rect width="44" height="44" rx="12" fill="#0F0E0B"/>
+                <rect x="9" y="27" width="6" height="9" rx="2" fill="#FF9933"/>
+                <rect x="19" y="18" width="6" height="18" rx="2" fill="#E8E8E8"/>
+                <rect x="29" y="9" width="6" height="27" rx="2" fill="#22C55E"/>
+              </svg>
               <div>
                 <div className="text-xs font-semibold uppercase tracking-[0.28em] text-[#ea580c]">{t('landing.brand_kicker')}</div>
                 <div className={`${headingFont.className} text-xl font-bold text-slate-900`}>{t('landing.hero_title')}</div>

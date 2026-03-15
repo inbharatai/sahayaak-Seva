@@ -95,7 +95,7 @@ Powered by GPT and Claude -- child/mother tracking, notes, reminders, reports, n
 | **Government Schemes** | Six major schemes: POSHAN, PMMVY, JSY, PMAY, ICDS, JSSK | AI-enriched search using live `.gov.in` web results |
 | **Nutrition Advisor** | Tailored dietary guidance by category | Covers infants, toddlers, pregnant, and lactating mothers; vegetarian options |
 | **News Feed** | Dual-tab feed: general news and government Seva notifications | Multilingual, state-aware, scored by trust, freshness, and locality |
-| **Voice I/O** | Speech-to-text and text-to-speech for hands-free operation | Whisper / VOSK (STT) and gTTS / Piper (TTS) |
+| **Voice I/O** | Speech-to-text and text-to-speech for hands-free operation | OpenAI `tts-1-hd` (primary), gTTS fallback; Whisper / VOSK (STT); 🔊 Read Aloud on chat |
 | **Translation** | Full UI and content translation across 13 Indian languages | Three modes: literal, natural, and formal |
 | **Notes and Reminders** | Field notes with browser notifications and iCalendar export | Searchable, shareable |
 | **Reports and Visits** | Log field visits, generate reports, view dashboard statistics | Aggregate views for supervisors and auditors |
@@ -136,7 +136,37 @@ Powered by GPT and Claude -- child/mother tracking, notes, reminders, reports, n
 
 <br/>
 
-## Architecture
+## 📸 Screenshots & Demo
+
+<div align="center">
+
+### Landing Page
+<img src="docs/images/landing-page.png" alt="Sahaayak Seva Landing Page" width="100%"/>
+
+<br/>
+
+### Dashboard
+<img src="docs/images/dashboard.png" alt="Dashboard with child growth monitoring" width="100%"/>
+
+<br/>
+
+### AI Chat Assistant
+<img src="docs/images/chat.png" alt="AI Chat with multilingual support and Read Aloud" width="100%"/>
+
+<br/>
+
+### Feature Highlights
+<img src="docs/images/features.png" alt="Feature cards and field workflow" width="100%"/>
+
+</div>
+
+<br/>
+
+<img src="https://capsule-render.vercel.app/api?type=rect&color=gradient&customColorList=12,20,28&height=2&section=header" width="100%"/>
+
+<br/>
+
+## 🏗️ Architecture
 
 <div align="center">
 
