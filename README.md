@@ -158,6 +158,21 @@ Powered by GPT and Claude -- child/mother tracking, notes, reminders, reports, n
 ### Feature Highlights
 <img src="docs/images/features.png" alt="Feature cards and field workflow" width="100%"/>
 
+<br/>
+
+### 🇮🇳 Multilingual — Hindi Interface
+
+<table>
+<tr>
+<td width="50%"><img src="docs/images/dashboard-hindi.png" alt="Dashboard in Hindi"/></td>
+<td width="50%"><img src="docs/images/chat-hindi.png" alt="Chat in Hindi"/></td>
+</tr>
+<tr>
+<td align="center"><sub>Dashboard — डैशबोर्ड</sub></td>
+<td align="center"><sub>AI Chat — एआई चैट</sub></td>
+</tr>
+</table>
+
 </div>
 
 <br/>
