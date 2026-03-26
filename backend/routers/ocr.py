@@ -384,7 +384,6 @@ def reanalyze_document(doc_id: int):
             mime_type=mime_type,
             category=category,
         )
-        )
         if vision_result.get("success") and vision_result.get("analysis"):
             # Auto-detect: if category is "general", check for a more specific match
             if category == "general" and isinstance(vision_result["analysis"], dict):
