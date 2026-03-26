@@ -106,8 +106,8 @@ export const mothersAPI = {
 
 // Nutrition
 export const nutritionAPI = {
-  getAdvice: (category: string, vegetarian: boolean = false) =>
-    request<{ advice: string }>('/api/nutrition/advice', { method: 'POST', body: JSON.stringify({ category, vegetarian }) }),
+  getAdvice: (category: string, vegetarian: boolean = false, language: string = 'en') =>
+    request<{ advice: string }>('/api/nutrition/advice', { method: 'POST', body: JSON.stringify({ category, vegetarian, language }) }),
   categories: () => request('/api/nutrition/categories'),
   quickGuide: (category: string) => request<QuickGuide>(`/api/nutrition/quick-guide/${encodeURIComponent(category)}`),
 };

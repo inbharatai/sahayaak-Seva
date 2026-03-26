@@ -8,7 +8,7 @@ router = APIRouter(prefix="/api/nutrition", tags=["Nutrition"])
 
 @router.post("/advice")
 def get_nutrition_advice(req: NutritionRequest):
-    advice = nutrition_advice(req.category, req.vegetarian)
+    advice = nutrition_advice(req.category, req.vegetarian, req.language or "en")
     log_action("nutrition_advice", "nutrition", details=req.category)
     return {"category": req.category, "vegetarian": req.vegetarian, "advice": advice}
 

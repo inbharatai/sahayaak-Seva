@@ -1,7 +1,7 @@
 'use client';
 
-import { useState } from 'react';
-import { nutritionAPI } from '@/lib/api';
+import { useState, useRef } from 'react';
+import { nutritionAPI, voiceAPI } from '@/lib/api';
 import { useTranslation } from '@/lib/i18n';
 import type { QuickGuide } from '@/lib/types';
 
@@ -12,7 +12,9 @@ export default function NutritionPage() {
   const [quickGuide, setQuickGuide] = useState<QuickGuide | null>(null);
   const [loading, setLoading] = useState(false);
   const [mode, setMode] = useState<'quick' | 'ai'>('quick');
-  const { t } = useTranslation();
+  const [ttsLoading, setTtsLoading] = useState(false);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const { t, locale } = useTranslation();
 
   const categories = [
     { id: 'infant', name: t('nutrition.infant'), icon: '👶', color: 'bg-blue-50 border-blue-200' },
@@ -40,7 +42,7 @@ export default function NutritionPage() {
     setSelected(cat);
     setLoading(true);
     try {
-      const data = await nutritionAPI.getAdvice(cat, vegetarian);
+      const data = await nutritionAPI.getAdvice(cat, vegetarian, locale);
       setAdvice(data.advice);
       setQuickGuide(null);
     } catch (e) {
@@ -48,6 +50,28 @@ export default function NutritionPage() {
       setAdvice(t('nutrition.error_ai'));
     } finally {
       setLoading(false);
+    }
+  }
+
+  async function handleReadAloud() {
+    if (!advice || ttsLoading) return;
+    setTtsLoading(true);
+    try {
+      const data = await voiceAPI.speak(advice, locale) as { audio_base64: string; format: string };
+      const audioBytes = Uint8Array.from(atob(data.audio_base64), c => c.charCodeAt(0));
+      const blob = new Blob([audioBytes], { type: `audio/${data.format || 'mp3'}` });
+      const url = URL.createObjectURL(blob);
+      if (audioRef.current) {
+        audioRef.current.pause();
+        URL.revokeObjectURL(audioRef.current.src);
+      }
+      const audio = new Audio(url);
+      audioRef.current = audio;
+      audio.play();
+    } catch (e) {
+      console.error('TTS failed:', e);
+    } finally {
+      setTtsLoading(false);
     }
   }
 
@@ -155,7 +179,21 @@ export default function NutritionPage() {
       {/* AI Advice */}
       {advice && !loading && (
         <div className="bg-white rounded-xl border p-6">
-          <h2 className="text-lg font-semibold text-gray-800 mb-3">🤖 {t('nutrition.ai_nutrition')}</h2>
+          <div className="flex items-center justify-between mb-3">
+            <h2 className="text-lg font-semibold text-gray-800">🤖 {t('nutrition.ai_nutrition')}</h2>
+            <button
+              onClick={handleReadAloud}
+              disabled={ttsLoading}
+              className="flex items-center gap-1.5 px-3 py-1.5 text-sm rounded-lg bg-seva-50 text-seva-700 hover:bg-seva-100 disabled:opacity-50 transition-colors"
+            >
+              {ttsLoading ? (
+                <span className="animate-spin inline-block w-4 h-4 border-2 border-seva-500 border-t-transparent rounded-full" />
+              ) : (
+                <span>🔊</span>
+              )}
+              {ttsLoading ? t('nutrition.reading_aloud') : t('nutrition.read_aloud')}
+            </button>
+          </div>
           <div className="prose prose-sm max-w-none text-gray-700 whitespace-pre-wrap">{advice}</div>
         </div>
       )}

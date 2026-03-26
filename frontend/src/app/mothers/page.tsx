@@ -123,6 +123,18 @@ export default function MothersPage() {
   return (
     <div className="max-w-6xl mx-auto space-y-6">
       <MedicalDisclaimer />
+
+      {/* AI Health Screening Banner */}
+      <div className="bg-gradient-to-r from-seva-500 to-seva-600 rounded-xl p-5 text-white shadow-lg">
+        <div className="flex items-center gap-4">
+          <div className="text-5xl">📷</div>
+          <div className="flex-1">
+            <h2 className="text-lg font-bold">{t('mothers.ai_screening_title')}</h2>
+            <p className="text-sm text-white/90 mt-1">{t('mothers.ai_screening_desc')}</p>
+          </div>
+        </div>
+      </div>
+
       <div className="flex items-center justify-between flex-wrap gap-2">
         <div>
           <h1 className="text-2xl font-bold text-gray-900">🤰 {t('mothers.title')}</h1>
@@ -229,32 +241,59 @@ export default function MothersPage() {
                 {m.phone && <p className="text-xs text-gray-400 mt-1">📞 {m.phone}</p>}
                 {m.health_notes && <p className="text-xs text-gray-400 mt-1">{t('mothers.notes_label')}: {m.health_notes}</p>}
 
-                {screeningByMotherId[m.id] && (
-                  <div className="mt-3 p-3 rounded-lg border bg-blue-50 border-blue-200">
-                    <div className="flex items-center gap-2 mb-1">
-                      <span className="text-xs font-semibold text-blue-900">{t('common.ai_visual_screening')}</span>
-                      <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${screeningRiskStyle(screeningByMotherId[m.id].risk_level)}`}>
-                        {(screeningByMotherId[m.id].risk_level || 'low').toUpperCase()}
-                      </span>
+                {screeningByMotherId[m.id] && (() => {
+                  const sr = screeningByMotherId[m.id];
+                  const riskLevel = sr.risk_level || 'low';
+                  const riskBorder = riskLevel === 'high' ? 'border-red-400' : riskLevel === 'moderate' ? 'border-yellow-400' : 'border-green-400';
+                  const riskBg = riskLevel === 'high' ? 'bg-red-50' : riskLevel === 'moderate' ? 'bg-yellow-50' : 'bg-green-50';
+                  return (
+                    <div className={`mt-4 rounded-xl border-2 ${riskBorder} ${riskBg} overflow-hidden`}>
+                      <div className={`px-4 py-3 flex items-center justify-between ${riskLevel === 'high' ? 'bg-red-100' : riskLevel === 'moderate' ? 'bg-yellow-100' : 'bg-green-100'}`}>
+                        <span className="font-bold text-sm">{t('mothers.screening_result')}</span>
+                        <span className={`px-3 py-1 rounded-full text-xs font-bold ${screeningRiskStyle(riskLevel)}`}>
+                          {t('mothers.risk_level')}: {riskLevel.toUpperCase()}
+                        </span>
+                      </div>
+                      <div className="p-4 space-y-3">
+                        {sr.summary && (
+                          <div>
+                            <p className="text-sm font-medium text-gray-800">{t('mothers.ai_advice')}</p>
+                            <p className="text-sm text-gray-700 mt-1">{sr.summary}</p>
+                          </div>
+                        )}
+                        {sr.possible_observations && sr.possible_observations.length > 0 && (
+                          <div>
+                            <p className="text-sm font-medium text-gray-800">{t('mothers.observations')}</p>
+                            <ul className="list-disc list-inside text-sm text-gray-700 mt-1 space-y-0.5">
+                              {sr.possible_observations.map((obs, i) => <li key={i}>{obs}</li>)}
+                            </ul>
+                          </div>
+                        )}
+                        {sr.immediate_actions && sr.immediate_actions.length > 0 && (
+                          <div>
+                            <p className="text-sm font-medium text-gray-800">{t('mothers.immediate_actions')}</p>
+                            <ul className="list-disc list-inside text-sm text-gray-700 mt-1 space-y-0.5">
+                              {sr.immediate_actions.map((act, i) => <li key={i}>{act}</li>)}
+                            </ul>
+                          </div>
+                        )}
+                        {sr.doctor_referral_recommended && (
+                          <div className="bg-red-100 border border-red-300 rounded-lg px-3 py-2 flex items-center gap-2">
+                            <span className="text-lg">🏥</span>
+                            <span className="text-sm font-bold text-red-800">{t('mothers.doctor_referral')}</span>
+                          </div>
+                        )}
+                      </div>
                     </div>
-                    {screeningByMotherId[m.id].summary && (
-                      <p className="text-xs text-blue-900">{screeningByMotherId[m.id].summary}</p>
-                    )}
-                    {screeningByMotherId[m.id].immediate_actions && screeningByMotherId[m.id].immediate_actions!.length > 0 && (
-                      <p className="text-xs text-blue-800 mt-1">{t('common.next_label')}: {screeningByMotherId[m.id].immediate_actions!.join(' | ')}</p>
-                    )}
-                    {screeningByMotherId[m.id].doctor_referral_recommended && (
-                      <p className="text-xs text-red-700 mt-1 font-medium">{t('common.doctor_referral_recommended')}</p>
-                    )}
-                  </div>
-                )}
+                  );
+                })()}
               </div>
-              <div className="flex gap-1">
+              <div className="flex gap-1 items-start">
                 <label
-                  className={`p-2.5 text-sm cursor-pointer transition-opacity min-w-[44px] min-h-[44px] flex items-center justify-center ${screeningLoadingId === m.id ? 'opacity-40 pointer-events-none' : 'text-gray-400 hover:text-blue-600'}`}
-                  title="AI visual screening from photo/video"
+                  className={`cursor-pointer transition-all rounded-lg px-3 py-2 text-sm font-medium flex items-center gap-1.5 min-h-[44px] ${screeningLoadingId === m.id ? 'opacity-40 pointer-events-none bg-gray-100 text-gray-400' : 'bg-seva-500 text-white hover:bg-seva-600 shadow-sm'}`}
+                  title={t('mothers.screen_health')}
                 >
-                  {screeningLoadingId === m.id ? '⏳' : '📷'}
+                  {screeningLoadingId === m.id ? '⏳' : '📷'} {t('mothers.screen_health')}
                   <input
                     type="file"
                     accept="image/*,video/*"

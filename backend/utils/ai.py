@@ -762,10 +762,27 @@ def format_government_sources(sources: list) -> str:
     return "\n".join(lines)
 
 
-def nutrition_advice(category: str, vegetarian: bool = False) -> str:
+def nutrition_advice(category: str, vegetarian: bool = False, language: str = "en") -> str:
     ai = get_client()
+    lang_map = {
+        "en": "English",
+        "hi": "Hindi",
+        "ta": "Tamil",
+        "te": "Telugu",
+        "kn": "Kannada",
+        "ml": "Malayalam",
+        "mr": "Marathi",
+        "gu": "Gujarati",
+        "bn": "Bengali",
+        "pa": "Punjabi",
+        "or": "Odia",
+        "as": "Assamese",
+        "ur": "Urdu",
+    }
+    target_lang = lang_map.get((language or "en").lower(), "English")
     veg_note = " The person is vegetarian, so suggest only vegetarian options." if vegetarian else ""
-    prompt = f"""Provide detailed nutritional guidance for: {category}.{veg_note}
+    lang_instruction = f" Respond entirely in {target_lang}." if target_lang != "English" else ""
+    prompt = f"""Provide detailed nutritional guidance for: {category}.{veg_note}{lang_instruction}
 
 Include:
 1. Recommended protein-rich foods
@@ -778,7 +795,7 @@ Include:
 Format as clear, actionable advice for an Anganwadi worker to share."""
 
     if not ai:
-        return get_offline_nutrition(category, vegetarian)
+        return get_offline_nutrition(category, vegetarian, language)
 
     try:
         response = _with_retry(lambda: ai.chat.completions.create(
@@ -792,7 +809,7 @@ Format as clear, actionable advice for an Anganwadi worker to share."""
         ))
         return response.choices[0].message.content
     except Exception:
-        return get_offline_nutrition(category, vegetarian)
+        return get_offline_nutrition(category, vegetarian, language)
 
 
 def scheme_info(scheme_name: str = None, query: str = None, state: str = None) -> str:
@@ -883,7 +900,7 @@ Include:
         return get_offline_scheme_info(scheme_name)
 
 
-def get_offline_nutrition(category: str, vegetarian: bool) -> str:
+def get_offline_nutrition(category: str, vegetarian: bool, language: str = "en") -> str:
     data = {
         "infant": """## Infant Nutrition (0-12 months)
 - **0-6 months**: Exclusive breastfeeding

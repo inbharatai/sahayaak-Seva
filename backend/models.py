@@ -202,6 +202,7 @@ class ReportResponse(BaseModel):
 class NutritionRequest(BaseModel):
     category: str = Field(..., pattern="^(infant|toddler|pregnant|lactating)$")
     vegetarian: Optional[bool] = False
+    language: Optional[str] = "en"
 
 
 # --- Schemes ---
