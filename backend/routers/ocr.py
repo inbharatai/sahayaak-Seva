@@ -5,12 +5,15 @@ import json
 from fastapi import APIRouter, UploadFile, File, HTTPException
 from fastapi.responses import FileResponse
 from utils.audit import log_action
-from utils.ai import analyze_image_with_vision, _sanitize_external
+from utils.ai import analyze_image_with_vision, _sanitize_external, get_client, VISION_SYSTEM, _with_retry
 from database import get_db
 from models import DocumentResponse
 
 router = APIRouter(prefix="/api/ocr", tags=["OCR"])
-UPLOAD_DIR = os.path.join(os.path.dirname(os.path.dirname(__file__)), "uploads", "documents")
+UPLOAD_DIR = os.environ.get(
+    "SAHAAYAK_UPLOAD_DIR",
+    os.path.join(os.path.dirname(os.path.dirname(__file__)), "uploads", "documents"),
+)
 os.makedirs(UPLOAD_DIR, exist_ok=True)
 
 # Allowed MIME types for upload — images and PDFs
@@ -42,11 +45,6 @@ def _detect_mime_from_bytes(data: bytes) -> str | None:
     return None
 
 
-# Tesseract language string — graceful fallback if certain packs are absent
-_TESSERACT_PRIMARY = "eng+hin+tam+tel+kan+mal+mar+guj+ben+pan"
-_TESSERACT_FALLBACK = "eng+hin"
-
-
 def _safe_filename(name: str) -> str:
     """Return a filesystem-safe filename with only alphanumerics, dots, and hyphens."""
     base = os.path.basename(name or "document")
@@ -55,11 +53,155 @@ def _safe_filename(name: str) -> str:
     return safe[:80]
 
 
+# ── Category auto-detection mapping ──────────────────────────────────────────
+
+# Map keywords found in a document_type string to specialised prompt categories.
+_CATEGORY_KEYWORDS: dict[str, list[str]] = {
+    "aadhaar": ["aadhaar", "aadhar", "uid", "unique identification"],
+    "ration_card": ["ration card", "ration", "fair price", "pds", "nfsa"],
+    "health_record": [
+        "health", "medical", "immunization", "immunisation", "vaccination",
+        "growth chart", "mcp card", "anc", "prescription", "lab report",
+        "discharge", "hospital", "anganwadi", "beneficiary card",
+    ],
+    "birth_cert": ["birth certificate", "birth registration", "birth"],
+    "scheme_form": ["application form", "scheme form", "enrollment form", "scheme application"],
+}
+
+
+def _auto_detect_category(analysis: dict) -> str:
+    """Infer a specialised prompt category from a general-pass AI analysis.
+
+    Looks at document_type and main_subject fields.  Returns a specialised
+    category string if a match is found, otherwise 'general'.
+    """
+    if not isinstance(analysis, dict):
+        return "general"
+    text = " ".join([
+        str(analysis.get("document_type", "") or ""),
+        str(analysis.get("main_subject", "") or ""),
+    ]).lower()
+    for category, keywords in _CATEGORY_KEYWORDS.items():
+        if any(kw in text for kw in keywords):
+            return category
+    return "general"
+
+
 def build_document_response(row: dict):
     payload = dict(row)
     payload["download_url"] = f"/api/ocr/documents/{payload['id']}/download"
     payload.pop("stored_path", None)
     return payload
+
+
+# ── PDF / image helper utilities ──────────────────────────────────────────────
+
+def _extract_pdf_text(content: bytes) -> str:
+    """Extract text from a text-based PDF using pypdf. Returns empty string if none found."""
+    try:
+        import pypdf
+        import io as _io
+        reader = pypdf.PdfReader(_io.BytesIO(content))
+        parts = []
+        for page in reader.pages[:20]:  # cap at 20 pages
+            page_text = page.extract_text()
+            if page_text:
+                parts.append(page_text.strip())
+        return "\n\n".join(parts)
+    except Exception:
+        return ""
+
+
+def _extract_pdf_first_page_as_image(content: bytes) -> bytes | None:
+    """
+    Render the first page of a PDF as a JPEG image for GPT-4o Vision analysis.
+    Tries PyMuPDF first (renders any PDF at 2× resolution), then falls back to
+    extracting the largest embedded image via pypdf (works for scanned PDFs).
+    Returns None if rendering is not possible.
+    """
+    # Method 1: PyMuPDF — best quality, works for text and scanned PDFs
+    try:
+        import fitz  # PyMuPDF
+        doc = fitz.open(stream=content, filetype="pdf")
+        if len(doc) > 0:
+            page = doc.load_page(0)
+            mat = fitz.Matrix(2.0, 2.0)  # 2× zoom for higher resolution
+            pix = page.get_pixmap(matrix=mat, colorspace=fitz.csRGB)
+            return bytes(pix.tobytes("jpeg"))
+    except ImportError:
+        pass
+    except Exception:
+        pass
+
+    # Method 2: Extract the largest embedded image from page 0 (scanned PDFs)
+    try:
+        import pypdf
+        import io as _io
+        reader = pypdf.PdfReader(_io.BytesIO(content))
+        if reader.pages:
+            images = list(reader.pages[0].images)
+            if images:
+                best = max(images, key=lambda img: len(img.data))
+                return best.data
+    except Exception:
+        pass
+
+    return None
+
+
+def _analyze_pdf_text_with_ai(text: str, category: str) -> str | None:
+    """
+    Analyze extracted PDF text using GPT-4o and return a structured JSON string.
+    Returns None if AI is unavailable or analysis fails.
+    """
+    import json as _json
+    ai = get_client()
+    if not ai or not text.strip():
+        return None
+
+    safe_text = text[:7000]
+    prompt = (
+        f"You are analysing extracted text from a government document (category: {category}).\n"
+        "Extract all information and return ONLY a single valid JSON object with these keys:\n"
+        "{\n"
+        '  "document_type": "<identify the document type>",\n'
+        '  "language": "<primary language>",\n'
+        '  "main_subject": "<what this document is about>",\n'
+        '  "key_fields": {},\n'
+        '  "all_names": [],\n'
+        '  "all_dates": [],\n'
+        '  "all_reference_numbers": [],\n'
+        '  "eligibility": null,\n'
+        '  "deadlines": [],\n'
+        '  "scheme_names": [],\n'
+        '  "confidence": "High",\n'
+        '  "relevant_schemes": [],\n'
+        '  "readable_text": "<exact extracted text formatted cleanly>",\n'
+        '  "action_for_worker": "<recommended next step for Anganwadi worker>",\n'
+        '  "summary": "<2-3 sentence plain-language summary>"\n'
+        "}\n\n"
+        f"Document text:\n{safe_text}"
+    )
+    try:
+        resp = _with_retry(lambda: ai.chat.completions.create(
+            model="gpt-4o",
+            messages=[
+                {"role": "system", "content": VISION_SYSTEM},
+                {"role": "user", "content": prompt},
+            ],
+            max_tokens=2000,
+            temperature=0.1,
+        ))
+        raw = resp.choices[0].message.content.strip()
+        if raw.startswith("```"):
+            raw = raw.split("\n", 1)[-1]
+        if raw.endswith("```"):
+            raw = raw.rsplit("```", 1)[0]
+        raw = raw.strip()
+        parsed = _json.loads(raw)
+        return _json.dumps(parsed, ensure_ascii=False)
+    except Exception:
+        return None
 
 
 @router.post("/scan")
@@ -93,121 +235,52 @@ async def scan_document(
 
     extracted_text = ""
     is_pdf = effective_mime == "application/pdf"
-
-    # ── TEXT EXTRACTION ───────────────────────────────────────────────────────
-    if is_pdf:
-        # Path 1: text-based PDF (most government circulars/notices)
-        try:
-            import pypdf
-            import io as _io
-            pdf_reader = pypdf.PdfReader(_io.BytesIO(content))
-            parts = []
-            for page in pdf_reader.pages[:20]:  # cap at 20 pages
-                page_text = page.extract_text()
-                if page_text:
-                    parts.append(page_text.strip())
-            extracted_text = "\n\n".join(parts)
-        except ImportError:
-            pass
-        except Exception:
-            pass
-    else:
-        # Path 2: image — try expanded multilingual Tesseract, fall back to eng+hin
-        try:
-            import pytesseract
-            from PIL import Image
-            import io as _io
-
-            image = Image.open(_io.BytesIO(content))
-            try:
-                extracted_text = pytesseract.image_to_string(image, lang=_TESSERACT_PRIMARY)
-            except Exception:
-                try:
-                    extracted_text = pytesseract.image_to_string(image, lang=_TESSERACT_FALLBACK)
-                except Exception:
-                    pass
-        except ImportError:
-            pass  # pytesseract optional — AI vision will still run
-        except Exception:
-            pass
-
-    # Sanitize extracted text before it flows into AI prompts
-    if extracted_text:
-        extracted_text = _sanitize_external(extracted_text, max_chars=8000)
-
-    # ── AI VISION ANALYSIS ────────────────────────────────────────────────────
-    # For PDFs: use extracted text in a summarization prompt.
-    # For images: pass image bytes to GPT-4o Vision.
     ai_analysis_json: str | None = None
-    try:
-        if is_pdf and extracted_text:
-            from utils.ai import get_client, SYSTEM_PROMPT, _with_retry
-            ai = get_client()
-            if ai:
-                safe_text = extracted_text[:6000]
-                pdf_prompt = (
-                    f"This is the extracted text from a government PDF document. "
-                    f"Category hint: {category}.\n\n"
-                    f"Analyse it and return ONLY a single valid JSON object with these keys:\n"
-                    '{\n'
-                    '  "document_type": "<identify the type>",\n'
-                    '  "language": "<primary language detected>",\n'
-                    '  "main_subject": "<what this document is about>",\n'
-                    '  "key_fields": {},\n'
-                    '  "all_names": [],\n'
-                    '  "all_dates": [],\n'
-                    '  "all_reference_numbers": [],\n'
-                    '  "eligibility": null,\n'
-                    '  "deadlines": [],\n'
-                    '  "scheme_names": [],\n'
-                    '  "confidence": "High",\n'
-                    '  "relevant_schemes": [],\n'
-                    '  "action_for_worker": "<recommended next step>",\n'
-                    '  "summary": "<2-3 sentence summary>"\n'
-                    '}\n\n'
-                    f"Document text:\n{safe_text}"
-                )
-                import json as _json
-                try:
-                    resp = _with_retry(lambda: ai.chat.completions.create(
-                        model="gpt-4o-mini",
-                        messages=[
-                            {"role": "system", "content": SYSTEM_PROMPT},
-                            {"role": "user", "content": pdf_prompt},
-                        ],
-                        max_tokens=1500,
-                        temperature=0.1,
-                    ))
-                    raw = resp.choices[0].message.content.strip()
-                    if raw.startswith("```"):
-                        raw = raw.split("\n", 1)[-1]
-                    if raw.endswith("```"):
-                        raw = raw.rsplit("```", 1)[0]
-                    raw = raw.strip()
-                    parsed = _json.loads(raw)
-                    ai_analysis_json = _json.dumps(parsed, ensure_ascii=False)
-                except Exception:
-                    pass
+
+    # ── OCR + ANALYSIS (GPT-4o Vision as primary engine, no Tesseract) ────────
+    if is_pdf:
+        # Path 1: text-based PDF — pypdf extraction then GPT-4o analysis
+        pdf_text = _extract_pdf_text(content)
+        if pdf_text.strip():
+            extracted_text = _sanitize_external(pdf_text, max_chars=8000)
+            ai_analysis_json = _analyze_pdf_text_with_ai(extracted_text, category)
         else:
-            vision_result = analyze_image_with_vision(
-                image_bytes=content,
-                mime_type=effective_mime,
-                category=category,
-            )
-            if vision_result.get("success") and vision_result.get("analysis"):
-                ai_analysis_json = json.dumps(vision_result["analysis"], ensure_ascii=False)
-                if not extracted_text:
-                    extracted_text = vision_result["analysis"].get("readable_text", "")
-                    if extracted_text:
-                        from utils.ai import _sanitize_external
-                        extracted_text = _sanitize_external(extracted_text, max_chars=8000)
-            elif vision_result.get("raw"):
-                ai_analysis_json = json.dumps(
-                    {"raw_text": vision_result["raw"], "error": vision_result.get("error")},
-                    ensure_ascii=False,
-                )
-    except Exception:
-        pass  # vision/AI failure is non-fatal
+            # Path 2: scanned/image PDF — render first page and run GPT-4o Vision
+            page_image = _extract_pdf_first_page_as_image(content)
+            if page_image:
+                vision_result = analyze_image_with_vision(page_image, "image/jpeg", category)
+                if vision_result.get("success") and vision_result.get("analysis"):
+                    ai_analysis_json = json.dumps(vision_result["analysis"], ensure_ascii=False)
+                    if isinstance(vision_result["analysis"], dict):
+                        raw_text = vision_result["analysis"].get("readable_text", "") or ""
+                        extracted_text = _sanitize_external(raw_text, max_chars=8000)
+    else:
+        # Image — GPT-4o Vision is the sole OCR + analysis engine
+        vision_result = analyze_image_with_vision(
+            image_bytes=content,
+            mime_type=effective_mime,
+            category=category,
+        )
+        if vision_result.get("success") and vision_result.get("analysis"):
+            # Auto-detect: if user said "general", check if we can use a specialised prompt
+            if category == "general" and isinstance(vision_result["analysis"], dict):
+                detected = _auto_detect_category(vision_result["analysis"])
+                if detected != "general":
+                    category = detected
+                    # Re-run with the specialised prompt for richer field extraction
+                    specialised = analyze_image_with_vision(
+                        image_bytes=content, mime_type=effective_mime, category=detected,
+                    )
+                    if specialised.get("success") and specialised.get("analysis"):
+                        vision_result = specialised
+            ai_analysis_json = json.dumps(vision_result["analysis"], ensure_ascii=False)
+            if isinstance(vision_result["analysis"], dict):
+                raw_text = vision_result["analysis"].get("readable_text", "") or ""
+                extracted_text = _sanitize_external(raw_text, max_chars=8000)
+        elif vision_result.get("raw"):
+            raw_text = vision_result["raw"]
+            extracted_text = _sanitize_external(raw_text, max_chars=8000)
+            ai_analysis_json = json.dumps({"raw_text": extracted_text}, ensure_ascii=False)
 
     # Save document record (ensure ai_analysis column exists)
     with get_db() as conn:
@@ -287,34 +360,57 @@ def reanalyze_document(doc_id: int):
         raise HTTPException(status_code=404, detail="Original image file not found on disk")
 
     with open(stored_path, "rb") as f:
-        image_bytes = f.read()
-
-    vision_result = analyze_image_with_vision(
-        image_bytes=image_bytes,
-        mime_type=mime_type,
-        category=category,
-    )
+        file_bytes = f.read()
 
     ai_analysis_json: str | None = None
-    if vision_result.get("success") and vision_result.get("analysis"):
-        ai_analysis_json = json.dumps(vision_result["analysis"], ensure_ascii=False)
-        if not row["extracted_text"]:
-            new_text = vision_result["analysis"].get("readable_text", "")
-            if new_text:
-                from utils.ai import _sanitize_external
-                new_text = _sanitize_external(new_text, max_chars=8000)
-                with get_db() as conn:
-                    conn.execute("UPDATE documents SET extracted_text = ? WHERE id = ?", (new_text, doc_id))
-    elif vision_result.get("raw"):
-        ai_analysis_json = json.dumps(
-            {"raw_text": vision_result["raw"], "error": vision_result.get("error")},
-            ensure_ascii=False,
+    extracted_text = ""
+    if mime_type == "application/pdf":
+        pdf_text = _extract_pdf_text(file_bytes)
+        if pdf_text.strip():
+            extracted_text = _sanitize_external(pdf_text, max_chars=8000)
+            ai_analysis_json = _analyze_pdf_text_with_ai(extracted_text, category)
+        else:
+            page_image = _extract_pdf_first_page_as_image(file_bytes)
+            if page_image:
+                vision_result = analyze_image_with_vision(page_image, "image/jpeg", category)
+                if vision_result.get("success") and vision_result.get("analysis"):
+                    ai_analysis_json = json.dumps(vision_result["analysis"], ensure_ascii=False)
+                    if isinstance(vision_result["analysis"], dict):
+                        raw_text = vision_result["analysis"].get("readable_text", "") or ""
+                        extracted_text = _sanitize_external(raw_text, max_chars=8000)
+    else:
+        vision_result = analyze_image_with_vision(
+            image_bytes=file_bytes,
+            mime_type=mime_type,
+            category=category,
         )
+        )
+        if vision_result.get("success") and vision_result.get("analysis"):
+            # Auto-detect: if category is "general", check for a more specific match
+            if category == "general" and isinstance(vision_result["analysis"], dict):
+                detected = _auto_detect_category(vision_result["analysis"])
+                if detected != "general":
+                    category = detected
+                    specialised = analyze_image_with_vision(
+                        image_bytes=file_bytes, mime_type=mime_type, category=detected,
+                    )
+                    if specialised.get("success") and specialised.get("analysis"):
+                        vision_result = specialised
+            ai_analysis_json = json.dumps(vision_result["analysis"], ensure_ascii=False)
+            if isinstance(vision_result["analysis"], dict):
+                raw_text = vision_result["analysis"].get("readable_text", "") or ""
+                extracted_text = _sanitize_external(raw_text, max_chars=8000)
+        elif vision_result.get("raw"):
+            extracted_text = _sanitize_external(vision_result["raw"], max_chars=8000)
+            ai_analysis_json = json.dumps(
+                {"raw_text": extracted_text, "error": vision_result.get("error")},
+                ensure_ascii=False,
+            )
 
     with get_db() as conn:
         conn.execute(
-            "UPDATE documents SET ai_analysis = ? WHERE id = ?",
-            (ai_analysis_json, doc_id),
+            "UPDATE documents SET ai_analysis = ?, extracted_text = ?, category = ? WHERE id = ?",
+            (ai_analysis_json, extracted_text, category, doc_id),
         )
         updated_row = conn.execute("SELECT * FROM documents WHERE id = ?", (doc_id,)).fetchone()
 

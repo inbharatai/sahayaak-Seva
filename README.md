@@ -11,7 +11,7 @@
 
 <!-- Animated Typing SVG -->
 <a href="https://github.com/inbharatai/SahaayakSeva">
-<img src="https://readme-typing-svg.demolab.com?font=Fira+Code&weight=600&size=22&pause=1000&color=059669&center=true&vCenter=true&repeat=true&width=1000&height=50&lines=AI+Field+Assistant+for+India's+Anganwadi+Workers" alt="Typing SVG" />
+<img src="https://readme-typing-svg.demolab.com?font=Fira+Code&weight=600&size=22&pause=1000&color=059669&center=true&vCenter=true&repeat=true&width=1000&height=50&lines=AI+Field+Assistant+for+India's+1.4+Million+Anganwadi+Workers" alt="Typing SVG" />
 </a>
 
 <br/><br/>
@@ -23,7 +23,7 @@
 
 <!-- Badge Row 1 -->
 [![Private](https://img.shields.io/badge/Private_Enterprise_Repo-FF0000?style=for-the-badge&logo=github&logoColor=white)]()
-[![Version](https://img.shields.io/badge/v1.0.0-059669?style=for-the-badge&label=version)](https://github.com/inbharatai/SahaayakSeva/releases)
+[![Version](https://img.shields.io/badge/v2.0.0-059669?style=for-the-badge&label=version)](https://github.com/inbharatai/SahaayakSeva/releases)
 [![Build](https://img.shields.io/badge/passing-047857?style=for-the-badge&logo=github-actions&logoColor=white&label=build)]()
 [![License](https://img.shields.io/badge/MIT-000080?style=for-the-badge&label=license)](LICENSE)
 
@@ -34,15 +34,16 @@
 ![FastAPI](https://img.shields.io/badge/FastAPI-009688?style=flat-square&logo=fastapi&logoColor=white)
 ![Next.js](https://img.shields.io/badge/Next.js_14-000000?style=flat-square&logo=next.js&logoColor=white)
 ![React](https://img.shields.io/badge/React_18-61DAFB?style=flat-square&logo=react&logoColor=black)
-![GPT](https://img.shields.io/badge/GPT-412991?style=flat-square&logo=openai&logoColor=white)
+![GPT-4o](https://img.shields.io/badge/GPT--4o_Vision-412991?style=flat-square&logo=openai&logoColor=white)
 ![Claude](https://img.shields.io/badge/Claude-6B4FBB?style=flat-square&logo=anthropic&logoColor=white)
 ![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=flat-square&logo=typescript&logoColor=white)
 ![SQLite](https://img.shields.io/badge/SQLite-003B57?style=flat-square&logo=sqlite&logoColor=white)
 ![Tailwind](https://img.shields.io/badge/Tailwind_CSS-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white)
+![Supabase](https://img.shields.io/badge/Supabase-3FCF8E?style=flat-square&logo=supabase&logoColor=white)
 
 <br/>
 
-[**Get Started**](#-quick-start) &nbsp;&middot;&nbsp; [**Features**](#-features) &nbsp;&middot;&nbsp; [**Architecture**](#%EF%B8%8F-architecture) &nbsp;&middot;&nbsp; [**API Docs**](#-api-reference) &nbsp;&middot;&nbsp; [**Contributing**](#-contributing)
+[**Get Started**](#-quick-start) &nbsp;&middot;&nbsp; [**Features**](#-features) &nbsp;&middot;&nbsp; [**Architecture**](#%EF%B8%8F-architecture) &nbsp;&middot;&nbsp; [**API Docs**](#-api-reference) &nbsp;&middot;&nbsp; [**Deploy**](#-deployment) &nbsp;&middot;&nbsp; [**Contributing**](#-contributing)
 
 </div>
 
@@ -55,7 +56,7 @@
 
 ## What is Sahaayak Seva?
 
-**Sahaayak Seva** (&#2360;&#2361;&#2366;&#2351;&#2325; &#2360;&#2375;&#2357;&#2366; -- *"Helpful Service"* in Hindi) is an AI-powered field assistant designed for **India's 1.4 million Anganwadi workers**. It combines child growth monitoring, maternal health tracking, AI chat, voice I/O, document scanning, government scheme lookup, nutrition guidance, and multilingual news -- built for low-bandwidth, high-impact environments across **13 Indian languages**.
+**Sahaayak Seva** (&#2360;&#2361;&#2366;&#2351;&#2325; &#2360;&#2375;&#2357;&#2366; -- *"Helpful Service"* in Hindi) is an AI-powered field assistant designed for **India's 1.4 million Anganwadi workers**. It combines child growth monitoring, maternal health tracking, AI chat, voice I/O, GPT-4o Vision document scanning, visual health screening, government scheme lookup, nutrition guidance, and multilingual news -- built for low-bandwidth, high-impact environments across **13 Indian languages**.
 
 <div align="center">
 
@@ -63,7 +64,7 @@
 
 </div>
 
-Powered by GPT and Claude -- child/mother tracking, notes, reminders, reports, nutrition guides, and the scheme database work fully without any API key.
+**Core AI engine:** GPT-4o and GPT-4o Vision power document OCR, visual health screening, chat, nutrition advice, and scheme lookups. Child/mother tracking, notes, reminders, reports, and nutrition guides work fully offline without any API key.
 
 <br/>
 
@@ -82,7 +83,7 @@ Powered by GPT and Claude -- child/mother tracking, notes, reminders, reports, n
 <br/>
 
 <details>
-<summary><b>Full Feature List -- 12 capabilities (click to expand)</b></summary>
+<summary><b>Full Feature List -- 14 capabilities (click to expand)</b></summary>
 
 <br/>
 
@@ -90,15 +91,17 @@ Powered by GPT and Claude -- child/mother tracking, notes, reminders, reports, n
 |:--------|:------------|:------------|
 | **Child Growth Monitoring** | WHO weight-for-age classification for children 0-72 months | Auto-alerts for underweight children; visual AI screening from photos |
 | **Maternal Health Tracking** | Risk assessment for pregnant and lactating mothers | Flags high-risk pregnancies based on age, history, and checkup frequency |
-| **AI Chat Assistant** | Context-aware Q&A on health, nutrition, and government programs | GPT with persistent memory across sessions |
-| **Document Scanner** | Extract text from Aadhaar, ration cards, health records | Tesseract OCR (10 languages) + GPT Vision for field identification |
+| **AI Visual Health Screening** | Camera-based anomaly detection for children and mothers | Detects signs of malnutrition, anaemia, skin conditions, oedema, eye problems; auto-creates urgent reminders for high-risk findings |
+| **AI Chat Assistant** | Context-aware Q&A on health, nutrition, and government programs | GPT-4o with persistent memory across sessions |
+| **GPT-4o Vision Document Scanner** | Extract text from Aadhaar, ration cards, health records, prescriptions | GPT-4o Vision OCR with auto-category detection, image preprocessing, multilingual script support |
 | **Government Schemes** | Six major schemes: POSHAN, PMMVY, JSY, PMAY, ICDS, JSSK | AI-enriched search using live `.gov.in` web results |
 | **Nutrition Advisor** | Tailored dietary guidance by category | Covers infants, toddlers, pregnant, and lactating mothers; vegetarian options |
 | **News Feed** | Dual-tab feed: general news and government Seva notifications | Multilingual, state-aware, scored by trust, freshness, and locality |
 | **Voice I/O** | Speech-to-text and text-to-speech for hands-free operation | OpenAI `tts-1-hd` (primary), gTTS fallback; Whisper / VOSK (STT); 🔊 Read Aloud on chat |
 | **Translation** | Full UI and content translation across 13 Indian languages | Three modes: literal, natural, and formal |
-| **Notes and Reminders** | Field notes with browser notifications and iCalendar export | Searchable, shareable |
+| **Notes and Reminders** | Field notes with browser notifications and iCalendar export | Searchable, shareable, auto-generated for high-risk screenings |
 | **Reports and Visits** | Log field visits, generate reports, view dashboard statistics | Aggregate views for supervisors and auditors |
+| **Offline Support** | PWA with service worker and request queuing | Works without internet; syncs when connection returns |
 | **WhatsApp Sharing** | Share notes, reports, and scanned documents | Native share sheet integration and WhatsApp click-to-chat |
 
 </details>
@@ -126,7 +129,7 @@ Powered by GPT and Claude -- child/mother tracking, notes, reminders, reports, n
 
 <br/>
 
-**v1.0 Released** &nbsp;&middot;&nbsp; **13 Indian Languages** &nbsp;&middot;&nbsp; **Security Audited** &nbsp;&middot;&nbsp; **WHO Growth Standards** &nbsp;&middot;&nbsp; **10-Script OCR** &nbsp;&middot;&nbsp; **Full Voice Pipeline**
+**v2.0 Released** &nbsp;&middot;&nbsp; **GPT-4o Vision OCR** &nbsp;&middot;&nbsp; **Visual Health Screening** &nbsp;&middot;&nbsp; **13 Indian Languages** &nbsp;&middot;&nbsp; **WHO Growth Standards** &nbsp;&middot;&nbsp; **Auto-Category Detection**
 
 </div>
 
@@ -136,7 +139,7 @@ Powered by GPT and Claude -- child/mother tracking, notes, reminders, reports, n
 
 <br/>
 
-## 📸 Screenshots & Demo
+## Screenshots & Demo
 
 <div align="center">
 
@@ -160,7 +163,7 @@ Powered by GPT and Claude -- child/mother tracking, notes, reminders, reports, n
 
 <br/>
 
-### 🇮🇳 Multilingual — Hindi Interface
+### Multilingual — Hindi Interface
 
 <table>
 <tr>
@@ -181,7 +184,27 @@ Powered by GPT and Claude -- child/mother tracking, notes, reminders, reports, n
 
 <br/>
 
-## 🏗️ Architecture
+## What's New in v2.0
+
+| Upgrade | Before | After |
+|:--------|:-------|:------|
+| **OCR Engine** | Tesseract (local, English-heavy) | GPT-4o Vision -- reads all Indian scripts, handwritten text, stamps, and watermarks |
+| **Image Preprocessing** | Manual resize only | Auto EXIF rotation, contrast/sharpness boost, resolution optimization |
+| **PDF Scanning** | Text extraction only | PyMuPDF page rendering at 2x resolution + GPT-4o Vision for scanned PDFs |
+| **Auto-Category Detection** | User must select document type | AI identifies document type on first pass, re-runs with specialized prompt |
+| **Visual Health Screening** | Not available | Camera-based anomaly detection -- malnutrition, anaemia, skin conditions, oedema |
+| **Screening Intelligence** | N/A | Subject-specific sign checklists (child vs. mother), auto-reminders for high-risk |
+| **Camera Capture** | File picker only | `capture="environment"` -- opens rear camera directly on mobile devices |
+| **Deployment** | Local only | Render Blueprint (render.yaml) for one-click cloud deployment |
+| **Configurable Storage** | Hardcoded paths | `SAHAAYAK_DB_PATH` and `SAHAAYAK_UPLOAD_DIR` env vars for cloud storage |
+
+<br/>
+
+<img src="https://capsule-render.vercel.app/api?type=rect&color=gradient&customColorList=12,20,28&height=2&section=header" width="100%"/>
+
+<br/>
+
+## Architecture
 
 <div align="center">
 
@@ -197,8 +220,10 @@ Powered by GPT and Claude -- child/mother tracking, notes, reminders, reports, n
 |:---------|:-------|
 | **No ORM** | Intentional raw SQLite for minimal dependencies and full control |
 | **AI via `utils/ai.py`** | All AI calls go through a single module -- routers never import AI clients directly |
+| **GPT-4o Vision as sole OCR** | Replaces Tesseract -- reads all Indian scripts, handwritten text, and degraded documents |
 | **WHO Growth Engine** | Built-in weight-for-age classification using official WHO reference data |
 | **Parameterized Queries** | All SQL uses parameterized inputs -- no string interpolation, ever |
+| **Magic-Byte Validation** | File uploads validated by content bytes, not client-reported MIME headers |
 
 <br/>
 
@@ -211,8 +236,8 @@ Powered by GPT and Claude -- child/mother tracking, notes, reminders, reports, n
 SahaayakSeva/
 |
 +-- backend/
-|   +-- main.py                    # FastAPI app, CORS, router mounting
-|   +-- database.py                # SQLite setup, schema, migrations
+|   +-- main.py                    # FastAPI app, CORS, security middleware, rate limiting
+|   +-- database.py                # SQLite setup, schema, migrations (configurable path)
 |   +-- models.py                  # Pydantic request/response models
 |   +-- requirements.txt           # Python dependencies
 |   +-- routers/
@@ -223,12 +248,12 @@ SahaayakSeva/
 |   |   +-- nutrition.py           # AI nutrition advice + guides
 |   |   +-- schemes.py             # Government scheme lookup + web search
 |   |   +-- reports.py             # Visits + reports + dashboard stats
-|   |   +-- ocr.py                 # Document scan + AI analysis
+|   |   +-- ocr.py                 # GPT-4o Vision scanner + auto-category detection
 |   |   +-- translation.py         # Multilingual translation
 |   |   +-- voice.py               # STT + TTS + voice Q&A
 |   |   +-- news.py                # Multilingual news feed
 |   +-- utils/
-|       +-- ai.py                  # AI client, vision, safety
+|       +-- ai.py                  # AI client, GPT-4o Vision, health screening, preprocessing
 |       +-- growth.py              # WHO growth classification logic
 |       +-- audit.py               # Action audit logging
 |       +-- news_router.py         # News scoring, caching, fallback
@@ -238,6 +263,8 @@ SahaayakSeva/
 |   +-- next.config.js             # Standalone output, strict mode
 |   +-- tailwind.config.js         # Custom seva color theme
 |   +-- public/
+|   |   +-- manifest.json          # PWA manifest
+|   |   +-- sw.js                  # Service worker for offline support
 |   |   +-- icons/                 # App icons (192, 512)
 |   +-- src/
 |       +-- app/
@@ -246,8 +273,8 @@ SahaayakSeva/
 |       |   +-- auth/              # Authentication
 |       |   +-- dashboard/         # Stats dashboard
 |       |   +-- chat/              # AI assistant
-|       |   +-- children/          # Child management
-|       |   +-- mothers/           # Mother management
+|       |   +-- children/          # Child management + visual screening
+|       |   +-- mothers/           # Mother management + visual screening
 |       |   +-- nutrition/         # Nutrition guides
 |       |   +-- schemes/           # Government schemes
 |       |   +-- news/              # News and Seva feed
@@ -256,10 +283,11 @@ SahaayakSeva/
 |       |   +-- settings/          # App settings
 |       +-- components/            # Reusable UI components
 |       +-- hooks/                 # Custom React hooks
-|       +-- lib/                   # API client, i18n, sharing
+|       +-- lib/                   # API client, i18n, offline, media, PDF
 |       +-- locales/               # 13 language translation files
 |
-+-- scripts/                       # Utility and deployment scripts
++-- render.yaml                    # Render Blueprint -- one-click cloud deploy
++-- CLAUDE.md                      # AI assistant project context
 +-- LICENSE
 +-- README.md
 ```
@@ -275,7 +303,7 @@ SahaayakSeva/
 ## Quick Start
 
 > [!TIP]
-> **Prerequisites:** Python 3.10+ (3.12 recommended) &middot; Node.js 18+ LTS &middot; Tesseract OCR 4.x+ *(required for document scanning)*
+> **Prerequisites:** Python 3.10+ (3.12 recommended) &middot; Node.js 18+ LTS
 
 ### One-Command Setup
 
@@ -315,21 +343,14 @@ git clone https://github.com/inbharatai/SahaayakSeva.git && cd SahaayakSeva
 
 # 2. Backend
 cd backend
-python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
+python -m venv ../.venv && source ../.venv/bin/activate   # Windows: ..\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
-cp .env.example .env                                 # then add your API keys
+cp .env.example .env                                      # then add your OPENAI_API_KEY
 
 # 3. Frontend (new terminal)
 cd frontend && npm install
+cp .env.local.example .env.local                          # set NEXT_PUBLIC_API_URL=http://localhost:8001
 ```
-
-**Installing Tesseract:**
-
-| Platform | Command |
-|:---------|:--------|
-| Windows | [Download installer](https://github.com/UB-Mannheim/tesseract/wiki) |
-| macOS | `brew install tesseract` |
-| Ubuntu/Debian | `sudo apt install tesseract-ocr tesseract-ocr-hin tesseract-ocr-tam` |
 
 </details>
 
@@ -359,6 +380,45 @@ cd frontend && npm run dev
 
 <br/>
 
+## AI-Powered Capabilities
+
+### GPT-4o Vision Document Scanner
+
+The document scanner uses **GPT-4o Vision as the sole OCR engine** -- no Tesseract dependency. It reads printed text, handwritten notes, stamps, watermarks, and degraded documents across all Indian scripts.
+
+**How it works:**
+1. **Upload** -- image or PDF via camera or file picker
+2. **Preprocess** -- auto EXIF rotation, contrast/sharpness enhancement, resolution optimization
+3. **First pass** -- GPT-4o Vision extracts all text and identifies document type
+4. **Auto-detect** -- if uploaded as "general", AI identifies the category (Aadhaar, ration card, health record, birth certificate, scheme form)
+5. **Specialized re-run** -- re-analyzes with category-specific prompt for richer field extraction
+6. **Structured output** -- returns typed JSON with all extracted fields, scheme eligibility, and worker action items
+
+**Supported document types:** Aadhaar Card &middot; Ration Card &middot; Health/MCP Card &middot; Birth Certificate &middot; Scheme Application Form &middot; Prescriptions &middot; Lab Reports &middot; General Documents
+
+**PDF support:** Text-based PDFs use pypdf extraction followed by GPT-4o analysis. Scanned PDFs render via PyMuPDF at 2x resolution and then use GPT-4o Vision.
+
+### Visual Health Screening
+
+Point the camera at a child or mother -- GPT-4o Vision analyzes the photo for visible health indicators.
+
+**For children:** Visible wasting, distended belly, pallor, skin conditions, eye problems (Bitot's spots), hair discolouration (kwashiorkor), oedema, oral signs, hygiene indicators
+
+**For mothers:** Anaemia signs (pale conjunctiva/nails), oedema (pre-eclampsia), jaundice, thyroid swelling, nutritional status, posture/mobility concerns
+
+**Safety built in:**
+- Returns `low` / `moderate` / `high` risk classification
+- Always includes disclaimer: *"This is not a diagnosis; consult qualified doctor/ANM/PHC"*
+- Auto-creates urgent 15-minute follow-up reminder for high-risk findings
+- Refuses to analyze document photos -- asks for actual person photos
+- Output in any of the 13 supported languages
+
+<br/>
+
+<img src="https://capsule-render.vercel.app/api?type=rect&color=gradient&customColorList=12,20,28&height=2&section=header" width="100%"/>
+
+<br/>
+
 ## Tech Stack
 
 <div align="center">
@@ -375,14 +435,13 @@ cd frontend && npm run dev
 ![FastAPI](https://img.shields.io/badge/FastAPI-009688?style=for-the-badge&logo=fastapi&logoColor=white)
 ![SQLite](https://img.shields.io/badge/SQLite_(WAL)-003B57?style=for-the-badge&logo=sqlite&logoColor=white)
 ![Pydantic](https://img.shields.io/badge/Pydantic_v2-E92063?style=for-the-badge&logo=pydantic&logoColor=white)
-![JWT](https://img.shields.io/badge/JWT-000000?style=for-the-badge&logo=jsonwebtokens&logoColor=white)
 
-### AI and ML
-![GPT](https://img.shields.io/badge/GPT-412991?style=for-the-badge&logo=openai&logoColor=white)
-![Claude](https://img.shields.io/badge/Claude-6B4FBB?style=for-the-badge&logo=anthropic&logoColor=white)
+### AI and Vision
+![GPT-4o](https://img.shields.io/badge/GPT--4o-412991?style=for-the-badge&logo=openai&logoColor=white)
+![GPT-4o Vision](https://img.shields.io/badge/GPT--4o_Vision-412991?style=for-the-badge&logo=openai&logoColor=white)
 ![Whisper](https://img.shields.io/badge/Whisper_(STT)-FF6F00?style=for-the-badge)
-![Tesseract](https://img.shields.io/badge/Tesseract_OCR-4285F4?style=for-the-badge&logo=google&logoColor=white)
-![Vosk](https://img.shields.io/badge/Vosk_(STT)-FF4444?style=for-the-badge)
+![PyMuPDF](https://img.shields.io/badge/PyMuPDF-2E8B57?style=for-the-badge)
+![Pillow](https://img.shields.io/badge/Pillow-3776AB?style=for-the-badge)
 
 </div>
 
@@ -419,7 +478,7 @@ cd frontend && npm run dev
 
 **Translation Quality Modes:** &nbsp; `Literal` &nbsp;&middot;&nbsp; `Natural` &nbsp;&middot;&nbsp; `Formal`
 
-**OCR Support (Tesseract):** English, Hindi, Tamil, Telugu, Kannada, Malayalam, Marathi, Gujarati, Bengali, Punjabi
+**GPT-4o Vision OCR:** Reads all 13 scripts including handwritten text, stamps, and degraded documents
 
 </div>
 
@@ -435,26 +494,25 @@ cd frontend && npm run dev
 > Full interactive API docs at [`/docs`](http://localhost:8001/docs) (Swagger UI) when running locally. The backend exposes **57 REST endpoints** across **11 routers**.
 
 <details>
-<summary><b>11 API Domains &middot; 57+ Endpoints (click to expand)</b></summary>
+<summary><b>Complete API -- 11 Domains (click to expand)</b></summary>
 
 <br/>
 
-| | Domain | Key Endpoints | Description |
-|:--|:-------|:---------|:------------|
-| **Chat** | Chat | `POST /api/chat/` &middot; `GET /api/chat/history` &middot; `POST /api/chat/memory` &middot; `GET /api/chat/memory/search` | AI conversation with persistent vector memory and gov scheme search |
-| **Children** | Children | `GET/POST/PUT/DELETE /api/children/` &middot; `POST .../visual-screening` &middot; `GET .../stats/summary` | Child registration, WHO growth tracking, AI visual screening |
-| **Mothers** | Mothers | `GET/POST/PUT/DELETE /api/mothers/` &middot; `POST .../visual-screening` &middot; `GET .../alerts/active` | Mother registration, risk assessment, high-risk alerts |
-| **Notes** | Notes | `GET/POST/PUT/DELETE /api/notes/` &middot; `POST .../summarize` | Field notes with AI summarization and full-text search |
-| **Reminders** | Reminders | `GET/POST/PUT/DELETE /api/notes/reminders` &middot; `GET .../ical` &middot; `POST .../check` | Scheduled reminders with push notifications and iCal export |
-| **Nutrition** | Nutrition | `POST /api/nutrition/advice` &middot; `GET .../categories` &middot; `GET .../quick-guides` | AI nutrition advice with quick guides |
-| **Schemes** | Schemes | `GET /api/schemes/` &middot; `POST .../query` &middot; `GET .../{id}` | Government scheme lookup with AI-enriched web search |
-| **Reports** | Reports | `GET/POST /api/reports/` &middot; `GET/POST/PUT/DELETE .../visits` &middot; `GET .../dashboard` | Field visits, report generation, dashboard statistics |
-| **OCR** | Scanner | `POST /api/ocr/scan` &middot; `GET/DELETE .../documents` &middot; `POST .../reanalyze` | Document scanning with Tesseract + GPT Vision analysis |
-| **Voice** | Voice | `POST /api/voice/transcribe` &middot; `POST .../speak` &middot; `POST .../qa` | Speech-to-text, text-to-speech, voice Q&A pipeline |
-| **Translation** | Translation | `POST /api/translation/translate` &middot; `GET .../languages` | Multilingual text translation (public -- no auth required) |
-| **News** | News | `GET /api/news/feed` &middot; `GET .../categories` &middot; `POST .../clear-cache` | State-wise categorized news with multilingual translation |
+| Domain | Key Endpoints | Description |
+|:-------|:-------------|:------------|
+| **Chat** | `POST /api/chat/` &middot; `GET/POST/DELETE /api/chat/memory` | AI conversation with persistent memory context |
+| **Children** | `GET/POST/PUT/DELETE /api/children/` &middot; `POST .../visual-screening` &middot; `POST .../assess-growth` &middot; `GET .../stats/summary` | Child registration, WHO growth tracking, AI visual screening |
+| **Mothers** | `GET/POST/PUT/DELETE /api/mothers/` &middot; `POST .../visual-screening` &middot; `GET .../alerts/all` &middot; `GET .../stats/summary` | Mother registration, risk assessment, high-risk alerts |
+| **Scanner** | `POST /api/ocr/scan` &middot; `GET/DELETE /api/ocr/documents` &middot; `POST .../analyze` | GPT-4o Vision OCR with auto-category detection |
+| **Notes** | `GET/POST/PUT/DELETE /api/notes/` &middot; `GET/POST/PUT/DELETE .../reminders` &middot; `GET .../ical` | Field notes, reminders with iCal export |
+| **Nutrition** | `POST /api/nutrition/advice` &middot; `GET .../categories` &middot; `GET .../quick-guide/{category}` | AI nutrition advice + offline quick guides |
+| **Schemes** | `GET /api/schemes/list` &middot; `POST .../info` &middot; `GET .../info/{id}` | Government scheme lookup with AI-enriched search |
+| **Reports** | `GET/POST/DELETE /api/reports/visits` &middot; `GET/POST/DELETE /api/reports/` &middot; `GET .../dashboard/stats` | Field visits, reports, dashboard statistics |
+| **Voice** | `POST /api/voice/transcribe` &middot; `POST .../speak` &middot; `POST .../ask` | Speech-to-text, text-to-speech, voice Q&A |
+| **Translation** | `POST /api/translation/` &middot; `GET .../languages` | 13-language translation |
+| **News** | `GET /api/news/feed` &middot; `GET .../categories` | State-wise multilingual news feed |
 
-> **Auth:** Endpoints require Supabase JWT when `SUPABASE_URL` is configured. In dev mode (no Supabase vars), all endpoints are open.
+**Auth:** Routes require API key via `x-api-key` header when `SAHAAYAK_REQUIRE_API_KEY=true`. Health and root endpoints are always public.
 
 </details>
 
@@ -470,18 +528,63 @@ cd frontend && npm run dev
 
 | | Layer | Details |
 |:--:|:------|:--------|
-| 1 | **Timing-Safe Auth** | Supabase JWT validation with constant-time comparison |
-| 2 | **Prompt Injection Guard** | Multi-pattern regex detection on every chat-like route |
-| 3 | **Rate Limiting** | Per-endpoint throttling on all mutation endpoints |
+| 1 | **API Key Auth** | Constant-time key comparison, configurable enforcement |
+| 2 | **Prompt Injection Guard** | `_sanitize_external()` on every user input flowing into AI prompts |
+| 3 | **Rate Limiting** | Configurable per-window throttling (default: 180 req/60s) |
 | 4 | **Security Headers** | `X-Frame-Options: DENY` &middot; `nosniff` &middot; HSTS &middot; `Referrer-Policy` |
-| 5 | **CORS** | Strict origin allowlist, production domain lock |
+| 5 | **CORS** | Strict origin allowlist via `SAHAAYAK_CORS_ORIGINS` |
 | 6 | **SQL Safety** | Parameterized queries everywhere -- no string interpolation |
-| 7 | **File Upload Validation** | Filename-only validation, directory separator rejection |
-| 8 | **Audit Logging** | Action audit trail for all sensitive operations |
-| 9 | **Connection Timeout** | Request-level timeouts on all external API calls |
+| 7 | **Magic-Byte Validation** | File uploads validated by content bytes, not client-reported MIME |
+| 8 | **Audit Logging** | `log_action()` on every create/update/delete operation |
+| 9 | **Request Timeouts** | Timeout on all external API calls with retry logic |
 | 10 | **Medical Disclaimers** | AI health responses include mandatory safety disclaimers |
 
 </div>
+
+<br/>
+
+<img src="https://capsule-render.vercel.app/api?type=rect&color=gradient&customColorList=12,20,28&height=2&section=header" width="100%"/>
+
+<br/>
+
+## Deployment
+
+### Render (Recommended)
+
+The repo includes a [`render.yaml`](render.yaml) Blueprint for one-click deployment of both backend and frontend.
+
+```bash
+# 1. Push to GitHub
+# 2. Go to render.com -> New Blueprint Instance
+# 3. Connect your repo -- Render auto-detects render.yaml
+# 4. Set secrets: OPENAI_API_KEY, SAHAAYAK_API_KEY, NEXT_PUBLIC_API_KEY
+# 5. Deploy
+```
+
+| Service | Runtime | Details |
+|:--------|:--------|:--------|
+| `sahaayakseva-api` | Python | FastAPI backend with 1 GB persistent disk at `/data` |
+| `sahaayakseva` | Node | Next.js frontend (standalone build) |
+
+The persistent disk stores your SQLite database and uploaded documents -- they survive redeployments.
+
+<details>
+<summary><b>Manual Render Deploy (click to expand)</b></summary>
+
+**Backend:**
+- Web Service with root dir: `backend`
+- Build: `pip install -r requirements.txt`
+- Start: `uvicorn main:app --host 0.0.0.0 --port $PORT`
+- Add persistent disk mounted at `/data`
+- Env vars: `SAHAAYAK_DB_PATH=/data/sahaayakseva.db`, `SAHAAYAK_UPLOAD_DIR=/data/uploads/documents`
+
+**Frontend:**
+- Web Service with root dir: `frontend`
+- Build: `npm install && npm run build`
+- Start: `npm start`
+- Env vars: `NEXT_PUBLIC_API_URL=https://your-backend.onrender.com`
+
+</details>
 
 <br/>
 
@@ -500,23 +603,31 @@ cd frontend && npm run dev
 
 | Variable | Required | Purpose |
 |:---------|:--------:|:--------|
-| `API_KEY` | For AI | Chat, vision, translation, nutrition advice |
+| `OPENAI_API_KEY` | For AI | Chat, GPT-4o Vision OCR, visual screening, nutrition, schemes |
 | `SERPER_API_KEY` | No | Live web search for schemes and news |
-| `SUPABASE_URL` | No | User authentication |
+| `SAHAAYAK_API_KEY` | Prod | API key for protected routes |
+| `SAHAAYAK_REQUIRE_API_KEY` | No | `true`/`false` -- enforce API key auth (default: false) |
+| `SAHAAYAK_DB_PATH` | No | SQLite path (default: `backend/sahaayakseva.db`) |
+| `SAHAAYAK_UPLOAD_DIR` | No | Upload directory (default: `backend/uploads/documents`) |
+| `SAHAAYAK_CORS_ORIGINS` | No | Comma-separated allowed origins |
+| `SAHAAYAK_RATE_LIMIT_WINDOW_SECONDS` | No | Rate limit window (default: 60) |
+| `SAHAAYAK_RATE_LIMIT_MAX_REQUESTS` | No | Max requests per window (default: 180) |
+| `SUPABASE_URL` | No | User authentication (leave blank for open mode) |
 | `SUPABASE_ANON_KEY` | No | User authentication |
 | `SUPABASE_SERVICE_KEY` | No | Server-side auth operations |
-| `DATABASE_URL` | No | Defaults to local SQLite; set PostgreSQL URL for production |
 
 **Frontend** (`frontend/.env.local`):
 
 | Variable | Required | Purpose |
 |:---------|:--------:|:--------|
 | `NEXT_PUBLIC_API_URL` | Yes | Backend URL (default: `http://localhost:8001`) |
+| `NEXT_PUBLIC_API_KEY` | Prod | Must match `SAHAAYAK_API_KEY` on backend |
+| `NEXT_PUBLIC_ALLOW_DEMO_MODE` | No | `true` = skip auth when Supabase is unconfigured |
 | `NEXT_PUBLIC_SUPABASE_URL` | No | Supabase project URL |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | No | Supabase anonymous key |
 
 > [!IMPORTANT]
-> **Without an AI API key:** Child/mother tracking, notes, reminders, reports, nutrition guides, and the scheme database remain fully functional. Only AI chat, vision analysis, and AI-powered translations require an API key.
+> **Without an API key:** Child/mother tracking, notes, reminders, reports, nutrition guides, and the scheme database remain fully functional. Only AI chat, vision OCR, visual screening, and AI-powered translations require an OpenAI API key.
 
 </details>
 
@@ -543,7 +654,7 @@ cd frontend && npm run dev
 5. **Open** a Pull Request
 
 > [!NOTE]
-> **Project conventions:** No ORM (raw SQLite) &middot; Never hardcode English strings (use `t()`) &middot; All AI calls through `utils/ai.py` &middot; Parameterized SQL queries only &middot; Add translations for all 13 locales &middot; Test backend (`/docs`) and frontend build before submitting
+> **Project conventions:** No ORM (raw SQLite) &middot; Never hardcode English strings (use `t()`) &middot; All AI calls through `utils/ai.py` &middot; Parameterized SQL queries only &middot; Audit every mutation with `log_action()` &middot; Magic-byte validation on file uploads &middot; Add translations for all 13 locales
 
 <br/>
 
@@ -581,7 +692,7 @@ This project is licensed under the **MIT License** -- see the [LICENSE](LICENSE)
 ![FastAPI](https://img.shields.io/badge/FastAPI-009688?style=flat-square&logo=fastapi&logoColor=white)
 ![Next.js](https://img.shields.io/badge/Next.js-000000?style=flat-square&logo=next.js&logoColor=white)
 ![React](https://img.shields.io/badge/React-61DAFB?style=flat-square&logo=react&logoColor=black)
-![GPT](https://img.shields.io/badge/GPT-412991?style=flat-square&logo=openai&logoColor=white)
+![GPT-4o](https://img.shields.io/badge/GPT--4o-412991?style=flat-square&logo=openai&logoColor=white)
 ![Claude](https://img.shields.io/badge/Claude-6B4FBB?style=flat-square&logo=anthropic&logoColor=white)
 ![SQLite](https://img.shields.io/badge/SQLite-003B57?style=flat-square&logo=sqlite&logoColor=white)
 ![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=flat-square&logo=typescript&logoColor=white)

@@ -290,6 +290,7 @@ export default function ChildrenPage() {
                   <input
                     type="file"
                     accept="image/*,video/*"
+                    capture="environment"
                     className="hidden"
                     onChange={(e) => {
                       const file = e.target.files?.[0];

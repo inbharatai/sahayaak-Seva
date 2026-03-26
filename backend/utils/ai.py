@@ -97,6 +97,60 @@ def _sanitize_external(text: str, max_chars: int = 3000) -> str:
     return truncated.strip()
 
 
+def _preprocess_image_for_ocr(image_bytes: bytes, mime_type: str = "image/jpeg") -> tuple[bytes, str]:
+    """
+    Pre-process image for maximum GPT-4o Vision OCR accuracy:
+    - Auto-rotate from EXIF metadata (fixes portrait photos taken on phones)
+    - Convert to RGB (consistent format for all source types)
+    - Upscale tiny images (<512 px) so tiles have meaningful resolution
+    - Constrain to 2048 px max dimension (GPT-4o high-detail tile limit)
+    - Boost contrast 1.25× and sharpness 1.4× for better text visibility
+    - Output high-quality JPEG (95% quality, no alpha-channel surprises)
+    Returns (processed_bytes, effective_mime_type).
+    """
+    try:
+        from PIL import Image as _PILImg, ImageEnhance as _PILEnh, ImageOps as _PILOps
+
+        img = _PILImg.open(io.BytesIO(image_bytes))
+
+        # Auto-rotate based on EXIF orientation tag (phone/camera photos)
+        img = _PILOps.exif_transpose(img)
+
+        # Convert to RGB — handles RGBA, P, CMYK, L, LA, etc.
+        if img.mode != "RGB":
+            background = _PILImg.new("RGB", img.size, (255, 255, 255))
+            if img.mode in ("RGBA", "LA"):
+                background.paste(img, mask=img.split()[-1])
+            else:
+                background.paste(img.convert("RGB"))
+            img = background
+
+        w, h = img.size
+        long_side = max(w, h)
+
+        # Upscale very small images so GPT-4o tiles have meaningful resolution
+        if long_side < 512:
+            scale = 1024 / long_side
+            img = img.resize((int(w * scale), int(h * scale)), _PILImg.LANCZOS)
+
+        # Downscale oversized images — GPT-4o high-detail cap is 2048×2048
+        if max(img.width, img.height) > 2048:
+            img.thumbnail((2048, 2048), _PILImg.LANCZOS)
+
+        # Boost contrast for faded/low-quality scans
+        img = _PILEnh.Contrast(img).enhance(1.25)
+
+        # Sharpen for blurry or camera-captured document text
+        img = _PILEnh.Sharpness(img).enhance(1.4)
+
+        buf = io.BytesIO()
+        img.save(buf, format="JPEG", quality=95, optimize=True)
+        return buf.getvalue(), "image/jpeg"
+    except Exception:
+        # PIL unavailable or image corrupt — return original unchanged
+        return image_bytes, mime_type
+
+
 SYSTEM_PROMPT = """You are Sahaayak Seva, an AI assistant for Anganwadi workers in India.
 You help with:
 - Child growth monitoring and nutrition advice
@@ -194,11 +248,16 @@ def translate_text(text: str, source_lang: str, target_lang: str, quality_mode: 
 # ─────────────────────────────────────────────────────────────────────────────
 
 VISION_SYSTEM = (
-    "You are an expert document analyst helping Anganwadi field workers in India. "
-    "You analyse images of government documents, health cards, ration cards, birth certificates, "
-    "and any other papers relevant to welfare scheme delivery. "
+    "You are an expert OCR engine and document analyst specialised in Indian government documents "
+    "for Anganwadi field workers. "
+    "Your PRIMARY task is to READ AND TRANSCRIBE every character you can see — "
+    "printed text, handwritten text, stamps, watermarks, and number fields — in ALL Indian scripts "
+    "(Devanagari/Hindi/Marathi, Tamil, Telugu, Kannada, Malayalam, Bengali, Gujarati, Punjabi, Odia, Assamese, Urdu) "
+    "and English. Mentally correct image rotation if it appears tilted. "
     "Always respond with ONLY a single valid JSON object — no markdown fences, no extra commentary. "
-    "Use null for fields you cannot read clearly. Prefer accuracy over completeness."
+    "Use null only for fields that are genuinely unreadable. "
+    "For handwritten or faded text, attempt extraction and set confidence to 'Low' or 'Medium'. "
+    "Read every word and number carefully — precision matters for welfare document processing."
 )
 
 _VISION_PROMPTS: dict[str, str] = {
@@ -363,31 +422,14 @@ def analyze_image_with_vision(
             "error": "Document scanning requires AI which is currently offline. Please contact your supervisor to enable this feature.",
         }
 
-    # Validate and sanitise mime type
+    # Validate and normalise mime type
     allowed_mimes = {"image/jpeg", "image/png", "image/gif", "image/webp"}
     if mime_type not in allowed_mimes:
         mime_type = "image/jpeg"
 
-    # Resize large images with PIL (byte-slicing corrupts binary image data).
-    # Target ≤ 4 MB payload; also cap pixel dimensions for token efficiency.
-    MAX_BYTES = 4 * 1024 * 1024
-    MAX_DIMENSION = 2048
-    if len(image_bytes) > MAX_BYTES:
-        try:
-            from PIL import Image as _PILImg
-            img = _PILImg.open(io.BytesIO(image_bytes))
-            img.thumbnail((MAX_DIMENSION, MAX_DIMENSION), _PILImg.LANCZOS)
-            buf = io.BytesIO()
-            save_fmt = (img.format or "JPEG").upper()
-            if save_fmt not in ("JPEG", "PNG", "WEBP"):
-                save_fmt = "JPEG"
-                mime_type = "image/jpeg"
-            img.save(buf, format=save_fmt, quality=88)
-            image_bytes = buf.getvalue()
-        except Exception:
-            # If PIL fails, hard-cap as last resort (sends corrupt data but
-            # better than a crash; GPT-4o will return a low-confidence result)
-            image_bytes = image_bytes[:MAX_BYTES]
+    # Pre-process for best GPT-4o Vision OCR accuracy:
+    # auto-rotate EXIF, upscale tiny images, cap at 2048 px, contrast/sharpness boost.
+    image_bytes, mime_type = _preprocess_image_for_ocr(image_bytes, mime_type)
 
     image_b64 = base64.b64encode(image_bytes).decode("utf-8")
     data_url = f"data:{mime_type};base64,{image_b64}"
@@ -414,7 +456,7 @@ def analyze_image_with_vision(
                         ],
                     },
                 ],
-                max_tokens=2000,
+                max_tokens=4096,
                 temperature=0.1,         # Near-deterministic for document extraction
             )
         response = _with_retry(_call)
@@ -470,8 +512,10 @@ def visual_health_screening(
             "error": "Only image files are supported for AI visual screening.",
         }
 
-    image_b64 = base64.b64encode(image_bytes).decode("utf-8")
-    data_url = f"data:{mime_type};base64,{image_b64}"
+    # Pre-process image for better analysis (auto-rotate, enhance)
+    processed, _ = _preprocess_image_for_ocr(image_bytes)
+    image_b64 = base64.b64encode(processed).decode("utf-8")
+    data_url = f"data:image/jpeg;base64,{image_b64}"
     subject = "child" if subject_type == "child" else "mother"
 
     lang_map = {
@@ -491,22 +535,58 @@ def visual_health_screening(
     }
     target_lang = lang_map.get((output_language or "en").lower(), "English")
 
+    # Build subject-specific observation guidance
+    if subject == "child":
+        signs_guidance = (
+            "LOOK FOR THESE VISUAL SIGNS IN THE CHILD:\n"
+            "- Malnutrition indicators: visible rib/bone prominence, wasting, distended belly, thin limbs, sunken eyes\n"
+            "- Skin conditions: rashes, sores, fungal patches, pallor (pale skin/nails/gums), jaundice (yellow tint)\n"
+            "- Eye signs: conjunctivitis (red/swollen), Bitot's spots (Vitamin A deficiency), squinting, discharge\n"
+            "- Hair signs: sparse, discoloured (reddish/brittle = kwashiorkor indicator), lice visible\n"
+            "- Oedema: swelling of feet, hands, face (kwashiorkor)\n"
+            "- Oral signs: mouth sores, bleeding gums, dental decay\n"
+            "- Hygiene: dirty clothes, unwashed appearance, insect bites\n"
+            "- Behavioral cues if visible: lethargy, listlessness\n"
+            "- Growth: does the child appear age-appropriate in size?\n"
+        )
+    else:
+        signs_guidance = (
+            "LOOK FOR THESE VISUAL SIGNS IN THE MOTHER:\n"
+            "- Anaemia indicators: pale conjunctiva, pale nail beds, pale palms, fatigue posture\n"
+            "- Oedema: swelling in feet, ankles, face (pre-eclampsia risk)\n"
+            "- Skin: jaundice (yellow tint), rashes, infection signs, bruising\n"
+            "- Nutritional status: underweight/emaciated appearance, obesity\n"
+            "- Pregnancy signs: visible bump size vs. stated gestational age\n"
+            "- Posture/mobility: difficulty standing, limping, pain indicators\n"
+            "- Mental health cues: distressed expression, withdrawal, unkempt appearance\n"
+            "- Thyroid: visible neck swelling (goitre)\n"
+            "- Oral health: bleeding gums, dental issues\n"
+            "- Hygiene and living conditions if visible in background\n"
+        )
+
     prompt = (
-        "You are assisting an ASHA/Anganwadi field worker. "
-        "This is a BASIC visual screening and NOT a medical diagnosis. "
-        "Be conservative, avoid over-claiming, and explicitly recommend doctor referral for danger signs.\n\n"
+        "You are assisting an ASHA/Anganwadi field worker with a BASIC visual health screening. "
+        "This is NOT a medical diagnosis — it is a field-level observation to flag potential concerns.\n\n"
         f"Subject type: {subject}\n"
-        f"Output language: {target_lang}. Keep all user-facing text in this language.\n"
+        f"Output language: {target_lang}. Keep ALL user-facing text in {target_lang}.\n"
         f"Profile context: {context[:1200]}\n\n"
+        f"{signs_guidance}\n"
+        "RULES:\n"
+        "1. Be specific about what you SEE (e.g., 'pale nail beds suggesting possible anaemia') not vague.\n"
+        "2. If you see DANGER SIGNS (severe wasting, severe oedema, extreme pallor, jaundice, high fever appearance, "
+        "unconsciousness, convulsion posture, severe dehydration), set risk_level='high' and doctor_referral_recommended=true.\n"
+        "3. If no concerning signs visible, say so clearly with risk_level='low'.\n"
+        "4. Always state your limitations — you can only observe what the photo shows.\n\n"
         "Return ONLY valid JSON with these exact keys:\n"
         "{\n"
         '  "risk_level": "low|moderate|high",\n'
-        '  "summary": "1-2 sentence plain summary",\n'
-        '  "possible_observations": ["short bullet", "short bullet"],\n'
+        '  "summary": "1-2 sentence plain summary of observations",\n'
+        '  "possible_observations": ["specific observation 1", "specific observation 2"],\n'
         '  "immediate_actions": ["action 1", "action 2"],\n'
-        '  "doctor_referral_recommended": true,\n'
-        '  "red_flags": ["flag 1", "flag 2"],\n'
-        '  "limitations": "state uncertainty and visual-only limits",\n'
+        '  "doctor_referral_recommended": true/false,\n'
+        '  "red_flags": ["danger sign if any"],\n'
+        '  "nutrition_advice": "brief diet/supplement suggestion if relevant",\n'
+        '  "limitations": "what could not be assessed from this photo",\n'
         '  "disclaimer": "This is not a diagnosis; consult qualified doctor/ANM/PHC."\n'
         "}"
     )
@@ -519,8 +599,12 @@ def visual_health_screening(
                     {
                         "role": "system",
                         "content": (
-                            "You are a public-health assistant for Indian field workers. "
-                            "You must provide safe, non-diagnostic observations only."
+                            "You are a public-health visual screening assistant for Indian ASHA and Anganwadi field workers. "
+                            "You observe photos of children and mothers to flag potential health concerns. "
+                            "You are trained to notice signs of malnutrition, anaemia, skin conditions, eye problems, "
+                            "oedema, dehydration, and other visible health indicators common in rural India. "
+                            "Always be specific about what you observe. Never diagnose — only flag observations "
+                            "and recommend appropriate referral. Safety is paramount."
                         ),
                     },
                     {
@@ -531,7 +615,7 @@ def visual_health_screening(
                         ],
                     },
                 ],
-                max_tokens=900,
+                max_tokens=1200,
                 temperature=0.2,
             )
 

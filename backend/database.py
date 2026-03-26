@@ -3,7 +3,10 @@ import sqlite3
 import os
 from contextlib import contextmanager
 
-DB_PATH = os.path.join(os.path.dirname(__file__), "sahaayakseva.db")
+DB_PATH = os.environ.get(
+    "SAHAAYAK_DB_PATH",
+    os.path.join(os.path.dirname(__file__), "sahaayakseva.db"),
+)
 
 # Whitelist of valid SQL identifiers to prevent injection via ensure_column
 _VALID_IDENTIFIER = re.compile(r"^[a-zA-Z_]\w{0,63}$")
