@@ -8,6 +8,7 @@ import ServiceWorkerRegistrar from '@/components/ServiceWorker';
 import { AuthProvider } from '@/components/AuthProvider';
 import AuthGate from '@/components/AuthGate';
 import ReminderNotifier from '@/components/ReminderNotifier';
+import NotificationProvider from '@/components/NotificationProvider';
 import BackendWakeUp from '@/components/BackendWakeUp';
 import { I18nProvider } from '@/lib/i18n';
 import './globals.css';
@@ -35,6 +36,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <AuthProvider>
             <ServiceWorkerRegistrar />
             <ReminderNotifier />
+            <NotificationProvider />
             <AuthGate>
               {isLanding ? (
                 <main id="main-content">{children}</main>

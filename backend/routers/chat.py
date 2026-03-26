@@ -2,7 +2,10 @@ from fastapi import APIRouter, HTTPException
 from models import ChatRequest, ChatResponse, MemoryCreate, MemoryResponse
 from utils.ai import chat_completion, _sanitize_external
 from utils.audit import log_action
+from utils.vector_memory import LightweightVectorMemory
 from database import get_db
+
+_vmem = LightweightVectorMemory()
 
 router = APIRouter(prefix="/api/chat", tags=["Chat"])
 
@@ -22,9 +25,25 @@ def chat(req: ChatRequest):
             mem_text = "\n".join(f"- {m['key']}: {m['value']}" for m in memories)
             context_parts.append(f"User memories:\n{mem_text}")
 
+    # Vector memory search
+    try:
+        hits = _vmem.search("personal", req.message, top_k=4)
+        if hits:
+            remembered = "\n".join(f"- {h['text']}" for h in hits)
+            context_parts.append(f"Remembered facts:\n{remembered}")
+    except Exception:
+        pass
+
     context = "\n\n".join(context_parts) if context_parts else None
     safe_message = _sanitize_external(req.message, max_chars=4000)
     result = chat_completion(safe_message, context)
+
+    # Store interaction in vector memory
+    try:
+        _vmem.add("personal", f"User: {req.message[:200]}")
+    except Exception:
+        pass
+
     log_action("chat", "chat", details=req.message[:200])
     return ChatResponse(**result)
 
@@ -66,3 +85,12 @@ def delete_memory(memory_id: int):
         conn.execute("DELETE FROM memory WHERE id = ?", (memory_id,))
     log_action("delete_memory", "memory", entity_id=memory_id)
     return {"status": "deleted"}
+
+
+@router.get("/memory/search")
+def search_memory(q: str = "", limit: int = 8):
+    if not q:
+        return {"results": []}
+    limit = min(max(limit, 1), 20)
+    results = _vmem.search("personal", q, top_k=limit)
+    return {"results": results}

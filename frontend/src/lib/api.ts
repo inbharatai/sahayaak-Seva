@@ -2,6 +2,7 @@ import type {
   Child, ChildFormData, Mother, MotherFormData, GrowthResult,
   Visit, Report, Note, Reminder, DashboardStats, ChildStats,
   Alert, Document, Memory, NewsCardData, FeedMeta, ScreeningResult, QuickGuide,
+  Task, EmailItem, EmailSummary, PendingAlert,
 } from './types';
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8001';
@@ -73,6 +74,8 @@ export const chatAPI = {
   saveMemory: (key: string, value: string, category?: string) =>
     request<Memory>('/api/chat/memory', { method: 'POST', body: JSON.stringify({ key, value, category }) }),
   deleteMemory: (id: number) => request(`/api/chat/memory/${id}`, { method: 'DELETE' }),
+  searchMemory: (q: string, limit: number = 8) =>
+    request<{ results: { text: string; score: number; metadata: Record<string, string> }[] }>(`/api/chat/memory/search?q=${encodeURIComponent(q)}&limit=${limit}`),
 };
 
 // Children
@@ -136,6 +139,8 @@ export const scannerAPI = {
   },
   deleteDocument: (id: number) => request(`/api/ocr/documents/${id}`, { method: 'DELETE' }),
   analyzeDocument: (id: number) => request<Document>(`/api/ocr/documents/${id}/analyze`, { method: 'POST' }),
+  aiAssist: (action: string, text: string, prompt?: string) =>
+    request<{ result: string }>('/api/ocr/ai-assist', { method: 'POST', body: JSON.stringify({ action, text, prompt }) }),
 };
 
 // Reports & Visits
@@ -186,6 +191,10 @@ export const translationAPI = {
       body: JSON.stringify({ text, target_lang, source_lang: source_lang || 'auto', quality_mode: quality_mode || 'natural' })
     }),
   languages: () => request('/api/translation/languages'),
+  batch: (entries: { key: string; text: string }[], target_lang: string, quality_mode?: string) =>
+    request<{ translations: Record<string, string> }>('/api/translation/batch', {
+      method: 'POST', body: JSON.stringify({ entries, target_lang, quality_mode: quality_mode || 'natural' })
+    }),
 };
 
 // Dashboard
@@ -208,4 +217,48 @@ export const newsAPI = {
   },
   getCategories: (tab: string) => request(`/api/news/categories?tab=${encodeURIComponent(tab)}`),
   clearCache: () => request('/api/news/cache', { method: 'DELETE' }),
+};
+
+// Tasks
+export const tasksAPI = {
+  list: () => request<Task[]>('/api/tasks/'),
+  create: (data: { title: string; description?: string; due_at: string; priority?: string }) =>
+    request<Task>('/api/tasks/', { method: 'POST', body: JSON.stringify(data) }),
+  update: (id: number, data: Partial<{ title: string; description: string; due_at: string; priority: string }>) =>
+    request<Task>(`/api/tasks/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
+  complete: (id: number) => request<Task>(`/api/tasks/${id}/complete`, { method: 'POST' }),
+  delete: (id: number) => request(`/api/tasks/${id}`, { method: 'DELETE' }),
+  downloadIcal: async (id: number) => {
+    const res = await fetch(`${API_BASE}/api/tasks/${id}/ical`, {
+      headers: API_KEY ? { 'x-api-key': API_KEY } : undefined,
+    });
+    if (!res.ok) throw new Error('Failed to download iCal');
+    return res.blob();
+  },
+};
+
+// Email
+export const emailAPI = {
+  checkCredentials: () => request<{ configured: boolean }>('/api/email/credentials'),
+  saveCredentials: (email: string, app_password: string, imap_host?: string) =>
+    request<{ status: string }>('/api/email/credentials', { method: 'POST', body: JSON.stringify({ email, app_password, imap_host }) }),
+  removeCredentials: () => request('/api/email/credentials', { method: 'DELETE' }),
+  getInbox: (days: number = 7, limit: number = 20) =>
+    request<{ emails: EmailItem[] }>(`/api/email/inbox?days=${days}&limit=${limit}`),
+  getSummary: (days: number = 3, target_language: string = 'en') =>
+    request<EmailSummary>(`/api/email/summarize?days=${days}&target_language=${encodeURIComponent(target_language)}`),
+};
+
+// Push Notifications
+export const pushAPI = {
+  getVapidKey: () => request<{ public_key: string }>('/api/push/vapid-public-key'),
+  subscribe: (user_ref: string, subscription: PushSubscriptionJSON) =>
+    request('/api/push/subscribe', { method: 'POST', body: JSON.stringify({ user_ref, subscription }) }),
+  unsubscribe: (endpoint: string) =>
+    request('/api/push/subscribe', { method: 'DELETE', body: JSON.stringify({ endpoint }) }),
+};
+
+// Alerts
+export const alertsAPI = {
+  pending: () => request<{ alerts: PendingAlert[] }>('/api/alerts/pending'),
 };

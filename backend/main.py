@@ -14,7 +14,7 @@ from fastapi import Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from database import init_db
-from routers import chat, voice, ocr, translation, children, mothers, nutrition, schemes, reports, notes, news
+from routers import chat, voice, ocr, translation, children, mothers, nutrition, schemes, reports, notes, news, tasks, email, push, alerts
 from utils.audit import get_audit_logs
 from utils.growth import classify_growth
 
@@ -154,6 +154,10 @@ app.include_router(schemes.router)
 app.include_router(reports.router)
 app.include_router(notes.router)
 app.include_router(news.router)
+app.include_router(tasks.router)
+app.include_router(email.router)
+app.include_router(push.router)
+app.include_router(alerts.router)
 
 
 @app.get("/")
@@ -173,7 +177,11 @@ def root():
             "nutrition": "/api/nutrition",
             "schemes": "/api/schemes",
             "reports": "/api/reports",
-            "notes": "/api/notes"
+            "notes": "/api/notes",
+            "tasks": "/api/tasks",
+            "email": "/api/email",
+            "push": "/api/push",
+            "alerts": "/api/alerts"
         }
     }
 

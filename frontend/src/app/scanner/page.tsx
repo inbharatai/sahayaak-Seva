@@ -5,6 +5,7 @@ import { scannerAPI } from '@/lib/api';
 import { useTranslation } from '@/lib/i18n';
 import { buildDocumentShareText, shareFiles, shareText, shareToWhatsApp } from '@/lib/share';
 import { exportTextToPdf } from '@/lib/pdf';
+import SpeakButton from '@/components/SpeakButton';
 
 import type { Document } from '@/lib/types';
 
@@ -146,7 +147,19 @@ export default function ScannerPage() {
   const [cameraActive, setCameraActive] = useState(false);
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
+  const [aiAssistResult, setAiAssistResult] = useState('');
+  const [aiAssistLoading, setAiAssistLoading] = useState(false);
+
+  const handleAiAssist = async (action: 'rewrite' | 'correct' | 'write') => {
+    if (!selectedDoc?.extracted_text) return;
+    setAiAssistLoading(true);
+    try {
+      const r = await scannerAPI.aiAssist(action, selectedDoc.extracted_text);
+      setAiAssistResult(r.result);
+    } catch { setAiAssistResult('AI assist failed.'); }
+    setAiAssistLoading(false);
+  };
 
   useEffect(() => { loadDocuments(); }, []);
   useEffect(() => () => stopCamera(), []);
@@ -419,9 +432,28 @@ export default function ScannerPage() {
             </div>
           )}
           <div className="bg-gray-50 rounded-lg p-4">
-            <h3 className="text-sm font-medium text-gray-700 mb-2">{t('scanner.extracted_text')}:</h3>
+            <div className="flex items-center justify-between mb-2">
+              <h3 className="text-sm font-medium text-gray-700">{t('scanner.extracted_text')}:</h3>
+              <div className="flex gap-1">
+                <SpeakButton text={selectedDoc.extracted_text || ''} lang={locale} />
+                <button onClick={() => handleAiAssist('rewrite')} disabled={aiAssistLoading || !selectedDoc.extracted_text}
+                  className="px-2 py-1 text-xs bg-blue-100 text-blue-700 rounded hover:bg-blue-200 disabled:opacity-50">Rewrite</button>
+                <button onClick={() => handleAiAssist('correct')} disabled={aiAssistLoading || !selectedDoc.extracted_text}
+                  className="px-2 py-1 text-xs bg-green-100 text-green-700 rounded hover:bg-green-200 disabled:opacity-50">Correct</button>
+              </div>
+            </div>
             <pre className="text-sm text-gray-600 whitespace-pre-wrap font-sans">{selectedDoc.extracted_text || t('scanner.no_text')}</pre>
           </div>
+          {aiAssistLoading && <div className="text-center py-4 text-gray-400 text-sm">{t('common.loading')}</div>}
+          {aiAssistResult && !aiAssistLoading && (
+            <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
+              <div className="flex items-center justify-between mb-2">
+                <h3 className="text-sm font-semibold text-blue-800">AI Result</h3>
+                <SpeakButton text={aiAssistResult} lang={locale} />
+              </div>
+              <pre className="text-sm text-blue-900 whitespace-pre-wrap font-sans">{aiAssistResult}</pre>
+            </div>
+          )}
         </div>
       )}
 

@@ -1,0 +1,49 @@
+from fastapi import APIRouter
+from database import get_db
+
+router = APIRouter(prefix="/api/alerts", tags=["alerts"])
+
+
+@router.get("/pending")
+def get_pending_alerts():
+    alerts = []
+    with get_db() as conn:
+        # Pending reminders due within 15 minutes
+        reminders = conn.execute(
+            """SELECT id, title, description, due_date, category
+               FROM reminders
+               WHERE is_completed = 0 AND notified = 0
+               AND due_date <= datetime('now', '+15 minutes')
+               ORDER BY due_date ASC LIMIT 20"""
+        ).fetchall()
+        for r in reminders:
+            alerts.append({
+                "id": r["id"],
+                "type": "reminder",
+                "title": r["title"],
+                "description": r["description"],
+                "due": r["due_date"],
+                "priority": "medium",
+            })
+            conn.execute("UPDATE reminders SET notified = 1 WHERE id = ?", (r["id"],))
+
+        # Active tasks due within 15 minutes
+        tasks = conn.execute(
+            """SELECT id, title, description, due_at, priority
+               FROM tasks
+               WHERE status = 'active' AND notified = 0
+               AND due_at <= datetime('now', '+15 minutes')
+               ORDER BY due_at ASC LIMIT 20"""
+        ).fetchall()
+        for t in tasks:
+            alerts.append({
+                "id": t["id"],
+                "type": "task",
+                "title": t["title"],
+                "description": t["description"],
+                "due": t["due_at"],
+                "priority": t["priority"],
+            })
+            conn.execute("UPDATE tasks SET notified = 1 WHERE id = ?", (t["id"],))
+
+    return {"alerts": alerts}

@@ -243,6 +243,45 @@ def translate_text(text: str, source_lang: str, target_lang: str, quality_mode: 
     }
 
 
+# ─── One-shot AI completion ──────────────────────────────────────────────────
+
+def ai_complete(prompt: str, system: str = None, temperature: float = 0.2, max_tokens: int = 2000) -> str:
+    """One-shot AI completion — no conversation history. Used by email summary,
+    document AI assist, batch translation, etc."""
+    ai = get_client()
+    if not ai:
+        return ""
+    messages = []
+    if system:
+        messages.append({"role": "system", "content": system})
+    messages.append({"role": "user", "content": prompt[:6000]})
+    try:
+        resp = _with_retry(lambda: ai.chat.completions.create(
+            model="gpt-4o-mini",
+            messages=messages,
+            max_tokens=max_tokens,
+            temperature=temperature,
+        ))
+        return resp.choices[0].message.content.strip()
+    except Exception:
+        return ""
+
+
+def _complete_json(prompt: str, system: str = None) -> dict:
+    """Call AI and parse the response as JSON, stripping markdown fences."""
+    import re as _re
+    raw = ai_complete(prompt, system=system, temperature=0.1)
+    if not raw:
+        return {}
+    # Strip ```json ... ``` fences
+    cleaned = _re.sub(r"^```(?:json)?\s*", "", raw, flags=_re.MULTILINE)
+    cleaned = _re.sub(r"\s*```$", "", cleaned, flags=_re.MULTILINE).strip()
+    try:
+        return json.loads(cleaned)
+    except (json.JSONDecodeError, ValueError):
+        return {}
+
+
 # ─────────────────────────────────────────────────────────────────────────────
 # VISION / IMAGE ANALYSIS
 # ─────────────────────────────────────────────────────────────────────────────

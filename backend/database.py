@@ -169,9 +169,44 @@ def init_db():
                 data TEXT NOT NULL,
                 fetched_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             );
+
+            CREATE TABLE IF NOT EXISTS tasks (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                title TEXT NOT NULL,
+                description TEXT NOT NULL DEFAULT '',
+                due_at TIMESTAMP NOT NULL,
+                priority TEXT NOT NULL DEFAULT 'medium',
+                status TEXT NOT NULL DEFAULT 'active',
+                notified INTEGER NOT NULL DEFAULT 0,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            );
+
+            CREATE TABLE IF NOT EXISTS vector_memory (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                namespace TEXT NOT NULL,
+                text TEXT NOT NULL,
+                vector TEXT NOT NULL,
+                metadata TEXT NOT NULL DEFAULT '{}',
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            );
+
+            CREATE TABLE IF NOT EXISTS push_subscriptions (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_ref TEXT NOT NULL,
+                endpoint TEXT NOT NULL UNIQUE,
+                subscription_json TEXT NOT NULL,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            );
+
+            CREATE TABLE IF NOT EXISTS app_config (
+                key TEXT PRIMARY KEY,
+                value TEXT NOT NULL
+            );
         """)
 
         ensure_column(conn, "documents", "stored_path", "TEXT")
+        ensure_column(conn, "reminders", "notified", "INTEGER DEFAULT 0")
 
         # Performance indexes
         conn.executescript("""
@@ -192,6 +227,10 @@ def init_db():
             CREATE INDEX IF NOT EXISTS idx_audit_logs_created_at ON audit_logs(created_at);
             CREATE INDEX IF NOT EXISTS idx_documents_category ON documents(category);
             CREATE INDEX IF NOT EXISTS idx_memory_key ON memory(key);
+            CREATE INDEX IF NOT EXISTS idx_tasks_status ON tasks(status);
+            CREATE INDEX IF NOT EXISTS idx_tasks_due_at ON tasks(due_at);
+            CREATE INDEX IF NOT EXISTS idx_vector_memory_namespace ON vector_memory(namespace);
+            CREATE INDEX IF NOT EXISTS idx_push_subscriptions_user_ref ON push_subscriptions(user_ref);
         """)
 
         # Retention: prune audit logs older than 90 days and stale news cache (>24h)

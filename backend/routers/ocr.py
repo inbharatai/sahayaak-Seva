@@ -415,3 +415,32 @@ def reanalyze_document(doc_id: int):
 
     log_action("reanalyze_document", "document", entity_id=doc_id)
     return build_document_response(dict(updated_row))
+
+
+@router.post("/ai-assist")
+def ai_assist(req: dict):
+    from utils.ai import ai_complete, _sanitize_external
+    action = req.get("action", "rewrite")
+    text = _sanitize_external(req.get("text", ""), max_chars=8000)
+    prompt_text = _sanitize_external(req.get("prompt", ""), max_chars=1000)
+
+    if not text:
+        raise HTTPException(400, "Text is required")
+    if action not in ("rewrite", "correct", "write"):
+        raise HTTPException(400, "Action must be rewrite, correct, or write")
+
+    prompts = {
+        "rewrite": f"Rewrite the following text to be clearer and more professional:\n\n{text}",
+        "correct": f"Correct grammar, spelling, and punctuation. Only return the corrected text:\n\n{text}",
+        "write": f"Write a document based on this prompt: {prompt_text}\n\nReference material:\n{text}",
+    }
+
+    result = ai_complete(
+        prompts[action],
+        system="You are a professional document assistant for Indian government field workers. Output only the result.",
+    )
+    if not result:
+        raise HTTPException(503, "AI unavailable")
+
+    log_action("ai_assist", "document", details=f"action={action}")
+    return {"result": result}

@@ -4,6 +4,8 @@ import { useState, useEffect } from 'react';
 import { schemesAPI } from '@/lib/api';
 import { useTranslation } from '@/lib/i18n';
 import { getPreferredSchemeState } from '@/lib/settings';
+import SpeakButton from '@/components/SpeakButton';
+import ShareSheet from '@/components/ShareSheet';
 
 export default function SchemesPage() {
   const [selected, setSelected] = useState<string | null>(null);
@@ -11,7 +13,8 @@ export default function SchemesPage() {
   const [loading, setLoading] = useState(false);
   const [customQuery, setCustomQuery] = useState('');
   const [state, setState] = useState('');
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
+  const [shareText, setShareText] = useState('');
 
   useEffect(() => {
     setState(getPreferredSchemeState());
@@ -116,9 +119,15 @@ export default function SchemesPage() {
 
       {info && !loading && (
         <div className="bg-white rounded-xl border p-6">
+          <div className="flex justify-end gap-2 mb-2">
+            <SpeakButton text={info} lang={locale} />
+            <button onClick={() => setShareText(info)} className="inline-flex items-center gap-1 px-2 py-1 text-xs rounded-md bg-gray-100 text-gray-600 hover:bg-gray-200">📤</button>
+          </div>
           <div className="prose prose-sm max-w-none text-gray-700 whitespace-pre-wrap">{info}</div>
         </div>
       )}
+
+      <ShareSheet isOpen={!!shareText} onClose={() => setShareText('')} text={shareText} title={t('schemes.title')} />
 
       {!info && !loading && (
         <div className="text-center py-12 text-gray-400">

@@ -208,3 +208,39 @@ export interface QuickGuide {
   meal_schedule?: string;
   avoid?: string[];
 }
+
+export interface Task {
+  id: number;
+  title: string;
+  description: string;
+  due_at: string;
+  priority: 'low' | 'medium' | 'high';
+  status: 'active' | 'completed';
+  notified: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface EmailItem {
+  uid: string;
+  subject: string;
+  from_addr: string;
+  date: string;
+  preview: string;
+  is_read: boolean;
+}
+
+export interface EmailSummary {
+  summary: string;
+  email_count: number;
+  language: string;
+}
+
+export interface PendingAlert {
+  id: number;
+  type: 'reminder' | 'task';
+  title: string;
+  description: string | null;
+  due: string;
+  priority?: string;
+}

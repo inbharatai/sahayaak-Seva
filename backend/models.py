@@ -1,5 +1,5 @@
 from pydantic import BaseModel, Field
-from typing import Optional
+from typing import Optional, Literal, List
 from datetime import date, datetime
 
 
@@ -218,3 +218,56 @@ class GrowthInput(BaseModel):
     weight: float = Field(..., gt=0, le=50)
     height: float = Field(..., gt=0, le=200)
     gender: Optional[str] = "unknown"
+
+
+# --- Tasks ---
+class TaskCreate(BaseModel):
+    title: str = Field(..., min_length=1, max_length=300)
+    description: Optional[str] = Field("", max_length=5000)
+    due_at: datetime
+    priority: Literal["low", "medium", "high"] = "medium"
+
+
+class TaskResponse(BaseModel):
+    id: int
+    title: str
+    description: str
+    due_at: str
+    priority: str
+    status: str
+    notified: int
+    created_at: Optional[str]
+    updated_at: Optional[str]
+
+
+# --- Email ---
+class EmailCredentials(BaseModel):
+    email: str = Field(..., min_length=5, max_length=200)
+    app_password: str = Field(..., min_length=1, max_length=200)
+    imap_host: Optional[str] = "imap.gmail.com"
+
+
+# --- Document AI Assist ---
+class AIAssistRequest(BaseModel):
+    action: Literal["rewrite", "correct", "write"] = "rewrite"
+    text: str = Field(..., min_length=1, max_length=10000)
+    prompt: Optional[str] = Field(None, max_length=1000)
+
+
+# --- Batch Translation ---
+class BatchEntry(BaseModel):
+    key: str
+    text: str
+
+
+class BatchTranslationRequest(BaseModel):
+    entries: List[BatchEntry] = Field(..., max_length=200)
+    target_lang: str = "hi"
+    source_lang: Optional[str] = "en"
+    quality_mode: Optional[str] = Field("natural", pattern="^(literal|natural|formal)$")
+
+
+# --- Push Notifications ---
+class PushSubscription(BaseModel):
+    user_ref: str = Field(..., min_length=1, max_length=200)
+    subscription: dict

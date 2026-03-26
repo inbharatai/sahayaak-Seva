@@ -14,6 +14,8 @@ const navItems = [
   { href: '/news', key: 'nav.updates', icon: '📰' },
   { href: '/scanner', key: 'nav.scanner', icon: '📄' },
   { href: '/reports', key: 'nav.reports', icon: '📋' },
+  { href: '/tasks', key: 'nav.tasks', icon: '✅' },
+  { href: '/email', key: 'nav.email', icon: '📧' },
   { href: '/settings', key: 'nav.settings', icon: '⚙️' },
 ];
 
