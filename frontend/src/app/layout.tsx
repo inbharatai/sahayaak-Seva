@@ -8,6 +8,7 @@ import ServiceWorkerRegistrar from '@/components/ServiceWorker';
 import { AuthProvider } from '@/components/AuthProvider';
 import AuthGate from '@/components/AuthGate';
 import ReminderNotifier from '@/components/ReminderNotifier';
+import BackendWakeUp from '@/components/BackendWakeUp';
 import { I18nProvider } from '@/lib/i18n';
 import './globals.css';
 
@@ -30,6 +31,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           Skip to main content
         </a>
         <I18nProvider>
+          <BackendWakeUp>
           <AuthProvider>
             <ServiceWorkerRegistrar />
             <ReminderNotifier />
@@ -49,6 +51,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               )}
             </AuthGate>
           </AuthProvider>
+          </BackendWakeUp>
         </I18nProvider>
       </body>
     </html>
