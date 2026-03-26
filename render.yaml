@@ -3,6 +3,7 @@ services:
   - type: web
     name: sahaayakseva-api
     runtime: python
+    plan: free
     region: singapore  # closest to India
     rootDir: backend
     buildCommand: pip install -r requirements.txt
@@ -12,27 +13,28 @@ services:
         value: "3.12.0"
       - key: OPENAI_API_KEY
         sync: false          # set manually in Render dashboard
-      - key: SAHAAYAK_API_KEY
+      - key: SERPER_API_KEY
         sync: false
+      - key: SAHAAYAK_API_KEY
+        generateValue: true  # auto-generate a random secret
       - key: SAHAAYAK_REQUIRE_API_KEY
         value: "true"
-      - key: SAHAAYAK_DB_PATH
-        value: /data/sahaayakseva.db
-      - key: SAHAAYAK_UPLOAD_DIR
-        value: /data/uploads/documents
       - key: SAHAAYAK_CORS_ORIGINS
         value: https://sahaayakseva.onrender.com
       - key: SAHAAYAK_RATE_LIMIT_MAX_REQUESTS
         value: "180"
-    disk:
-      name: sahaayak-data
-      mountPath: /data
-      sizeGB: 1              # 1 GB free tier; increase as needed
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_ANON_KEY
+        sync: false
+      - key: SUPABASE_SERVICE_KEY
+        sync: false
 
   # ── Frontend: Next.js ───────────────────────────────────────────────────────
   - type: web
     name: sahaayakseva
     runtime: node
+    plan: free
     region: singapore
     rootDir: frontend
     buildCommand: npm install && npm run build
@@ -43,6 +45,12 @@ services:
       - key: NEXT_PUBLIC_API_URL
         sync: false          # set to https://sahaayakseva-api.onrender.com
       - key: NEXT_PUBLIC_API_KEY
-        sync: false          # set manually — must match SAHAAYAK_API_KEY
+        sync: false          # must match SAHAAYAK_API_KEY on backend
+      - key: NEXT_PUBLIC_SUPABASE_URL
+        sync: false
+      - key: NEXT_PUBLIC_SUPABASE_ANON_KEY
+        sync: false
+      - key: NEXT_PUBLIC_ALLOW_DEMO_MODE
+        value: "false"
       - key: PORT
         value: "3000"
