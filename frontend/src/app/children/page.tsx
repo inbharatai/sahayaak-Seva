@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { childrenAPI } from '@/lib/api';
+import { childrenAPI, reportsAPI } from '@/lib/api';
 import { addToOfflineQueue, isOnline } from '@/lib/offline';
 import { useTranslation } from '@/lib/i18n';
 import { mediaToScreeningImage } from '@/lib/media';
@@ -21,6 +21,11 @@ export default function ChildrenPage() {
   const [growthResult, setGrowthResult] = useState<GrowthResult | null>(null);
   const [screeningByChildId, setScreeningByChildId] = useState<Record<number, ScreeningResult>>({});
   const [screeningLoadingId, setScreeningLoadingId] = useState<number | null>(null);
+  const [scheduleChildId, setScheduleChildId] = useState<number | null>(null);
+  const [scheduleDate, setScheduleDate] = useState('');
+  const [scheduleType, setScheduleType] = useState('health_checkup');
+  const [scheduleNotes, setScheduleNotes] = useState('');
+  const [scheduling, setScheduling] = useState(false);
   const { t, locale } = useTranslation();
 
   useEffect(() => { loadChildren(); }, []);
@@ -110,6 +115,26 @@ export default function ChildrenPage() {
     setEditId(null);
     setShowForm(false);
     setGrowthResult(null);
+  }
+
+  async function handleScheduleVisit(childId: number) {
+    if (!scheduleDate) return;
+    setScheduling(true);
+    try {
+      await reportsAPI.scheduleVisit({
+        visit_type: scheduleType,
+        child_id: childId,
+        visit_date: scheduleDate,
+        notes: scheduleNotes || undefined,
+      });
+      setScheduleChildId(null);
+      setScheduleDate('');
+      setScheduleNotes('');
+      alert(t('schedule.success'));
+    } catch (err: unknown) {
+      alert(err instanceof Error ? err.message : t('schedule.failed'));
+    }
+    setScheduling(false);
   }
 
   async function handleVisualScreening(child: Child, selectedFile?: File) {
@@ -273,6 +298,38 @@ export default function ChildrenPage() {
                 </div>
                 {child.guardian_name && <p className="text-xs text-gray-400 mt-1">{t('children.guardian')}: {child.guardian_name} {child.guardian_phone && `(${child.guardian_phone})`}</p>}
                 {child.notes && <p className="text-xs text-gray-400 mt-1">{t('common.notes')}: {child.notes}</p>}
+
+                {/* Schedule Visit */}
+                {scheduleChildId === child.id ? (
+                  <div className="mt-3 bg-blue-50 border border-blue-200 rounded-xl p-3 space-y-2">
+                    <div className="flex items-center justify-between">
+                      <h4 className="text-sm font-semibold text-blue-900">{t('schedule.title')}</h4>
+                      <button onClick={() => setScheduleChildId(null)} className="text-xs text-blue-500">✕</button>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      <select value={scheduleType} onChange={e => setScheduleType(e.target.value)} className="border rounded-lg px-2 py-1.5 text-sm">
+                        <option value="health_checkup">{t('schedule.checkup')}</option>
+                        <option value="vaccination">{t('schedule.vaccination')}</option>
+                        <option value="home_visit">{t('schedule.home_visit')}</option>
+                        <option value="counseling">{t('schedule.counseling')}</option>
+                        <option value="nutrition_check">{t('schedule.nutrition')}</option>
+                      </select>
+                      <input type="date" value={scheduleDate} onChange={e => setScheduleDate(e.target.value)}
+                        className="border rounded-lg px-2 py-1.5 text-sm" />
+                    </div>
+                    <input type="text" placeholder={t('schedule.notes_placeholder')} value={scheduleNotes}
+                      onChange={e => setScheduleNotes(e.target.value)} className="w-full border rounded-lg px-2 py-1.5 text-sm" />
+                    <button onClick={() => handleScheduleVisit(child.id)} disabled={scheduling || !scheduleDate}
+                      className="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700 disabled:opacity-50 w-full">
+                      {scheduling ? t('common.loading') : t('schedule.confirm')}
+                    </button>
+                  </div>
+                ) : (
+                  <button onClick={() => setScheduleChildId(child.id)}
+                    className="mt-2 px-3 py-1.5 bg-blue-50 text-blue-700 rounded-lg text-xs font-medium hover:bg-blue-100 border border-blue-200">
+                    📅 {t('schedule.schedule_visit')}
+                  </button>
+                )}
 
                 <ConversationRecorder childId={child.id} subjectName={child.name} />
 

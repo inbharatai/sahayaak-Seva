@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { mothersAPI } from '@/lib/api';
+import { mothersAPI, reportsAPI } from '@/lib/api';
 import { addToOfflineQueue, isOnline } from '@/lib/offline';
 import { useTranslation } from '@/lib/i18n';
 import { mediaToScreeningImage } from '@/lib/media';
@@ -18,6 +18,11 @@ export default function MothersPage() {
   const [showAlerts, setShowAlerts] = useState(false);
   const [screeningByMotherId, setScreeningByMotherId] = useState<Record<number, ScreeningResult>>({});
   const [screeningLoadingId, setScreeningLoadingId] = useState<number | null>(null);
+  const [scheduleMotherId, setScheduleMotherId] = useState<number | null>(null);
+  const [scheduleDate, setScheduleDate] = useState('');
+  const [scheduleType, setScheduleType] = useState('health_checkup');
+  const [scheduleNotes, setScheduleNotes] = useState('');
+  const [scheduling, setScheduling] = useState(false);
   const [form, setForm] = useState({
     name: '', age: '', phone: '', address: '', due_date: '', last_visit: '',
     health_notes: '', risk_level: 'normal', num_children: '0'
@@ -94,6 +99,26 @@ export default function MothersPage() {
       high: 'bg-red-100 text-red-700'
     };
     return <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${s[level || 'normal'] || 'bg-gray-100 text-gray-600'}`}>{t(`mothers.risk_${level || 'normal'}`)}</span>;
+  }
+
+  async function handleScheduleVisit(motherId: number) {
+    if (!scheduleDate) return;
+    setScheduling(true);
+    try {
+      await reportsAPI.scheduleVisit({
+        visit_type: scheduleType,
+        mother_id: motherId,
+        visit_date: scheduleDate,
+        notes: scheduleNotes || undefined,
+      });
+      setScheduleMotherId(null);
+      setScheduleDate('');
+      setScheduleNotes('');
+      alert(t('schedule.success'));
+    } catch (err: unknown) {
+      alert(err instanceof Error ? err.message : t('schedule.failed'));
+    }
+    setScheduling(false);
   }
 
   async function handleVisualScreening(mother: Mother, selectedFile?: File) {
@@ -241,6 +266,38 @@ export default function MothersPage() {
                 </div>
                 {m.phone && <p className="text-xs text-gray-400 mt-1">📞 {m.phone}</p>}
                 {m.health_notes && <p className="text-xs text-gray-400 mt-1">{t('mothers.notes_label')}: {m.health_notes}</p>}
+
+                {/* Schedule Visit */}
+                {scheduleMotherId === m.id ? (
+                  <div className="mt-3 bg-blue-50 border border-blue-200 rounded-xl p-3 space-y-2">
+                    <div className="flex items-center justify-between">
+                      <h4 className="text-sm font-semibold text-blue-900">{t('schedule.title')}</h4>
+                      <button onClick={() => setScheduleMotherId(null)} className="text-xs text-blue-500">✕</button>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      <select value={scheduleType} onChange={e => setScheduleType(e.target.value)} className="border rounded-lg px-2 py-1.5 text-sm">
+                        <option value="health_checkup">{t('schedule.checkup')}</option>
+                        <option value="antenatal_visit">{t('schedule.antenatal')}</option>
+                        <option value="home_visit">{t('schedule.home_visit')}</option>
+                        <option value="vaccination">{t('schedule.vaccination')}</option>
+                        <option value="delivery_prep">{t('schedule.delivery_prep')}</option>
+                      </select>
+                      <input type="date" value={scheduleDate} onChange={e => setScheduleDate(e.target.value)}
+                        className="border rounded-lg px-2 py-1.5 text-sm" />
+                    </div>
+                    <input type="text" placeholder={t('schedule.notes_placeholder')} value={scheduleNotes}
+                      onChange={e => setScheduleNotes(e.target.value)} className="w-full border rounded-lg px-2 py-1.5 text-sm" />
+                    <button onClick={() => handleScheduleVisit(m.id)} disabled={scheduling || !scheduleDate}
+                      className="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700 disabled:opacity-50 w-full">
+                      {scheduling ? t('common.loading') : t('schedule.confirm')}
+                    </button>
+                  </div>
+                ) : (
+                  <button onClick={() => setScheduleMotherId(m.id)}
+                    className="mt-2 px-3 py-1.5 bg-blue-50 text-blue-700 rounded-lg text-xs font-medium hover:bg-blue-100 border border-blue-200">
+                    📅 {t('schedule.schedule_visit')}
+                  </button>
+                )}
 
                 <ConversationRecorder motherId={m.id} subjectName={m.name} />
 

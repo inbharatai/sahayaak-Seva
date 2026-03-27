@@ -155,6 +155,8 @@ export const reportsAPI = {
   deleteVisit: (id: number) => request(`/api/reports/visits/${id}`, { method: 'DELETE' }),
   deleteReport: (id: number) => request(`/api/reports/${id}`, { method: 'DELETE' }),
   dashboardStats: () => request<DashboardStats>('/api/reports/dashboard/stats'),
+  scheduleVisit: (data: { visit_type: string; mother_id?: number | null; child_id?: number | null; visit_date: string; notes?: string; worker_name?: string; location?: string }) =>
+    request<Visit>('/api/reports/schedule-visit', { method: 'POST', body: JSON.stringify(data) }),
 };
 
 // Notes & Reminders

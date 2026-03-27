@@ -26,6 +26,7 @@ def list_children(
 @router.post("/", response_model=ChildResponse)
 def create_child(child: ChildCreate):
     growth = classify_growth(child.age_months, child.weight, child.height)
+    today = datetime.utcnow().strftime("%Y-%m-%d")
 
     with get_db() as conn:
         cursor = conn.execute(
@@ -35,6 +36,38 @@ def create_child(child: ChildCreate):
              child.guardian_name, child.guardian_phone, growth["classification"], child.notes)
         )
         child_id = cursor.lastrowid
+
+        # Auto-create registration visit
+        conn.execute(
+            "INSERT INTO visits (visit_type, child_id, visit_date, notes, worker_name) VALUES (?, ?, ?, ?, ?)",
+            ("registration", child_id, today, f"Child registered: {child.name}, {growth['classification']}", ""),
+        )
+
+        # Auto-create follow-up reminder (7 days from now)
+        followup_due = (datetime.utcnow() + timedelta(days=7)).isoformat()
+        conn.execute(
+            "INSERT INTO reminders (title, description, due_date, category) VALUES (?, ?, ?, ?)",
+            (
+                f"Follow-up: {child.name}",
+                f"Follow-up visit for {child.name} (age: {child.age_months}m, growth: {growth['classification']}). Check weight and nutrition.",
+                followup_due,
+                "visit",
+            ),
+        )
+
+        # If severe/moderate underweight, add urgent checkup reminder
+        if growth["classification"] in ("severe_underweight", "moderate_underweight"):
+            urgent_due = (datetime.utcnow() + timedelta(days=2)).isoformat()
+            conn.execute(
+                "INSERT INTO reminders (title, description, due_date, category) VALUES (?, ?, ?, ?)",
+                (
+                    f"URGENT nutrition checkup: {child.name}",
+                    f"{child.name} classified as {growth['classification']}. Schedule nutritional counseling with caregiver.",
+                    urgent_due,
+                    "checkup",
+                ),
+            )
+
         row = conn.execute("SELECT * FROM children WHERE id = ?", (child_id,)).fetchone()
 
     log_action("create_child", "child", entity_id=child_id, details=f"{child.name} - {growth['classification']}")

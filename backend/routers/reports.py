@@ -1,5 +1,8 @@
+from datetime import datetime, timedelta
+from typing import Optional
 from fastapi import APIRouter, HTTPException
 from fastapi import Query
+from pydantic import BaseModel, Field
 from models import ReportCreate, ReportResponse, VisitCreate, VisitResponse
 from database import get_db
 from utils.audit import log_action
@@ -62,6 +65,78 @@ def delete_visit(visit_id: int):
         conn.execute("DELETE FROM visits WHERE id = ?", (visit_id,))
     log_action("delete_visit", "visit", entity_id=visit_id)
     return {"status": "deleted"}
+
+
+# --- Schedule Visit (creates visit + reminder) ---
+
+class ScheduleVisitRequest(BaseModel):
+    visit_type: str = Field(..., min_length=1)
+    mother_id: Optional[int] = None
+    child_id: Optional[int] = None
+    visit_date: str
+    notes: Optional[str] = None
+    worker_name: Optional[str] = None
+    location: Optional[str] = None
+
+
+@router.post("/schedule-visit")
+def schedule_visit(req: ScheduleVisitRequest):
+    """Create a visit AND auto-create a reminder for it."""
+    with get_db() as conn:
+        subject_name = ""
+        if req.child_id:
+            row = conn.execute("SELECT name FROM children WHERE id = ?", (req.child_id,)).fetchone()
+            if not row:
+                raise HTTPException(400, f"child_id {req.child_id} does not exist")
+            subject_name = row["name"]
+        if req.mother_id:
+            row = conn.execute("SELECT name FROM mothers WHERE id = ?", (req.mother_id,)).fetchone()
+            if not row:
+                raise HTTPException(400, f"mother_id {req.mother_id} does not exist")
+            subject_name = subject_name or row["name"]
+
+        # Create the visit
+        cursor = conn.execute(
+            "INSERT INTO visits (visit_type, mother_id, child_id, visit_date, notes, worker_name, location) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (req.visit_type, req.mother_id, req.child_id, req.visit_date,
+             req.notes, req.worker_name, req.location),
+        )
+        visit_id = cursor.lastrowid
+
+        # Update mother's last_visit
+        if req.mother_id:
+            conn.execute(
+                "UPDATE mothers SET last_visit = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
+                (req.visit_date, req.mother_id),
+            )
+
+        # Auto-create reminder for the visit
+        visit_label = req.visit_type.replace("_", " ").title()
+        reminder_title = f"{visit_label}: {subject_name}" if subject_name else f"{visit_label} scheduled"
+        # Set reminder 1 day before visit, or at visit time if it's today/past
+        try:
+            from datetime import date as date_cls
+            visit_d = date_cls.fromisoformat(req.visit_date)
+            reminder_dt = datetime.combine(visit_d - timedelta(days=1), datetime.min.time().replace(hour=9))
+            if reminder_dt < datetime.utcnow():
+                reminder_dt = datetime.utcnow() + timedelta(hours=1)
+        except Exception:
+            reminder_dt = datetime.utcnow() + timedelta(hours=1)
+
+        conn.execute(
+            "INSERT INTO reminders (title, description, due_date, category) VALUES (?, ?, ?, ?)",
+            (
+                reminder_title,
+                f"{visit_label} for {subject_name} on {req.visit_date}. {req.notes or ''}".strip(),
+                reminder_dt.isoformat(),
+                "visit",
+            ),
+        )
+
+        visit_row = conn.execute("SELECT * FROM visits WHERE id = ?", (visit_id,)).fetchone()
+
+    log_action("schedule_visit", "visit", entity_id=visit_id, details=f"{req.visit_type} - {subject_name}")
+    return dict(visit_row)
 
 
 # --- Reports ---

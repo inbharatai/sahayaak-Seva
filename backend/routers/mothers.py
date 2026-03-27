@@ -25,6 +25,8 @@ def list_mothers(
 @router.post("/", response_model=MotherResponse)
 def create_mother(mother: MotherCreate):
     risk = _assess_risk(mother)
+    today = date.today()
+    today_str = str(today)
 
     with get_db() as conn:
         cursor = conn.execute(
@@ -32,10 +34,59 @@ def create_mother(mother: MotherCreate):
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
             (mother.name, mother.age, mother.phone, mother.address,
              str(mother.due_date) if mother.due_date else None,
-             str(mother.last_visit) if mother.last_visit else None,
+             today_str,  # Set last_visit to today on registration
              mother.health_notes, risk, mother.num_children)
         )
         mother_id = cursor.lastrowid
+
+        # Auto-create registration visit
+        conn.execute(
+            "INSERT INTO visits (visit_type, mother_id, visit_date, notes, worker_name) VALUES (?, ?, ?, ?, ?)",
+            ("registration", mother_id, today_str, f"Mother registered: {mother.name}, risk: {risk}", ""),
+        )
+
+        # Auto-create follow-up reminder (14 days)
+        followup_due = (datetime.utcnow() + timedelta(days=14)).isoformat()
+        conn.execute(
+            "INSERT INTO reminders (title, description, due_date, category) VALUES (?, ?, ?, ?)",
+            (
+                f"Follow-up visit: {mother.name}",
+                f"Scheduled follow-up for {mother.name} (risk: {risk}). Check vitals and maternal health.",
+                followup_due,
+                "visit",
+            ),
+        )
+
+        # High-risk: urgent follow-up in 3 days
+        if risk == "high":
+            urgent_due = (datetime.utcnow() + timedelta(days=3)).isoformat()
+            conn.execute(
+                "INSERT INTO reminders (title, description, due_date, category) VALUES (?, ?, ?, ?)",
+                (
+                    f"URGENT high-risk follow-up: {mother.name}",
+                    f"{mother.name} assessed as high-risk. Arrange ANM/doctor visit. Health: {mother.health_notes or 'N/A'}",
+                    urgent_due,
+                    "checkup",
+                ),
+            )
+
+        # Pre-delivery reminder if due_date is set
+        if mother.due_date:
+            due_d = mother.due_date if isinstance(mother.due_date, date) else date.fromisoformat(str(mother.due_date))
+            days_until = (due_d - today).days
+            if days_until > 14:
+                # Reminder 14 days before due date
+                pre_delivery = (datetime.utcnow() + timedelta(days=max(days_until - 14, 1))).isoformat()
+                conn.execute(
+                    "INSERT INTO reminders (title, description, due_date, category) VALUES (?, ?, ?, ?)",
+                    (
+                        f"Pre-delivery preparation: {mother.name}",
+                        f"{mother.name} is due on {mother.due_date}. Ensure hospital bag, transport, and birth plan ready.",
+                        pre_delivery,
+                        "checkup",
+                    ),
+                )
+
         row = conn.execute("SELECT * FROM mothers WHERE id = ?", (mother_id,)).fetchone()
 
     log_action("create_mother", "mother", entity_id=mother_id, details=f"{mother.name} - risk: {risk}")
