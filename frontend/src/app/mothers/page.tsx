@@ -6,6 +6,7 @@ import { addToOfflineQueue, isOnline } from '@/lib/offline';
 import { useTranslation } from '@/lib/i18n';
 import { mediaToScreeningImage } from '@/lib/media';
 import MedicalDisclaimer from '@/components/MedicalDisclaimer';
+import ConversationRecorder from '@/components/ConversationRecorder';
 import type { Mother, Alert, ScreeningResult } from '@/lib/types';
 
 export default function MothersPage() {
@@ -240,6 +241,8 @@ export default function MothersPage() {
                 </div>
                 {m.phone && <p className="text-xs text-gray-400 mt-1">📞 {m.phone}</p>}
                 {m.health_notes && <p className="text-xs text-gray-400 mt-1">{t('mothers.notes_label')}: {m.health_notes}</p>}
+
+                <ConversationRecorder motherId={m.id} subjectName={m.name} />
 
                 {screeningByMotherId[m.id] && (() => {
                   const sr = screeningByMotherId[m.id];

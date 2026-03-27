@@ -1,0 +1,213 @@
+'use client';
+
+import { useState, useRef, useCallback, useEffect } from 'react';
+import { voiceAPI } from '@/lib/api';
+import { useTranslation } from '@/lib/i18n';
+import SpeakButton from '@/components/SpeakButton';
+import type { ConversationResult } from '@/lib/types';
+
+interface ConversationRecorderProps {
+  childId?: number;
+  motherId?: number;
+  subjectName: string;
+  onComplete?: (result: ConversationResult) => void;
+}
+
+export default function ConversationRecorder({
+  childId,
+  motherId,
+  subjectName,
+  onComplete,
+}: ConversationRecorderProps) {
+  const { t, locale } = useTranslation();
+  const [recording, setRecording] = useState(false);
+  const [processing, setProcessing] = useState(false);
+  const [elapsed, setElapsed] = useState(0);
+  const [result, setResult] = useState<ConversationResult | null>(null);
+  const [error, setError] = useState('');
+  const [expanded, setExpanded] = useState(false);
+
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const chunksRef = useRef<Blob[]>([]);
+  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  // Cleanup on unmount
+  useEffect(() => {
+    return () => {
+      if (timerRef.current) clearInterval(timerRef.current);
+      if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+        mediaRecorderRef.current.stop();
+      }
+    };
+  }, []);
+
+  const formatTime = (seconds: number) => {
+    const m = Math.floor(seconds / 60);
+    const s = seconds % 60;
+    return `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
+  };
+
+  const startRecording = useCallback(async () => {
+    setError('');
+    setResult(null);
+    chunksRef.current = [];
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const mr = new MediaRecorder(stream, { mimeType: 'audio/webm' });
+      mediaRecorderRef.current = mr;
+
+      mr.ondataavailable = (e) => {
+        if (e.data.size > 0) chunksRef.current.push(e.data);
+      };
+
+      mr.onstop = async () => {
+        stream.getTracks().forEach(track => track.stop());
+        if (timerRef.current) clearInterval(timerRef.current);
+
+        const blob = new Blob(chunksRef.current, { type: 'audio/webm' });
+        if (blob.size < 1000) {
+          setError(t('conversation.too_short'));
+          setRecording(false);
+          return;
+        }
+
+        const file = new File([blob], 'conversation.webm', { type: 'audio/webm' });
+        setProcessing(true);
+        setRecording(false);
+
+        try {
+          const res = await voiceAPI.conversation(file, {
+            child_id: childId,
+            mother_id: motherId,
+            target_language: locale,
+          });
+          setResult(res);
+          onComplete?.(res);
+        } catch (err: unknown) {
+          setError(err instanceof Error ? err.message : t('conversation.failed'));
+        }
+        setProcessing(false);
+      };
+
+      mr.start(1000); // collect chunks every second
+      setRecording(true);
+      setElapsed(0);
+      timerRef.current = setInterval(() => {
+        setElapsed(prev => prev + 1);
+      }, 1000);
+    } catch {
+      setError(t('conversation.mic_denied'));
+    }
+  }, [childId, motherId, locale, t, onComplete]);
+
+  const stopRecording = useCallback(() => {
+    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+      mediaRecorderRef.current.stop();
+    }
+  }, []);
+
+  return (
+    <div className="mt-3">
+      {/* Record Button */}
+      {!recording && !processing && !result && (
+        <button
+          onClick={startRecording}
+          className="flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-red-500 to-red-600 text-white rounded-xl text-sm font-semibold hover:from-red-600 hover:to-red-700 shadow-sm transition-all min-h-[44px]"
+        >
+          <span className="h-3 w-3 rounded-full bg-white animate-pulse" />
+          {t('conversation.record')} — {subjectName}
+        </button>
+      )}
+
+      {/* Recording UI */}
+      {recording && (
+        <div className="flex items-center gap-3 bg-red-50 border-2 border-red-300 rounded-xl px-4 py-3 animate-pulse-subtle">
+          <span className="h-4 w-4 rounded-full bg-red-500 animate-pulse" />
+          <div className="flex-1">
+            <p className="text-sm font-semibold text-red-800">{t('conversation.recording')}</p>
+            <p className="text-xs text-red-600">{formatTime(elapsed)} — {subjectName}</p>
+          </div>
+          <button
+            onClick={stopRecording}
+            className="px-4 py-2 bg-red-600 text-white rounded-lg text-sm font-semibold hover:bg-red-700 min-h-[44px]"
+          >
+            {t('conversation.stop')}
+          </button>
+        </div>
+      )}
+
+      {/* Processing UI */}
+      {processing && (
+        <div className="flex items-center gap-3 bg-blue-50 border border-blue-200 rounded-xl px-4 py-4">
+          <div className="animate-spin w-5 h-5 border-2 border-blue-500 border-t-transparent rounded-full" />
+          <div>
+            <p className="text-sm font-semibold text-blue-800">{t('conversation.processing')}</p>
+            <p className="text-xs text-blue-600">{t('conversation.processing_desc')}</p>
+          </div>
+        </div>
+      )}
+
+      {/* Error */}
+      {error && (
+        <div className="bg-red-50 border border-red-200 rounded-xl px-4 py-3 mt-2">
+          <p className="text-sm text-red-700">{error}</p>
+          <button onClick={() => setError('')} className="text-xs text-red-500 underline mt-1">{t('conversation.try_again')}</button>
+        </div>
+      )}
+
+      {/* Result */}
+      {result && (
+        <div className="mt-2 rounded-xl border-2 border-emerald-300 bg-emerald-50 overflow-hidden">
+          <div className="px-4 py-3 bg-emerald-100 flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <span className="text-lg">🎙️</span>
+              <span className="font-bold text-sm text-emerald-900">{t('conversation.result_title')}</span>
+              <span className="px-2 py-0.5 bg-emerald-200 text-emerald-800 rounded-full text-xs font-medium">
+                {result.detected_language_name}
+              </span>
+            </div>
+            <div className="flex items-center gap-2">
+              <SpeakButton text={result.summary} lang={locale} />
+              <button
+                onClick={() => { setResult(null); setError(''); }}
+                className="text-xs text-emerald-700 hover:underline"
+              >
+                {t('conversation.new_recording')}
+              </button>
+            </div>
+          </div>
+
+          <div className="p-4 space-y-3">
+            {/* Summary */}
+            <div>
+              <p className="text-xs font-semibold text-emerald-800 uppercase tracking-wider mb-1">{t('conversation.summary')}</p>
+              <p className="text-sm text-gray-700 whitespace-pre-wrap leading-relaxed">{result.summary}</p>
+            </div>
+
+            {/* Transcript (expandable) */}
+            <div>
+              <button
+                onClick={() => setExpanded(!expanded)}
+                className="text-xs font-semibold text-emerald-700 hover:underline flex items-center gap-1"
+              >
+                {expanded ? '▼' : '▶'} {t('conversation.transcript')}
+              </button>
+              {expanded && (
+                <div className="mt-2 bg-white rounded-lg border p-3">
+                  <p className="text-sm text-gray-600 whitespace-pre-wrap leading-relaxed">{result.transcript}</p>
+                </div>
+              )}
+            </div>
+
+            {/* Report link */}
+            {result.report_id && (
+              <p className="text-xs text-emerald-600">
+                {t('conversation.saved_to_reports')} (#{result.report_id})
+              </p>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

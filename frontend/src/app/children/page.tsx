@@ -6,6 +6,7 @@ import { addToOfflineQueue, isOnline } from '@/lib/offline';
 import { useTranslation } from '@/lib/i18n';
 import { mediaToScreeningImage } from '@/lib/media';
 import MedicalDisclaimer from '@/components/MedicalDisclaimer';
+import ConversationRecorder from '@/components/ConversationRecorder';
 import type { Child, GrowthResult, ScreeningResult } from '@/lib/types';
 
 export default function ChildrenPage() {
@@ -272,6 +273,8 @@ export default function ChildrenPage() {
                 </div>
                 {child.guardian_name && <p className="text-xs text-gray-400 mt-1">{t('children.guardian')}: {child.guardian_name} {child.guardian_phone && `(${child.guardian_phone})`}</p>}
                 {child.notes && <p className="text-xs text-gray-400 mt-1">{t('common.notes')}: {child.notes}</p>}
+
+                <ConversationRecorder childId={child.id} subjectName={child.name} />
 
                 {screeningByChildId[child.id] && (() => {
                   const sr = screeningByChildId[child.id];

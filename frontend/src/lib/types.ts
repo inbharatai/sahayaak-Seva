@@ -251,6 +251,15 @@ export interface EmailComposeResult {
   body: string;
 }
 
+export interface ConversationResult {
+  transcript: string;
+  detected_language: string;
+  detected_language_name: string;
+  summary: string;
+  report_id: number | null;
+  engine: string;
+}
+
 export interface PendingAlert {
   id: number;
   type: 'reminder' | 'task';

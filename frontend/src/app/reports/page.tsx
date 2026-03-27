@@ -264,38 +264,74 @@ export default function ReportsPage() {
           </div>
         ))}
 
-        {tab === 'reports' && reports.map(r => (
-          <div key={r.id} className="bg-white rounded-xl border p-4 card-hover">
-            <div className="flex items-center justify-between mb-1">
-              <span className="font-medium text-gray-800 text-sm">{r.title}</span>
-              <span className="text-xs bg-gray-100 px-2 py-0.5 rounded">{t(`reports.${r.report_type}`) || r.report_type}</span>
+        {tab === 'reports' && reports.map(r => {
+          // Parse conversation reports specially
+          const isConversation = r.report_type === 'conversation';
+          let convo: { transcript?: string; summary?: string; detected_language_name?: string } | null = null;
+          if (isConversation && r.content) {
+            try { convo = JSON.parse(r.content); } catch { /* not JSON */ }
+          }
+
+          return (
+            <div key={r.id} className={`bg-white rounded-xl border p-4 card-hover ${isConversation ? 'border-l-4 border-l-emerald-400' : ''}`}>
+              <div className="flex items-center justify-between mb-1">
+                <span className="font-medium text-gray-800 text-sm">{r.title}</span>
+                <span className={`text-xs px-2 py-0.5 rounded ${isConversation ? 'bg-emerald-100 text-emerald-700' : 'bg-gray-100'}`}>
+                  {isConversation ? `🎙️ ${t('conversation.title')}` : t(`reports.${r.report_type}`) || r.report_type}
+                </span>
+              </div>
+
+              {isConversation && convo ? (
+                <div className="mt-2 space-y-2">
+                  {convo.detected_language_name && (
+                    <span className="text-xs bg-blue-50 text-blue-700 px-2 py-0.5 rounded-full">{convo.detected_language_name}</span>
+                  )}
+                  {convo.summary && (
+                    <div>
+                      <p className="text-xs font-semibold text-gray-700 mb-1">{t('conversation.summary')}</p>
+                      <p className="text-sm text-gray-600 whitespace-pre-wrap">{convo.summary}</p>
+                    </div>
+                  )}
+                  {convo.transcript && (
+                    <details className="mt-1">
+                      <summary className="text-xs font-semibold text-emerald-700 cursor-pointer hover:underline">{t('conversation.transcript')}</summary>
+                      <p className="text-xs text-gray-500 mt-1 whitespace-pre-wrap bg-gray-50 rounded-lg p-2">{convo.transcript}</p>
+                    </details>
+                  )}
+                  <p className="text-xs text-gray-400">{r.report_date}</p>
+                </div>
+              ) : (
+                <>
+                  <div className="text-xs text-gray-500">
+                    {r.report_date} • 👶 {r.children_count} children • 🤰 {r.mothers_count} mothers • 📍 {r.visits_count} visits
+                  </div>
+                  {r.content && <p className="text-xs text-gray-400 mt-1">{r.content}</p>}
+                </>
+              )}
+
+              <div className="flex flex-wrap gap-2 mt-3">
+                <button
+                  onClick={() => exportReportPdf(r)}
+                  className="px-3 py-1.5 rounded-lg bg-seva-50 text-seva-700 text-xs font-medium hover:bg-seva-100"
+                >
+                  {t('common.export_pdf')}
+                </button>
+                <button
+                  onClick={() => handleShareReport(r.title, isConversation && convo ? (convo.summary || '') : (r.content || ''), `${r.report_date} • ${r.visits_count} visits`)}
+                  className="px-3 py-1.5 rounded-lg bg-gray-100 text-gray-700 text-xs font-medium hover:bg-gray-200"
+                >
+                  {t('common.share')}
+                </button>
+                <button
+                  onClick={() => shareToWhatsApp(r.title, buildReportShareText(r.title, isConversation && convo ? (convo.summary || '') : (r.content || ''), `${r.report_date}`))}
+                  className="px-3 py-1.5 rounded-lg bg-green-100 text-green-700 text-xs font-medium hover:bg-green-200"
+                >
+                  {t('common.whatsapp')}
+                </button>
+              </div>
             </div>
-            <div className="text-xs text-gray-500">
-              {r.report_date} • 👶 {r.children_count} children • 🤰 {r.mothers_count} mothers • 📍 {r.visits_count} visits
-            </div>
-            {r.content && <p className="text-xs text-gray-400 mt-1">{r.content}</p>}
-            <div className="flex flex-wrap gap-2 mt-3">
-              <button
-                onClick={() => exportReportPdf(r)}
-                className="px-3 py-1.5 rounded-lg bg-seva-50 text-seva-700 text-xs font-medium hover:bg-seva-100"
-              >
-                {t('common.export_pdf')}
-              </button>
-              <button
-                onClick={() => handleShareReport(r.title, r.content || '', `${r.report_date} • ${r.visits_count} visits`)}
-                className="px-3 py-1.5 rounded-lg bg-gray-100 text-gray-700 text-xs font-medium hover:bg-gray-200"
-              >
-                {t('common.share')}
-              </button>
-              <button
-                onClick={() => shareToWhatsApp(r.title, buildReportShareText(r.title, r.content || '', `${r.report_date} • ${r.visits_count} visits`))}
-                className="px-3 py-1.5 rounded-lg bg-green-100 text-green-700 text-xs font-medium hover:bg-green-200"
-              >
-                {t('common.whatsapp')}
-              </button>
-            </div>
-          </div>
-        ))}
+          );
+        })}
 
         {tab === 'notes' && notes.map(n => (
           <div key={n.id} className="bg-white rounded-xl border p-4 card-hover">

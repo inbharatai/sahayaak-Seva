@@ -181,6 +181,14 @@ export const voiceAPI = {
   transcribe: (file: File) => uploadFile<{ text: string }>('/api/voice/transcribe', file),
   speak: (text: string, lang: string = 'en') => request(`/api/voice/speak?text=${encodeURIComponent(text)}&lang=${lang}`, { method: 'POST' }),
   ask: (file: File) => uploadFile<{ question?: string; answer: string }>('/api/voice/ask', file),
+  conversation: (file: File, opts: { child_id?: number; mother_id?: number; worker_name?: string; target_language?: string } = {}) => {
+    const fields: Record<string, string> = {};
+    if (opts.child_id) fields.child_id = String(opts.child_id);
+    if (opts.mother_id) fields.mother_id = String(opts.mother_id);
+    if (opts.worker_name) fields.worker_name = opts.worker_name;
+    if (opts.target_language) fields.target_language = opts.target_language;
+    return uploadFile<import('./types').ConversationResult>('/api/voice/conversation', file, fields);
+  },
 };
 
 // Translation
