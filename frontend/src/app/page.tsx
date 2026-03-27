@@ -10,11 +10,14 @@ import {
   FileScan,
   HeartHandshake,
   Languages,
+  Mail,
   MapPinned,
   ShieldCheck,
   Smartphone,
   Sparkles,
+  Star,
   Stethoscope,
+  Users,
 } from 'lucide-react';
 import { useTranslation } from '@/lib/i18n';
 import { useInView } from '@/hooks/useInView';
@@ -87,6 +90,14 @@ const featureCards = [
     iconColor: 'text-[#3730a3]',
   },
   {
+    titleKey: 'feature_email_title',
+    descKey: 'feature_email_desc',
+    icon: Mail,
+    accent: 'from-[#fce7f3] via-white to-[#fdf2f8]',
+    ring: 'ring-[#db2777]/20',
+    iconColor: 'text-[#be185d]',
+  },
+  {
     titleKey: 'feature_field_title',
     descKey: 'feature_field_desc',
     icon: HeartHandshake,
@@ -94,6 +105,13 @@ const featureCards = [
     ring: 'ring-[#dc2626]/20',
     iconColor: 'text-[#be123c]',
   },
+];
+
+const impactStats = [
+  { valueKey: 'impact_workers_value', labelKey: 'impact_workers_label', icon: Users },
+  { valueKey: 'impact_languages_value', labelKey: 'impact_languages_label', icon: Languages },
+  { valueKey: 'impact_features_value', labelKey: 'impact_features_label', icon: Sparkles },
+  { valueKey: 'impact_rating_value', labelKey: 'impact_rating_label', icon: Star },
 ];
 
 const workflow = [
@@ -116,6 +134,8 @@ export default function Home() {
   const { ref: storyRef, isInView: storyInView } = useInView({ once: true, threshold: 0.1 });
   const { ref: mobileRef, isInView: mobileInView } = useInView({ once: true, threshold: 0.1 });
   const { ref: ctaRef, isInView: ctaInView } = useInView({ once: true, threshold: 0.1 });
+  const { ref: impactRef, isInView: impactInView } = useInView({ once: true, threshold: 0.1 });
+  const { ref: emailRef, isInView: emailInView } = useInView({ once: true, threshold: 0.1 });
 
   return (
     <div className={`${bodyFont.className} landing-shell min-h-screen overflow-hidden bg-[#fffaf3] text-slate-900`}>
@@ -242,6 +262,87 @@ export default function Home() {
           </div>
         </section>
 
+        {/* ─── Gmail + AI Email Showcase ─── */}
+        <section ref={emailRef} className="mt-16 relative">
+          <div className={`rounded-[2.25rem] border border-pink-200/60 bg-[linear-gradient(135deg,#fdf2f8_0%,#ffffff_40%,#eff6ff_100%)] p-8 shadow-[0_24px_70px_rgba(219,39,119,0.08)] overflow-hidden ${emailInView ? 'animate-fade-in-up' : 'opacity-0'}`}>
+            <div className="absolute -right-12 -top-12 h-40 w-40 rounded-full bg-pink-200/30 blur-3xl" />
+            <div className="absolute -left-8 bottom-0 h-32 w-32 rounded-full bg-blue-200/20 blur-3xl" />
+
+            <div className="relative grid gap-8 lg:grid-cols-2 lg:items-center">
+              <div>
+                <div className="inline-flex items-center gap-2 rounded-full border border-pink-200 bg-white px-4 py-2 text-xs font-bold uppercase tracking-[0.22em] text-[#be185d] shadow-sm mb-4">
+                  <Mail className="h-4 w-4" />
+                  {t('common.new')}
+                </div>
+                <h2 className={`${headingFont.className} text-3xl font-semibold tracking-tight text-slate-950 sm:text-4xl`}>
+                  {t('landing.email_title')}
+                </h2>
+                <p className="mt-4 text-base leading-7 text-slate-600 sm:text-lg">
+                  {t('landing.email_desc')}
+                </p>
+                <div className="mt-6 flex flex-wrap gap-2">
+                  <span className="rounded-full bg-pink-50 border border-pink-200 px-3 py-1.5 text-xs font-semibold text-pink-700">{t('landing.email_chip_1')}</span>
+                  <span className="rounded-full bg-purple-50 border border-purple-200 px-3 py-1.5 text-xs font-semibold text-purple-700">{t('landing.email_chip_2')}</span>
+                  <span className="rounded-full bg-blue-50 border border-blue-200 px-3 py-1.5 text-xs font-semibold text-blue-700">{t('landing.email_chip_3')}</span>
+                  <span className="rounded-full bg-emerald-50 border border-emerald-200 px-3 py-1.5 text-xs font-semibold text-emerald-700">{t('landing.email_chip_4')}</span>
+                </div>
+              </div>
+
+              {/* Mini email UI mockup */}
+              <div className="relative mx-auto w-full max-w-sm">
+                <div className="rounded-2xl border border-slate-200/80 bg-white shadow-[0_20px_60px_rgba(15,23,42,0.12)] overflow-hidden">
+                  <div className="bg-slate-950 px-4 py-3 flex items-center gap-2">
+                    <Mail className="h-4 w-4 text-pink-400" />
+                    <span className="text-sm font-semibold text-white">SahaayakSeva Mail</span>
+                    <span className="ml-auto h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
+                  </div>
+                  <div className="p-3 space-y-2">
+                    <div className="rounded-xl bg-slate-50 p-3">
+                      <div className="flex items-center gap-2">
+                        <div className="h-8 w-8 rounded-full bg-orange-100 flex items-center justify-center text-xs font-bold text-orange-700">DO</div>
+                        <div className="flex-1 min-w-0">
+                          <div className="text-xs font-semibold text-slate-900 truncate">District Officer</div>
+                          <div className="text-[10px] text-slate-500 truncate">Re: Vaccination drive schedule</div>
+                        </div>
+                      </div>
+                    </div>
+                    <div className="rounded-xl bg-purple-50 border border-purple-100 p-3">
+                      <div className="flex items-center gap-1.5 mb-1.5">
+                        <Sparkles className="h-3 w-3 text-purple-600" />
+                        <span className="text-[10px] font-bold text-purple-700 uppercase tracking-wider">AI Compose</span>
+                      </div>
+                      <div className="text-xs text-purple-800 leading-relaxed">
+                        &ldquo;Write reply about next week&apos;s camp...&rdquo;
+                      </div>
+                    </div>
+                    <div className="rounded-xl bg-emerald-50 p-3 flex items-center gap-2">
+                      <BadgeCheck className="h-4 w-4 text-emerald-600 shrink-0" />
+                      <span className="text-xs font-medium text-emerald-700">Email sent in Hindi</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* ─── Impact Stats Strip ─── */}
+        <section ref={impactRef} className="mt-16">
+          <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+            {impactStats.map(({ valueKey, labelKey, icon: Icon }, idx) => (
+              <div
+                key={valueKey}
+                className={`rounded-[1.75rem] border border-white/90 bg-white/85 p-6 text-center shadow-[0_18px_50px_rgba(15,23,42,0.06)] backdrop-blur ${impactInView ? 'stagger-item in-view' : 'stagger-item'}`}
+                style={{ animationDelay: impactInView ? `${idx * 0.1}s` : '0s' }}
+              >
+                <Icon className="mx-auto h-6 w-6 text-[#ea580c] mb-3" />
+                <div className="text-3xl font-extrabold text-slate-950 sm:text-4xl">{t(`landing.${valueKey}`)}</div>
+                <div className="mt-2 text-sm leading-5 text-slate-500">{t(`landing.${labelKey}`)}</div>
+              </div>
+            ))}
+          </div>
+        </section>
+
         <section ref={storyRef} className="mt-16 grid gap-6 lg:grid-cols-[0.95fr_1.05fr] lg:items-center">
           <div className="rounded-[2rem] border border-slate-200/80 bg-white/80 p-8 shadow-[0_24px_70px_rgba(15,23,42,0.07)] backdrop-blur">
             <div className={`text-sm font-semibold uppercase tracking-[0.22em] text-[#b45309] ${storyInView ? 'animate-fade-in-left' : 'opacity-0'}`}>
@@ -268,7 +369,7 @@ export default function Home() {
             </div>
           </div>
 
-          <div ref={featuresRef} className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          <div ref={featuresRef} className="grid gap-4 grid-cols-2 xl:grid-cols-3">
             {featureCards.map(({ titleKey, descKey, icon: Icon, accent, ring, iconColor }, idx) => (
               <article
                 key={titleKey}

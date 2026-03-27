@@ -247,6 +247,20 @@ class EmailCredentials(BaseModel):
     imap_host: Optional[str] = "imap.gmail.com"
 
 
+class EmailSend(BaseModel):
+    to: str = Field(..., min_length=5, max_length=200)
+    subject: str = Field(..., min_length=1, max_length=500)
+    body: str = Field(..., min_length=1, max_length=10000)
+    reply_to_message_id: Optional[str] = None
+
+
+class EmailCompose(BaseModel):
+    instruction: str = Field(..., min_length=1, max_length=2000)
+    target_language: str = "en"
+    context: Optional[str] = Field(None, max_length=5000)
+    action: Optional[str] = "compose"  # compose, reply, edit
+
+
 # --- Document AI Assist ---
 class AIAssistRequest(BaseModel):
     action: Literal["rewrite", "correct", "write"] = "rewrite"

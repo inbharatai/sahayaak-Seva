@@ -236,6 +236,21 @@ export interface EmailSummary {
   language: string;
 }
 
+export interface EmailFull {
+  uid: string;
+  subject: string;
+  from_addr: string;
+  to_addr: string;
+  date: string;
+  body: string;
+  message_id: string;
+}
+
+export interface EmailComposeResult {
+  subject: string;
+  body: string;
+}
+
 export interface PendingAlert {
   id: number;
   type: 'reminder' | 'task';

@@ -247,6 +247,16 @@ export const emailAPI = {
     request<{ emails: EmailItem[] }>(`/api/email/inbox?days=${days}&limit=${limit}`),
   getSummary: (days: number = 3, target_language: string = 'en') =>
     request<EmailSummary>(`/api/email/summarize?days=${days}&target_language=${encodeURIComponent(target_language)}`),
+  getMessage: (uid: string) =>
+    request<import('./types').EmailFull>(`/api/email/message/${encodeURIComponent(uid)}`),
+  sendEmail: (to: string, subject: string, body: string, reply_to_message_id?: string) =>
+    request<{ status: string; to: string }>('/api/email/send', {
+      method: 'POST', body: JSON.stringify({ to, subject, body, reply_to_message_id }),
+    }),
+  aiCompose: (instruction: string, target_language: string = 'en', context?: string, action: string = 'compose') =>
+    request<import('./types').EmailComposeResult>('/api/email/compose', {
+      method: 'POST', body: JSON.stringify({ instruction, target_language, context, action }),
+    }),
 };
 
 // Push Notifications

@@ -1,8 +1,11 @@
 from fastapi import APIRouter, HTTPException
 from database import get_db
-from models import EmailCredentials
+from models import EmailCredentials, EmailSend, EmailCompose
 from utils.audit import log_action
-from utils.email_reader import test_imap_connection, fetch_inbox, summarize_inbox
+from utils.email_reader import (
+    test_imap_connection, fetch_inbox, summarize_inbox,
+    fetch_email_body, send_email, ai_compose_email,
+)
 
 router = APIRouter(prefix="/api/email", tags=["email"])
 
@@ -66,4 +69,49 @@ def get_summary(days: int = 3, target_language: str = "en"):
     days = min(max(days, 1), 30)
     emails = fetch_inbox(creds["email"], creds["app_password"], creds.get("imap_host", "imap.gmail.com"), days, 20)
     result = summarize_inbox(emails, target_language)
+    return result
+
+
+@router.get("/message/{uid}")
+def get_message(uid: str):
+    """Fetch full email body by UID."""
+    creds = _get_credentials()
+    if not creds:
+        raise HTTPException(400, "Email not configured")
+    result = fetch_email_body(
+        creds["email"], creds["app_password"], uid,
+        creds.get("imap_host", "imap.gmail.com"),
+    )
+    if not result:
+        raise HTTPException(404, "Email not found")
+    return result
+
+
+@router.post("/send")
+def send_message(req: EmailSend):
+    """Send an email via Gmail SMTP (uses same app password)."""
+    creds = _get_credentials()
+    if not creds:
+        raise HTTPException(400, "Email not configured")
+    success = send_email(
+        creds["email"], creds["app_password"],
+        req.to, req.subject, req.body,
+        reply_to_message_id=req.reply_to_message_id,
+    )
+    if not success:
+        raise HTTPException(500, "Failed to send email. Check credentials and recipient.")
+    log_action("create", "email_sent", details=f"to={req.to}, subject={req.subject[:50]}")
+    return {"status": "sent", "to": req.to}
+
+
+@router.post("/compose")
+def compose_message(req: EmailCompose):
+    """AI-powered email composition, reply drafting, or editing."""
+    action = req.action if req.action in ("compose", "reply", "edit") else "compose"
+    result = ai_compose_email(
+        req.instruction, req.target_language,
+        context=req.context or "", action=action,
+    )
+    if result.get("error"):
+        raise HTTPException(503, result["error"])
     return result

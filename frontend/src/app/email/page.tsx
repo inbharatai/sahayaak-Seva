@@ -3,8 +3,10 @@
 import { useState, useEffect } from 'react';
 import { useTranslation } from '@/lib/i18n';
 import { emailAPI } from '@/lib/api';
-import type { EmailItem } from '@/lib/types';
+import type { EmailItem, EmailFull } from '@/lib/types';
 import SpeakButton from '@/components/SpeakButton';
+
+type View = 'inbox' | 'read' | 'compose';
 
 export default function EmailPage() {
   const { t, locale } = useTranslation();
@@ -17,6 +19,24 @@ export default function EmailPage() {
   const [form, setForm] = useState({ email: '', app_password: '', imap_host: 'imap.gmail.com' });
   const [configError, setConfigError] = useState('');
   const [saving, setSaving] = useState(false);
+
+  // View state
+  const [view, setView] = useState<View>('inbox');
+  const [openEmail, setOpenEmail] = useState<EmailFull | null>(null);
+  const [emailLoading, setEmailLoading] = useState(false);
+
+  // Compose state
+  const [composeTo, setComposeTo] = useState('');
+  const [composeSubject, setComposeSubject] = useState('');
+  const [composeBody, setComposeBody] = useState('');
+  const [replyMessageId, setReplyMessageId] = useState<string | null>(null);
+  const [sending, setSending] = useState(false);
+  const [sendStatus, setSendStatus] = useState('');
+
+  // AI compose state
+  const [aiPrompt, setAiPrompt] = useState('');
+  const [aiLoading, setAiLoading] = useState(false);
+  const [showAi, setShowAi] = useState(false);
 
   useEffect(() => {
     emailAPI.checkCredentials().then(r => {
@@ -53,6 +73,7 @@ export default function EmailPage() {
     setConfigured(false);
     setEmails([]);
     setSummary('');
+    setView('inbox');
   };
 
   const handleSummarize = async () => {
@@ -69,12 +90,92 @@ export default function EmailPage() {
     if (configured) fetchInbox(d);
   };
 
+  // Open full email
+  const handleOpenEmail = async (em: EmailItem) => {
+    setEmailLoading(true);
+    setView('read');
+    try {
+      const full = await emailAPI.getMessage(em.uid);
+      setOpenEmail(full);
+    } catch {
+      setOpenEmail(null);
+    }
+    setEmailLoading(false);
+  };
+
+  // Start composing
+  const startCompose = () => {
+    setComposeTo('');
+    setComposeSubject('');
+    setComposeBody('');
+    setReplyMessageId(null);
+    setSendStatus('');
+    setShowAi(false);
+    setAiPrompt('');
+    setView('compose');
+  };
+
+  // Reply to open email
+  const startReply = () => {
+    if (!openEmail) return;
+    // Extract email from "Name <email>" format
+    const fromMatch = openEmail.from_addr.match(/<(.+?)>/);
+    setComposeTo(fromMatch ? fromMatch[1] : openEmail.from_addr);
+    setComposeSubject(
+      openEmail.subject.startsWith('Re:') ? openEmail.subject : `Re: ${openEmail.subject}`
+    );
+    setComposeBody('');
+    setReplyMessageId(openEmail.message_id);
+    setSendStatus('');
+    setShowAi(false);
+    setAiPrompt('');
+    setView('compose');
+  };
+
+  // Send email
+  const handleSend = async () => {
+    if (!composeTo || !composeSubject || !composeBody) return;
+    setSending(true);
+    setSendStatus('');
+    try {
+      await emailAPI.sendEmail(composeTo, composeSubject, composeBody, replyMessageId || undefined);
+      setSendStatus('success');
+      setTimeout(() => {
+        setView('inbox');
+        fetchInbox(days);
+      }, 1500);
+    } catch {
+      setSendStatus('error');
+    }
+    setSending(false);
+  };
+
+  // AI compose / edit
+  const handleAiCompose = async (action: 'compose' | 'reply' | 'edit') => {
+    if (!aiPrompt.trim()) return;
+    setAiLoading(true);
+    try {
+      const context = action === 'reply' && openEmail
+        ? `From: ${openEmail.from_addr}\nSubject: ${openEmail.subject}\n\n${openEmail.body}`
+        : action === 'edit'
+          ? `Subject: ${composeSubject}\n\n${composeBody}`
+          : '';
+      const result = await emailAPI.aiCompose(aiPrompt, locale, context || undefined, action);
+      if (result.subject) setComposeSubject(result.subject);
+      if (result.body) setComposeBody(result.body);
+      setAiPrompt('');
+      setShowAi(false);
+    } catch { /* ignore */ }
+    setAiLoading(false);
+  };
+
   if (configured === null) {
     return <div className="text-center py-12 text-gray-400">{t('common.loading')}</div>;
   }
 
   return (
     <div className="max-w-4xl mx-auto space-y-4">
+      {/* Header */}
       <div className="flex justify-between items-center">
         <div>
           <h1 className="text-2xl font-bold text-gray-900">{t('email.title')}</h1>
@@ -88,6 +189,7 @@ export default function EmailPage() {
         )}
       </div>
 
+      {/* Config form */}
       {!configured ? (
         <div className="bg-white rounded-xl border p-6 max-w-md mx-auto">
           <h2 className="text-lg font-semibold mb-2">{t('email.configure')}</h2>
@@ -112,9 +214,129 @@ export default function EmailPage() {
             </button>
           </form>
         </div>
+      ) : view === 'read' ? (
+        /* ─── Full Email View ─── */
+        <div className="bg-white rounded-xl border">
+          <div className="flex items-center gap-2 p-4 border-b">
+            <button onClick={() => { setView('inbox'); setOpenEmail(null); }}
+              className="px-3 py-1 text-xs bg-gray-100 hover:bg-gray-200 rounded-lg">
+              ← {t('email.back_to_inbox')}
+            </button>
+            <button onClick={startReply}
+              className="px-3 py-1 text-xs bg-seva-600 text-white hover:bg-seva-700 rounded-lg">
+              {t('email.reply')}
+            </button>
+          </div>
+          {emailLoading ? (
+            <div className="text-center py-12 text-gray-400">{t('common.loading')}</div>
+          ) : openEmail ? (
+            <div className="p-4 space-y-3">
+              <h2 className="text-lg font-semibold text-gray-900">{openEmail.subject || '(no subject)'}</h2>
+              <div className="flex justify-between items-start text-xs text-gray-500">
+                <div>
+                  <p><span className="font-medium text-gray-700">{t('email.from')}:</span> {openEmail.from_addr}</p>
+                  <p><span className="font-medium text-gray-700">{t('email.to')}:</span> {openEmail.to_addr}</p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span>{openEmail.date}</span>
+                  <SpeakButton text={`${openEmail.subject}. ${openEmail.body}`} lang={locale} />
+                </div>
+              </div>
+              <hr />
+              <div className="text-sm text-gray-700 whitespace-pre-wrap leading-relaxed min-h-[200px]">
+                {openEmail.body}
+              </div>
+            </div>
+          ) : (
+            <div className="text-center py-12 text-gray-400">{t('email.fetch_error')}</div>
+          )}
+        </div>
+      ) : view === 'compose' ? (
+        /* ─── Compose / Reply View ─── */
+        <div className="bg-white rounded-xl border">
+          <div className="flex items-center justify-between p-4 border-b">
+            <h2 className="text-lg font-semibold text-gray-900">
+              {replyMessageId ? t('email.reply') : t('email.compose_new')}
+            </h2>
+            <button onClick={() => setView('inbox')}
+              className="px-3 py-1 text-xs bg-gray-100 hover:bg-gray-200 rounded-lg">
+              ← {t('email.back_to_inbox')}
+            </button>
+          </div>
+          <div className="p-4 space-y-3">
+            <input type="email" required placeholder={t('email.to')} value={composeTo}
+              onChange={e => setComposeTo(e.target.value)}
+              className="w-full border rounded-lg px-3 py-2 text-sm" />
+            <input type="text" required placeholder={t('email.subject')} value={composeSubject}
+              onChange={e => setComposeSubject(e.target.value)}
+              className="w-full border rounded-lg px-3 py-2 text-sm" />
+            <textarea placeholder={t('email.body')} value={composeBody}
+              onChange={e => setComposeBody(e.target.value)}
+              rows={10}
+              className="w-full border rounded-lg px-3 py-2 text-sm resize-y" />
+
+            {/* AI Assist Section */}
+            <div className="border rounded-lg p-3 bg-purple-50 space-y-2">
+              <button onClick={() => setShowAi(!showAi)}
+                className="text-xs font-medium text-purple-700 hover:text-purple-900 flex items-center gap-1">
+                <span>✨</span> {t('email.ai_compose')} / {t('email.ai_edit')}
+              </button>
+              {showAi && (
+                <div className="space-y-2">
+                  <textarea
+                    placeholder={replyMessageId ? t('email.ai_compose_placeholder') : t('email.ai_compose_placeholder')}
+                    value={aiPrompt}
+                    onChange={e => setAiPrompt(e.target.value)}
+                    rows={2}
+                    className="w-full border rounded-lg px-3 py-2 text-sm"
+                  />
+                  <div className="flex gap-2">
+                    {replyMessageId ? (
+                      <button onClick={() => handleAiCompose('reply')} disabled={aiLoading || !aiPrompt.trim()}
+                        className="px-3 py-1 text-xs bg-purple-600 text-white rounded-lg hover:bg-purple-700 disabled:opacity-50">
+                        {aiLoading ? t('email.ai_composing') : `✨ ${t('email.ai_compose')} ${t('email.reply')}`}
+                      </button>
+                    ) : (
+                      <button onClick={() => handleAiCompose('compose')} disabled={aiLoading || !aiPrompt.trim()}
+                        className="px-3 py-1 text-xs bg-purple-600 text-white rounded-lg hover:bg-purple-700 disabled:opacity-50">
+                        {aiLoading ? t('email.ai_composing') : `✨ ${t('email.ai_compose')}`}
+                      </button>
+                    )}
+                    {composeBody && (
+                      <button onClick={() => handleAiCompose('edit')} disabled={aiLoading || !aiPrompt.trim()}
+                        className="px-3 py-1 text-xs bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 disabled:opacity-50">
+                        {aiLoading ? t('email.ai_composing') : `✨ ${t('email.ai_edit')}`}
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Send Controls */}
+            <div className="flex items-center gap-3">
+              <button onClick={handleSend}
+                disabled={sending || !composeTo || !composeSubject || !composeBody}
+                className="px-6 py-2 bg-seva-600 text-white rounded-lg text-sm font-medium hover:bg-seva-700 disabled:opacity-50">
+                {sending ? t('email.sending') : t('email.send')}
+              </button>
+              {sendStatus === 'success' && (
+                <span className="text-sm text-green-600 font-medium">{t('email.sent_success')}</span>
+              )}
+              {sendStatus === 'error' && (
+                <span className="text-sm text-red-500">{t('email.send_error')}</span>
+              )}
+            </div>
+          </div>
+        </div>
       ) : (
+        /* ─── Inbox View ─── */
         <>
           <div className="flex items-center gap-3 flex-wrap">
+            <button onClick={startCompose}
+              className="px-4 py-1.5 bg-seva-600 text-white rounded-lg text-xs font-medium hover:bg-seva-700">
+              + {t('email.compose')}
+            </button>
             <div className="flex gap-1">
               {[1, 3, 7, 14, 30].map(d => (
                 <button key={d} onClick={() => handleDaysChange(d)}
@@ -146,7 +368,8 @@ export default function EmailPage() {
           ) : (
             <div className="space-y-2">
               {emails.map((em, i) => (
-                <div key={i} className="bg-white rounded-xl border p-4">
+                <div key={i} onClick={() => handleOpenEmail(em)}
+                  className="bg-white rounded-xl border p-4 cursor-pointer hover:border-seva-300 hover:shadow-sm transition-all">
                   <div className="flex justify-between items-start">
                     <div className="flex-1 min-w-0">
                       <h3 className="font-medium text-gray-900 text-sm truncate">{em.subject || '(no subject)'}</h3>
