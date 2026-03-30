@@ -1,8 +1,8 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useTranslation } from '@/lib/i18n';
-import { emailAPI } from '@/lib/api';
+import { emailAPI, voiceAPI } from '@/lib/api';
 import type { EmailItem, EmailFull } from '@/lib/types';
 import SpeakButton from '@/components/SpeakButton';
 
@@ -37,6 +37,18 @@ export default function EmailPage() {
   const [aiPrompt, setAiPrompt] = useState('');
   const [aiLoading, setAiLoading] = useState(false);
   const [showAi, setShowAi] = useState(false);
+  const [aiRecording, setAiRecording] = useState(false);
+  const [aiTranscribing, setAiTranscribing] = useState(false);
+  const aiMediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const aiChunksRef = useRef<Blob[]>([]);
+  const aiStreamRef = useRef<MediaStream | null>(null);
+
+  // Stop mic stream on unmount
+  useEffect(() => {
+    return () => {
+      aiStreamRef.current?.getTracks().forEach(t => t.stop());
+    };
+  }, []);
 
   useEffect(() => {
     emailAPI.checkCredentials().then(r => {
@@ -103,8 +115,18 @@ export default function EmailPage() {
     setEmailLoading(false);
   };
 
+  // Stop any active recording and clean up mic
+  const stopAiRecordingClean = () => {
+    aiMediaRecorderRef.current?.stop();
+    aiStreamRef.current?.getTracks().forEach(t => t.stop());
+    aiStreamRef.current = null;
+    setAiRecording(false);
+    setAiTranscribing(false);
+  };
+
   // Start composing
   const startCompose = () => {
+    stopAiRecordingClean();
     setComposeTo('');
     setComposeSubject('');
     setComposeBody('');
@@ -118,6 +140,7 @@ export default function EmailPage() {
   // Reply to open email
   const startReply = () => {
     if (!openEmail) return;
+    stopAiRecordingClean();
     // Extract email from "Name <email>" format
     const fromMatch = openEmail.from_addr.match(/<(.+?)>/);
     setComposeTo(fromMatch ? fromMatch[1] : openEmail.from_addr);
@@ -168,6 +191,36 @@ export default function EmailPage() {
     } catch { /* ignore */ }
     setAiLoading(false);
   };
+
+  async function startAiRecording() {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      aiStreamRef.current = stream;
+      const mediaRecorder = new MediaRecorder(stream);
+      aiMediaRecorderRef.current = mediaRecorder;
+      aiChunksRef.current = [];
+      mediaRecorder.ondataavailable = (e) => aiChunksRef.current.push(e.data);
+      mediaRecorder.onstop = async () => {
+        const blob = new Blob(aiChunksRef.current, { type: 'audio/webm' });
+        const file = new File([blob], 'recording.webm', { type: 'audio/webm' });
+        aiStreamRef.current?.getTracks().forEach(tr => tr.stop());
+        aiStreamRef.current = null;
+        setAiTranscribing(true);
+        try {
+          const res = await voiceAPI.transcribe(file);
+          if (res.text) setAiPrompt(prev => prev ? `${prev} ${res.text}` : res.text);
+        } catch { /* ignore */ }
+        setAiTranscribing(false);
+      };
+      mediaRecorder.start();
+      setAiRecording(true);
+    } catch { /* microphone access denied */ }
+  }
+
+  function stopAiRecording() {
+    aiMediaRecorderRef.current?.stop();
+    setAiRecording(false);
+  }
 
   if (configured === null) {
     return <div className="text-center py-12 text-gray-400">{t('common.loading')}</div>;
@@ -283,13 +336,35 @@ export default function EmailPage() {
               </button>
               {showAi && (
                 <div className="space-y-2">
-                  <textarea
-                    placeholder={replyMessageId ? t('email.ai_compose_placeholder') : t('email.ai_compose_placeholder')}
-                    value={aiPrompt}
-                    onChange={e => setAiPrompt(e.target.value)}
-                    rows={2}
-                    className="w-full border rounded-lg px-3 py-2 text-sm"
-                  />
+                  <div className="relative">
+                    <textarea
+                      placeholder={replyMessageId ? t('email.ai_compose_placeholder') : t('email.ai_compose_hint')}
+                      value={aiPrompt}
+                      onChange={e => setAiPrompt(e.target.value)}
+                      rows={2}
+                      className={`w-full border rounded-lg px-3 py-2 text-sm pr-10 transition-all ${
+                        aiRecording ? 'border-red-400 ring-2 ring-red-200' : ''
+                      }`}
+                    />
+                    <button
+                      type="button"
+                      onClick={aiRecording ? stopAiRecording : startAiRecording}
+                      disabled={aiTranscribing || aiLoading}
+                      className={`absolute right-2 bottom-2 p-1.5 rounded-lg transition-all ${
+                        aiRecording
+                          ? 'bg-red-500 text-white animate-pulse shadow-md'
+                          : aiTranscribing
+                            ? 'bg-gray-200 text-gray-400 cursor-wait'
+                            : 'bg-gray-100 text-gray-500 hover:bg-purple-100 hover:text-purple-600'
+                      }`}
+                      title={aiRecording ? t('chat.stop_recording') : t('chat.start_recording')}
+                      aria-label={aiRecording ? t('chat.stop_recording') : t('chat.start_recording')}
+                    >
+                      {aiTranscribing
+                        ? <span className="text-xs leading-none">⏳</span>
+                        : <span className="text-sm leading-none">🎤</span>}
+                    </button>
+                  </div>
                   <div className="flex gap-2">
                     {replyMessageId ? (
                       <button onClick={() => handleAiCompose('reply')} disabled={aiLoading || !aiPrompt.trim()}
