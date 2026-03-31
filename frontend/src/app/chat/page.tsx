@@ -18,6 +18,8 @@ export default function ChatPage() {
   const [loading, setLoading] = useState(false);
   const [recording, setRecording] = useState(false);
   const [ttsLoading, setTtsLoading] = useState<number | null>(null);
+  const [ttsPlaying, setTtsPlaying] = useState<number | null>(null);
+  const ttsAudioRef = useRef<HTMLAudioElement | null>(null);
   const [showTranslate, setShowTranslate] = useState(false);
   const [translateText, setTranslateText] = useState('');
   const [targetLang, setTargetLang] = useState('hi');
@@ -125,20 +127,42 @@ export default function ChatPage() {
     }
   }
 
+  function stopTts() {
+    if (ttsAudioRef.current) {
+      ttsAudioRef.current.pause();
+      ttsAudioRef.current.currentTime = 0;
+      ttsAudioRef.current = null;
+    }
+    setTtsPlaying(null);
+    setTtsLoading(null);
+  }
+
   async function speakMessage(text: string, index: number) {
+    // If already playing this message, stop it
+    if (ttsPlaying === index) {
+      stopTts();
+      return;
+    }
+    // Stop any currently playing audio
+    stopTts();
     setTtsLoading(index);
     try {
       const res = await voiceAPI.speak(text, locale || 'en') as { audio_base64?: string; format?: string; error?: string };
       if (res.audio_base64) {
         const audioSrc = `data:audio/${res.format || 'mp3'};base64,${res.audio_base64}`;
         const audio = new Audio(audioSrc);
+        ttsAudioRef.current = audio;
+        audio.onended = () => { setTtsPlaying(null); ttsAudioRef.current = null; };
+        audio.onerror = () => { setTtsPlaying(null); ttsAudioRef.current = null; };
+        setTtsLoading(null);
+        setTtsPlaying(index);
         audio.play();
       } else if (res.error) {
         console.warn('TTS error:', res.error);
+        setTtsLoading(null);
       }
     } catch (e) {
       console.error('TTS failed:', e);
-    } finally {
       setTtsLoading(null);
     }
   }
@@ -239,10 +263,10 @@ export default function ChatPage() {
                 <div className="flex items-center gap-2 mt-1">
                   <button
                     onClick={() => speakMessage(msg.content, i)}
-                    disabled={ttsLoading === i}
-                    className="text-xs text-gray-400 hover:text-gray-600 min-h-[44px] flex items-center"
+                    disabled={ttsLoading === i && ttsPlaying !== i}
+                    className={`text-xs min-h-[44px] flex items-center ${ttsPlaying === i ? 'text-red-500 hover:text-red-700' : 'text-gray-400 hover:text-gray-600'}`}
                   >
-                    {ttsLoading === i ? '⏳' : '🔊'} {t('chat.read_aloud') || 'Read Aloud'}
+                    {ttsLoading === i ? '⏳' : ttsPlaying === i ? '⏹️' : '🔊'} {ttsPlaying === i ? (t('chat.stop_audio') || 'Stop') : (t('chat.read_aloud') || 'Read Aloud')}
                   </button>
                   <button
                     onClick={() => saveAsNote(msg.content)}

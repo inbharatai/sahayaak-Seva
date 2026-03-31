@@ -87,6 +87,7 @@ _LANG_TO_BCP47 = {
 }
 
 # Languages supported by Bulbul TTS (v3) — 11 languages
+# Note: as-IN (Assamese) confirmed NOT supported by Sarvam Bulbul — returns 400
 _TTS_SUPPORTED = {
     "en-IN", "hi-IN", "bn-IN", "ta-IN", "te-IN",
     "mr-IN", "gu-IN", "kn-IN", "ml-IN", "pa-IN", "od-IN",
@@ -165,14 +166,8 @@ def text_to_speech(
         }
 
     bcp47 = to_bcp47(lang)
-    if bcp47 not in _TTS_SUPPORTED:
-        return {
-            "success": False,
-            "audio_base64": "",
-            "format": "",
-            "engine": "sarvam-bulbul-v3",
-            "error": f"Language '{lang}' not supported by Sarvam TTS. Supported: {', '.join(sorted(k.split('-')[0] for k in _TTS_SUPPORTED))}",
-        }
+    # Don't block unsupported languages — let Sarvam API decide.
+    # If it fails, caller falls back to OpenAI TTS-1.
 
     # Sarvam Bulbul v3 max: 2500 characters
     safe_text = text[:2500] if text else ""

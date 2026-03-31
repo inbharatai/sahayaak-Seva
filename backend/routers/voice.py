@@ -10,7 +10,6 @@ from utils.sarvam import (
     speech_to_text as sarvam_stt,
     text_to_speech as sarvam_tts,
     is_available as sarvam_available,
-    tts_supports_language,
     to_bcp47,
 )
 from database import get_db
@@ -87,7 +86,9 @@ async def text_to_speech(text: str, lang: str = "en"):
     import base64
 
     # 1) Try Sarvam Bulbul v3 (India-first TTS, natural voices)
-    if sarvam_available() and tts_supports_language(lang):
+    #    Always attempt Sarvam first for all languages — if unsupported, it errors
+    #    and we fall through to OpenAI TTS-1 seamlessly.
+    if sarvam_available():
         result = sarvam_tts(text=text, lang=lang)
         if result["success"] and result["audio_base64"]:
             log_action("voice_speak", "voice", details="sarvam-bulbul-v3")
