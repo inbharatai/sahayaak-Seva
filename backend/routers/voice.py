@@ -102,13 +102,13 @@ async def text_to_speech(text: str, lang: str = "en"):
             import logging
             logging.getLogger("voice").warning("Sarvam TTS fallback: %s", result["error"])
 
-    # 2) OpenAI TTS-1 fallback (multilingual — Hindi, Assamese, all 12 app languages)
+    # 2) OpenAI TTS-1-HD fallback (multilingual — Hindi, Assamese, all 12 app languages)
     ai = get_client()
     if ai:
         try:
             response = ai.audio.speech.create(
-                model="tts-1",
-                voice="alloy",
+                model="tts-1-hd",
+                voice="nova",
                 input=text[:4096],
             )
             audio_b64 = base64.b64encode(response.content).decode()
