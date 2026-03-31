@@ -4,16 +4,25 @@ import tempfile
 from datetime import date
 from fastapi import APIRouter, UploadFile, File, Form, HTTPException
 from typing import Optional
-from utils.ai import chat_completion, get_client, ai_complete, _sanitize_external
+from utils.ai import chat_completion, ai_complete, _sanitize_external
 from utils.audit import log_action
+from utils.sarvam import (
+    speech_to_text as sarvam_stt,
+    text_to_speech as sarvam_tts,
+    is_available as sarvam_available,
+    tts_supports_language,
+    to_bcp47,
+)
 from database import get_db
 
 router = APIRouter(prefix="/api/voice", tags=["Voice"])
 
 
+# ── STT: Sarvam Saaras v3 → VOSK fallback ───────────────────────────────────
+
 @router.post("/transcribe")
 async def transcribe_audio(file: UploadFile = File(...)):
-    """Transcribe audio using Whisper (via shared OpenAI client) or VOSK fallback."""
+    """Transcribe audio using Sarvam Saaras v3 (primary) or VOSK fallback."""
     if not file.content_type or not file.content_type.startswith("audio/"):
         raise HTTPException(status_code=400, detail="File must be an audio file")
 
@@ -21,36 +30,25 @@ async def transcribe_audio(file: UploadFile = File(...)):
     if len(content) > 25 * 1024 * 1024:
         raise HTTPException(status_code=400, detail="File too large (max 25MB)")
 
-    # Try Whisper using the shared OpenAI client
-    ai = get_client()
-    if ai:
-        tmp_path: str | None = None
-        try:
-            with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as tmp:
-                tmp.write(content)
-                tmp_path = tmp.name
+    # 1) Try Sarvam Saaras v3 (India-first STT)
+    if sarvam_available():
+        result = sarvam_stt(
+            audio_content=content,
+            language="unknown",  # auto-detect
+            filename=file.filename or "audio.wav",
+        )
+        if result["success"] and result["text"].strip():
+            log_action("voice_transcribe", "voice", details="sarvam-saaras-v3")
+            return {"text": result["text"], "engine": "sarvam-saaras-v3"}
+        # Log Sarvam failure but continue to fallback
+        if result.get("error"):
+            import logging
+            logging.getLogger("voice").warning("Sarvam STT fallback: %s", result["error"])
 
-            with open(tmp_path, "rb") as audio_file:
-                transcript = ai.audio.transcriptions.create(
-                    model="whisper-1",
-                    file=audio_file
-                )
-            text = transcript.text
-            log_action("voice_transcribe", "voice", details="whisper")
-            return {"text": text, "engine": "whisper"}
-        except Exception:
-            pass  # fall through to VOSK
-        finally:
-            if tmp_path:
-                try:
-                    os.unlink(tmp_path)
-                except OSError:
-                    pass
-
-    # VOSK fallback (offline local model)
+    # 2) VOSK fallback (offline local model)
     try:
         import vosk
-        import json
+        import json as _json
         import wave
 
         model_path = os.path.join(os.path.dirname(__file__), "..", "vosk-model")
@@ -74,9 +72,9 @@ async def transcribe_audio(file: UploadFile = File(...)):
                 if len(data) == 0:
                     break
                 if rec.AcceptWaveform(data):
-                    part = json.loads(rec.Result())
+                    part = _json.loads(rec.Result())
                     results.append(part.get("text", ""))
-            final = json.loads(rec.FinalResult())
+            final = _json.loads(rec.FinalResult())
             results.append(final.get("text", ""))
             wf.close()
             text = " ".join(results).strip()
@@ -91,8 +89,10 @@ async def transcribe_audio(file: UploadFile = File(...)):
         return {"text": text, "engine": "vosk"}
 
     except ImportError:
-        return {"text": "", "engine": "none", "error": "Neither Whisper API nor VOSK available"}
+        return {"text": "", "engine": "none", "error": "Neither Sarvam AI nor VOSK available for transcription"}
 
+
+# ── TTS: Sarvam Bulbul v3 → gTTS → Piper fallback chain ─────────────────────
 
 _GTTS_LANG_MAP = {
     "en": "en", "hi": "hi", "bn": "bn", "ta": "ta", "te": "te",
@@ -103,31 +103,29 @@ _GTTS_LANG_MAP = {
 
 @router.post("/speak")
 async def text_to_speech(text: str, lang: str = "en"):
-    """Convert text to speech. Priority: OpenAI tts-1-hd → gTTS → Piper."""
+    """Convert text to speech. Priority: Sarvam Bulbul v3 → gTTS → Piper."""
     if not text or len(text) > 5000:
         raise HTTPException(status_code=400, detail="Text must be 1-5000 characters")
 
     import base64
+
+    # 1) Try Sarvam Bulbul v3 (India-first TTS, natural voices)
+    if sarvam_available() and tts_supports_language(lang):
+        result = sarvam_tts(text=text, lang=lang)
+        if result["success"] and result["audio_base64"]:
+            log_action("voice_speak", "voice", details="sarvam-bulbul-v3")
+            return {
+                "audio_base64": result["audio_base64"],
+                "format": result["format"],
+                "engine": "sarvam-bulbul-v3",
+            }
+        # Log Sarvam failure but continue to fallback
+        if result.get("error"):
+            import logging
+            logging.getLogger("voice").warning("Sarvam TTS fallback: %s", result["error"])
+
+    # 2) Try gTTS (reliable multilingual fallback — covers Assamese, Urdu too)
     tts_lang = _GTTS_LANG_MAP.get(lang, "en")
-
-    # 1) Try OpenAI tts-1-hd (natural, HD voice)
-    ai = get_client()
-    if ai:
-        try:
-            voice = "nova"  # natural female voice — works well for Indian languages
-            response = ai.audio.speech.create(
-                model="tts-1-hd",
-                voice=voice,
-                input=text,
-            )
-            audio_bytes = response.content
-            audio_b64 = base64.b64encode(audio_bytes).decode()
-            log_action("voice_speak", "voice", details="openai-tts-1-hd")
-            return {"audio_base64": audio_b64, "format": "mp3", "engine": "openai-tts-1-hd"}
-        except Exception:
-            pass  # fall through to gTTS
-
-    # 2) Try gTTS (reliable, multilingual, but robotic)
     try:
         from gtts import gTTS
         import io
@@ -171,6 +169,8 @@ async def text_to_speech(text: str, lang: str = "en"):
     return {"audio_base64": "", "format": "", "engine": "none", "error": "No TTS engine available. Install gTTS: pip install gTTS"}
 
 
+# ── Voice Ask (transcribe + AI answer) ───────────────────────────────────────
+
 @router.post("/ask")
 async def voice_ask(file: UploadFile = File(...)):
     """Transcribe audio question and return AI answer."""
@@ -189,10 +189,19 @@ async def voice_ask(file: UploadFile = File(...)):
     }
 
 
+# ── Conversation Recording (transcribe + AI summarize + auto-save) ───────────
+
 _LANG_NAMES = {
     "en": "English", "hi": "Hindi", "bn": "Bengali", "ta": "Tamil",
     "te": "Telugu", "mr": "Marathi", "gu": "Gujarati", "kn": "Kannada",
     "ml": "Malayalam", "pa": "Punjabi", "as": "Assamese", "or": "Odia", "ur": "Urdu",
+}
+
+# Reverse BCP-47 to 2-letter code for Sarvam detected language
+_BCP47_TO_LANG = {
+    "en-IN": "en", "hi-IN": "hi", "bn-IN": "bn", "ta-IN": "ta",
+    "te-IN": "te", "mr-IN": "mr", "gu-IN": "gu", "kn-IN": "kn",
+    "ml-IN": "ml", "pa-IN": "pa", "od-IN": "or", "as-IN": "as", "ur-IN": "ur",
 }
 
 
@@ -205,8 +214,8 @@ async def record_conversation(
     target_language: str = Form("en"),
 ):
     """
-    Record a field conversation: transcribe audio, auto-detect language,
-    AI-summarize with health insights, and auto-save as a report.
+    Record a field conversation: transcribe audio via Sarvam Saaras v3,
+    auto-detect language, AI-summarize with health insights, and auto-save as a report.
     """
     if not file.content_type or not file.content_type.startswith("audio/"):
         raise HTTPException(400, "File must be an audio file")
@@ -215,39 +224,27 @@ async def record_conversation(
     if len(content) > 25 * 1024 * 1024:
         raise HTTPException(400, "Audio too large (max 25MB)")
 
-    # --- Step 1: Transcribe with language detection ---
-    ai = get_client()
+    # --- Step 1: Transcribe with language detection via Sarvam ---
     transcript_text = ""
     detected_language = "unknown"
     engine = "none"
 
-    if ai:
-        tmp_path = None
-        try:
-            with tempfile.NamedTemporaryFile(suffix=".webm", delete=False) as tmp:
-                tmp.write(content)
-                tmp_path = tmp.name
-
-            with open(tmp_path, "rb") as audio_file:
-                # Whisper auto-detects language
-                transcript = ai.audio.transcriptions.create(
-                    model="whisper-1",
-                    file=audio_file,
-                    response_format="verbose_json",
-                )
-                transcript_text = transcript.text
-                detected_language = getattr(transcript, 'language', 'unknown') or 'unknown'
-                engine = "whisper"
-        except Exception as e:
-            raise HTTPException(500, f"Transcription failed: {str(e)}")
-        finally:
-            if tmp_path:
-                try:
-                    os.unlink(tmp_path)
-                except OSError:
-                    pass
+    if sarvam_available():
+        result = sarvam_stt(
+            audio_content=content,
+            language="unknown",  # auto-detect
+            filename=file.filename or "audio.webm",
+        )
+        if result["success"] and result["text"].strip():
+            transcript_text = result["text"]
+            # Convert Sarvam BCP-47 detected language to 2-letter code
+            sarvam_lang = result.get("detected_language", "unknown")
+            detected_language = _BCP47_TO_LANG.get(sarvam_lang, sarvam_lang)
+            engine = "sarvam-saaras-v3"
+        elif result.get("error"):
+            raise HTTPException(500, f"Transcription failed: {result['error']}")
     else:
-        raise HTTPException(503, "AI transcription service unavailable")
+        raise HTTPException(503, "AI transcription service unavailable (Sarvam API key not configured)")
 
     if not transcript_text.strip():
         return {
@@ -284,7 +281,7 @@ async def record_conversation(
                     f"Health notes: {r.get('health_notes', '')}"
                 )
 
-    # --- Step 3: AI summarize the conversation ---
+    # --- Step 3: AI summarize the conversation (still uses OpenAI for reasoning) ---
     lang_name = _LANG_NAMES.get(target_language, "English")
     sanitized_transcript = _sanitize_external(transcript_text, max_chars=5000)
 

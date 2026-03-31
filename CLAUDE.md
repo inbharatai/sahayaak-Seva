@@ -7,7 +7,7 @@
 - Backend: FastAPI (Python 3.12) on `:8001` — `backend/`
 - Frontend: Next.js 14 + React 18 + TypeScript on `:3006` — `frontend/`
 - Database: SQLite (raw, no ORM) — `backend/sahaayakseva.db`
-- AI: GPT-4o-mini via `utils/ai.py`. All calls degrade gracefully if key is missing.
+- AI: GPT-4o-mini via `utils/ai.py` for chat/reasoning. Sarvam AI via `utils/sarvam.py` for TTS/STT/translation. All calls degrade gracefully if keys are missing.
 - 13 languages: English + Hindi, Bengali, Tamil, Telugu, Marathi, Gujarati, Kannada, Malayalam, Punjabi, Assamese, Odia, Urdu
 
 ## Quick start
@@ -17,7 +17,7 @@
 cd backend
 python -m venv ../.venv && source ../.venv/bin/activate  # or .\.venv\Scripts\Activate.ps1 on Windows
 pip install -r requirements.txt
-cp .env.example .env          # then fill OPENAI_API_KEY
+cp .env.example .env          # then fill OPENAI_API_KEY + SARVAM_API_KEY
 uvicorn main:app --reload --host 127.0.0.1 --port 8001
 
 # Frontend (separate terminal)
@@ -185,7 +185,12 @@ Interactive docs: `http://127.0.0.1:8001/docs`
 
 | File | Key | Notes |
 |------|-----|-------|
-| `backend/.env` | `OPENAI_API_KEY` | Required for AI features (chat, OCR analysis, nutrition, schemes) |
+| `backend/.env` | `OPENAI_API_KEY` | Required for AI chat, OCR vision, nutrition, schemes, health screening |
+| `backend/.env` | `SARVAM_API_KEY` | Required for TTS (Bulbul v3), STT (Saaras v3), Translation (Mayura v1) |
+| `backend/.env` | `SARVAM_BASE_URL` | Optional — default: `https://api.sarvam.ai` |
+| `backend/.env` | `SARVAM_TTS_MODEL` | Optional — default: `bulbul:v3` |
+| `backend/.env` | `SARVAM_STT_MODEL` | Optional — default: `saaras:v3` |
+| `backend/.env` | `SARVAM_TRANSLATE_MODEL` | Optional — default: `mayura:v1` |
 | `backend/.env` | `SERPER_API_KEY` | Optional — web search for schemes and news |
 | `backend/.env` | `SUPABASE_URL` | Optional — leave blank for local SQLite mode |
 | `backend/.env` | `SUPABASE_ANON_KEY` | Optional — leave blank for local mode |
@@ -209,7 +214,7 @@ Auth is **optional**: leave Supabase vars blank -> all pages accessible without 
 1. **No ORM** — intentional raw SQLite
 2. **Never hardcode language strings** — use `t("key")`
 3. **Injection guard** — every AI-facing route must use `_sanitize_external()`
-4. **Never import OpenAI directly in routers** — always go through `utils/ai.py`
+4. **Never import OpenAI directly in routers** — always go through `utils/ai.py` or `utils/sarvam.py`
 5. **Parameterized queries only** — never interpolate user input into SQL
 6. **Audit every mutation** — call `log_action()` for all create/update/delete operations
 7. **Magic-byte validation** — file uploads must validate MIME type via content bytes, not headers

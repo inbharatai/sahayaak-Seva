@@ -8,16 +8,20 @@ import {
   BadgeCheck,
   BellRing,
   FileScan,
+  Globe,
   HeartHandshake,
   Languages,
   Mail,
   MapPinned,
+  Mic,
   ShieldCheck,
   Smartphone,
   Sparkles,
   Star,
   Stethoscope,
   Users,
+  Volume2,
+  Zap,
 } from 'lucide-react';
 import { useTranslation } from '@/lib/i18n';
 import { useInView } from '@/hooks/useInView';
@@ -136,6 +140,7 @@ export default function Home() {
   const { ref: ctaRef, isInView: ctaInView } = useInView({ once: true, threshold: 0.1 });
   const { ref: impactRef, isInView: impactInView } = useInView({ once: true, threshold: 0.1 });
   const { ref: emailRef, isInView: emailInView } = useInView({ once: true, threshold: 0.1 });
+  const { ref: techRef, isInView: techInView } = useInView({ once: true, threshold: 0.1 });
 
   return (
     <div className={`${bodyFont.className} landing-shell min-h-screen overflow-hidden bg-[#fffaf3] text-slate-900`}>
@@ -343,6 +348,102 @@ export default function Home() {
           </div>
         </section>
 
+        {/* ─── Powered by Sarvam AI — India-first Speech & Language ─── */}
+        <section ref={techRef} className="mt-16 relative">
+          <div className={`rounded-[2.25rem] overflow-hidden border border-slate-200/80 shadow-[0_30px_90px_rgba(15,23,42,0.10)] ${techInView ? 'animate-fade-in-up' : 'opacity-0'}`}>
+            {/* Header gradient bar */}
+            <div className="relative bg-slate-950 px-6 py-8 sm:px-10 sm:py-10 overflow-hidden">
+              <div className="absolute inset-0 opacity-20">
+                <div className="absolute -left-10 -top-10 h-48 w-48 rounded-full bg-[#FF9933] blur-3xl" />
+                <div className="absolute right-0 top-0 h-36 w-36 rounded-full bg-[#138808] blur-3xl" />
+                <div className="absolute bottom-0 left-1/2 h-32 w-32 -translate-x-1/2 rounded-full bg-[#1d4ed8] blur-3xl" />
+              </div>
+              <div className="relative flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <div className="flex items-center gap-3 mb-3">
+                    <div className="flex items-center gap-2 rounded-full bg-white/10 px-3 py-1.5 backdrop-blur">
+                      <Zap className="h-4 w-4 text-[#FF9933]" />
+                      <span className="text-xs font-bold uppercase tracking-[0.22em] text-white/90">{t('landing.tech_kicker')}</span>
+                    </div>
+                  </div>
+                  <h2 className={`${headingFont.className} text-2xl font-semibold tracking-tight text-white sm:text-3xl lg:text-4xl`}>
+                    {t('landing.tech_title')}
+                  </h2>
+                  <p className="mt-3 max-w-2xl text-base leading-7 text-white/70 sm:text-lg">{t('landing.tech_desc')}</p>
+                </div>
+                {/* Sarvam AI Logo/Badge */}
+                <div className="shrink-0 flex flex-col items-center gap-2">
+                  <div className="flex items-center gap-3 rounded-2xl bg-white/10 border border-white/20 px-5 py-4 backdrop-blur-xl">
+                    <div className="flex flex-col items-center">
+                      <div className="flex items-baseline gap-0.5">
+                        <span className="text-2xl font-extrabold text-white tracking-tight">sarvam</span>
+                        <span className="text-2xl font-extrabold text-[#FF9933] tracking-tight">.ai</span>
+                      </div>
+                      <span className="text-[10px] font-medium text-white/50 uppercase tracking-[0.2em] mt-0.5">{t('landing.tech_partner_label')}</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Capability cards */}
+            <div className="bg-gradient-to-b from-white to-[#fffaf3] p-6 sm:p-8">
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                {/* STT Card */}
+                <div className={`group rounded-[1.75rem] border border-blue-100 bg-gradient-to-br from-blue-50 via-white to-indigo-50/50 p-6 shadow-sm transition duration-300 hover:-translate-y-1 hover:shadow-lg ${techInView ? 'stagger-item in-view' : 'stagger-item'}`} style={{ animationDelay: techInView ? '0.1s' : '0s' }}>
+                  <div className="mb-4 inline-flex rounded-2xl bg-blue-100 p-3">
+                    <Mic className="h-6 w-6 text-blue-700" />
+                  </div>
+                  <div className="flex items-center gap-2 mb-2">
+                    <h3 className="text-lg font-extrabold tracking-tight text-slate-950">{t('landing.tech_stt_title')}</h3>
+                    <span className="rounded-full bg-blue-100 px-2 py-0.5 text-[10px] font-bold text-blue-700">Saaras v3</span>
+                  </div>
+                  <p className="text-sm leading-6 text-slate-600">{t('landing.tech_stt_desc')}</p>
+                </div>
+
+                {/* TTS Card */}
+                <div className={`group rounded-[1.75rem] border border-emerald-100 bg-gradient-to-br from-emerald-50 via-white to-teal-50/50 p-6 shadow-sm transition duration-300 hover:-translate-y-1 hover:shadow-lg ${techInView ? 'stagger-item in-view' : 'stagger-item'}`} style={{ animationDelay: techInView ? '0.2s' : '0s' }}>
+                  <div className="mb-4 inline-flex rounded-2xl bg-emerald-100 p-3">
+                    <Volume2 className="h-6 w-6 text-emerald-700" />
+                  </div>
+                  <div className="flex items-center gap-2 mb-2">
+                    <h3 className="text-lg font-extrabold tracking-tight text-slate-950">{t('landing.tech_tts_title')}</h3>
+                    <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-700">Bulbul v3</span>
+                  </div>
+                  <p className="text-sm leading-6 text-slate-600">{t('landing.tech_tts_desc')}</p>
+                </div>
+
+                {/* Translation Card */}
+                <div className={`group rounded-[1.75rem] border border-purple-100 bg-gradient-to-br from-purple-50 via-white to-violet-50/50 p-6 shadow-sm transition duration-300 hover:-translate-y-1 hover:shadow-lg sm:col-span-2 lg:col-span-1 ${techInView ? 'stagger-item in-view' : 'stagger-item'}`} style={{ animationDelay: techInView ? '0.3s' : '0s' }}>
+                  <div className="mb-4 inline-flex rounded-2xl bg-purple-100 p-3">
+                    <Globe className="h-6 w-6 text-purple-700" />
+                  </div>
+                  <div className="flex items-center gap-2 mb-2">
+                    <h3 className="text-lg font-extrabold tracking-tight text-slate-950">{t('landing.tech_translate_title')}</h3>
+                    <span className="rounded-full bg-purple-100 px-2 py-0.5 text-[10px] font-bold text-purple-700">Mayura v1</span>
+                  </div>
+                  <p className="text-sm leading-6 text-slate-600">{t('landing.tech_translate_desc')}</p>
+                </div>
+              </div>
+
+              {/* Language support strip */}
+              <div className="mt-6 rounded-2xl bg-slate-50 border border-slate-100 p-4 sm:p-5">
+                <div className="flex flex-wrap items-center gap-3">
+                  <div className="flex items-center gap-2">
+                    <Languages className="h-4 w-4 text-[#b45309]" />
+                    <span className="text-xs font-bold uppercase tracking-[0.18em] text-slate-500">{t('landing.tech_languages_label')}</span>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {['Hindi', 'Bengali', 'Tamil', 'Telugu', 'Marathi', 'Gujarati', 'Kannada', 'Malayalam', 'Punjabi', 'Odia', 'English'].map((lang) => (
+                      <span key={lang} className="rounded-full bg-white border border-slate-200 px-2.5 py-1 text-[11px] font-semibold text-slate-700">{lang}</span>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
         <section ref={storyRef} className="mt-16 grid gap-6 lg:grid-cols-[0.95fr_1.05fr] lg:items-center">
           <div className="rounded-[2rem] border border-slate-200/80 bg-white/80 p-8 shadow-[0_24px_70px_rgba(15,23,42,0.07)] backdrop-blur">
             <div className={`text-sm font-semibold uppercase tracking-[0.22em] text-[#b45309] ${storyInView ? 'animate-fade-in-left' : 'opacity-0'}`}>
@@ -467,8 +568,14 @@ export default function Home() {
           </div>
         </section>
 
-        <footer className="mt-16 border-t border-slate-200/80 pt-8 text-center">
-          <div className="text-xs font-medium text-slate-500 sm:text-sm">{t('landing.footer')}</div>
+        <footer className="mt-16 border-t border-slate-200/80 pt-8 pb-2">
+          <div className="flex flex-col items-center gap-3">
+            <div className="text-xs font-medium text-slate-500 sm:text-sm">{t('landing.footer')}</div>
+            <div className="flex items-center gap-2 text-[11px] text-slate-400">
+              <span>{t('landing.footer_speech')}</span>
+              <span className="font-bold text-slate-500">sarvam.ai</span>
+            </div>
+          </div>
         </footer>
       </div>
     </div>

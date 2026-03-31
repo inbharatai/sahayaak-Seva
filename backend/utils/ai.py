@@ -198,8 +198,29 @@ def chat_completion(message: str, context: str = None) -> dict:
 
 
 def translate_text(text: str, source_lang: str, target_lang: str, quality_mode: str = "natural") -> dict:
-    ai = get_client()
+    """Translate text. Priority: Sarvam Mayura v1 → OpenAI GPT-4o-mini fallback."""
     mode = quality_mode if quality_mode in {"literal", "natural", "formal"} else "natural"
+
+    # 1) Try Sarvam Translate (India-first, low-latency)
+    try:
+        from utils.sarvam import translate as sarvam_translate, is_available as sarvam_ok, translate_supports_language
+        if sarvam_ok() and translate_supports_language(source_lang) and translate_supports_language(target_lang):
+            result = sarvam_translate(text, source_lang, target_lang, mode)
+            if result["success"]:
+                return {
+                    "translated_text": result["translated_text"],
+                    "source_lang": source_lang,
+                    "target_lang": target_lang,
+                    "quality_mode": mode,
+                }
+            # Log Sarvam failure, fall through to OpenAI
+            import logging
+            logging.getLogger("ai").warning("Sarvam Translate fallback: %s", result.get("error"))
+    except ImportError:
+        pass
+
+    # 2) OpenAI GPT-4o-mini fallback (covers all languages including unsupported by Sarvam)
+    ai = get_client()
     if not ai:
         return {
             "translated_text": text,
