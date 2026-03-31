@@ -45,7 +45,7 @@ const asm = {
   },
   nav: {
     dashboard: "ডেচব'ৰ্ড",
-    chat: "AI চাট",
+    chat: "AI কথা-বতৰা",
     children: "শিশু",
     mothers: "মাতৃ",
     nutrition: "পুষ্টি",
@@ -78,7 +78,7 @@ const asm = {
     recent_visits: "শেহতীয়া পৰিদৰ্শন"
   },
   chat: {
-    title: "AI চাট",
+    title: "AI কথা-বতৰা",
     subtitle: "যিকোনো কথা সুধিওক — স্বাস্থ্য, পুষ্টি, আঁচনি আৰু আৰু বহুতো",
     translate: "অনুবাদ",
     translation: "অনুবাদ",
@@ -315,7 +315,7 @@ const asm = {
     hero_desc: "শিশু পুষ্টি নিৰীক্ষণ, মাতৃ স্বাস্থ্য ট্ৰেকিং আৰু চৰকাৰী আঁচনি সহায়তাৰ বাবে AI সবলীকৰণ",
     get_started: "আৰম্ভ কৰক",
     features_title: "ফিল্ডত আপোনাৰ সকলো প্ৰয়োজন",
-    f_chat: "AI চাট সহায়ক",
+    f_chat: "AI কথা-বতৰা সহায়ক",
     f_chat_d: "AI ব্যৱহাৰ কৰি স্বাস্থ্য প্ৰশ্ন সুধিওক, পুষ্টি পৰামৰ্শ লওক",
     f_growth: "শিশু বৃদ্ধি নিৰীক্ষণ",
     f_growth_d: "WHO মানক বৃদ্ধি শ্ৰেণীবিভাজনৰ সৈতে ওজন আৰু উচ্চতা ট্ৰেক কৰক",
@@ -352,8 +352,8 @@ const asm = {
     pill_voice: "কণ্ঠস্বৰ-প্ৰথম সমৰ্থন",
     pill_gov: "চৰকাৰী আঁচনিৰ চোৰাংচোৱা",
     pill_mobile: "যিকোনো মোবাইলৰ বাবে নিৰ্মিত",
-    pill_multilingual: "১৩ ভাষাৰ অভিজ্ঞতা",
-    trust_languages_value: "13",
+    pill_multilingual: "১২ ভাষাৰ অভিজ্ঞতা",
+    trust_languages_value: "12",
     trust_languages_label: "ভাৰতীয় ভাষা সমৰ্থিত",
     trust_schemes_value: ".gov",
     trust_schemes_label: "চৰকাৰী আঁচনিৰ উৎস ফিল্টাৰিং",
