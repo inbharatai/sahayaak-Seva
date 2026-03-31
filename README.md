@@ -23,7 +23,7 @@
 
 <!-- Badge Row 1 -->
 [![Private](https://img.shields.io/badge/Private_Enterprise_Repo-FF0000?style=for-the-badge&logo=github&logoColor=white)]()
-[![Version](https://img.shields.io/badge/v2.0.0-059669?style=for-the-badge&label=version)](https://github.com/inbharatai/SahaayakSeva/releases)
+[![Version](https://img.shields.io/badge/v3.0.0-059669?style=for-the-badge&label=version)](https://github.com/inbharatai/SahaayakSeva/releases)
 [![Build](https://img.shields.io/badge/passing-047857?style=for-the-badge&logo=github-actions&logoColor=white&label=build)]()
 [![License](https://img.shields.io/badge/MIT-000080?style=for-the-badge&label=license)](LICENSE)
 
@@ -35,6 +35,7 @@
 ![Next.js](https://img.shields.io/badge/Next.js_14-000000?style=flat-square&logo=next.js&logoColor=white)
 ![React](https://img.shields.io/badge/React_18-61DAFB?style=flat-square&logo=react&logoColor=black)
 ![GPT-4o](https://img.shields.io/badge/GPT--4o_Vision-412991?style=flat-square&logo=openai&logoColor=white)
+![Sarvam AI](https://img.shields.io/badge/Sarvam_AI-FF9933?style=flat-square&logoColor=white)
 ![Claude](https://img.shields.io/badge/Claude-6B4FBB?style=flat-square&logo=anthropic&logoColor=white)
 ![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=flat-square&logo=typescript&logoColor=white)
 ![SQLite](https://img.shields.io/badge/SQLite-003B57?style=flat-square&logo=sqlite&logoColor=white)
@@ -64,7 +65,10 @@
 
 </div>
 
-**Core AI engine:** GPT-4o and GPT-4o Vision power document OCR, visual health screening, chat, nutrition advice, and scheme lookups. Child/mother tracking, notes, reminders, reports, and nutrition guides work fully offline without any API key.
+**Hybrid AI architecture:**
+- **Sarvam AI** (India-first) -- TTS via Bulbul v3, STT via Saaras v3, Translation via Mayura v1. Purpose-built for Indian languages with low latency and high accuracy.
+- **OpenAI GPT-4o** -- Document OCR (Vision), visual health screening, chat reasoning, nutrition advice, and scheme lookups.
+- **Offline-first** -- Child/mother tracking, notes, reminders, reports, and nutrition guides work fully without any API key.
 
 <br/>
 
@@ -97,8 +101,8 @@
 | **Government Schemes** | Six major schemes: POSHAN, PMMVY, JSY, PMAY, ICDS, JSSK | AI-enriched search using live `.gov.in` web results |
 | **Nutrition Advisor** | Tailored dietary guidance by category | Covers infants, toddlers, pregnant, and lactating mothers; vegetarian options |
 | **News Feed** | Dual-tab feed: general news and government Seva notifications | Multilingual, state-aware, scored by trust, freshness, and locality |
-| **Voice I/O** | Speech-to-text and text-to-speech for hands-free operation | OpenAI `tts-1-hd` (primary), gTTS fallback; Whisper / VOSK (STT); 🔊 Read Aloud on chat |
-| **Translation** | Full UI and content translation across 13 Indian languages | Three modes: literal, natural, and formal |
+| **Voice I/O** | Speech-to-text and text-to-speech for hands-free operation | Sarvam Bulbul v3 (TTS), Saaras v3 (STT) with gTTS/VOSK fallback; Read Aloud on chat |
+| **Translation** | Full UI and content translation across 13 Indian languages | Sarvam Mayura v1 (primary), OpenAI fallback; three modes: literal, natural, formal |
 | **Notes and Reminders** | Field notes with browser notifications and iCalendar export | Searchable, shareable, auto-generated for high-risk screenings |
 | **Reports and Visits** | Log field visits, generate reports, view dashboard statistics | Aggregate views for supervisors and auditors |
 | **Offline Support** | PWA with service worker and request queuing | Works without internet; syncs when connection returns |
@@ -129,7 +133,7 @@
 
 <br/>
 
-**v2.0 Released** &nbsp;&middot;&nbsp; **GPT-4o Vision OCR** &nbsp;&middot;&nbsp; **Visual Health Screening** &nbsp;&middot;&nbsp; **13 Indian Languages** &nbsp;&middot;&nbsp; **WHO Growth Standards** &nbsp;&middot;&nbsp; **Auto-Category Detection**
+**v3.0 Released** &nbsp;&middot;&nbsp; **Sarvam AI Speech & Translation** &nbsp;&middot;&nbsp; **GPT-4o Vision OCR** &nbsp;&middot;&nbsp; **Visual Health Screening** &nbsp;&middot;&nbsp; **13 Indian Languages** &nbsp;&middot;&nbsp; **WHO Growth Standards**
 
 </div>
 
@@ -184,7 +188,20 @@
 
 <br/>
 
-## What's New in v2.0
+## What's New in v3.0
+
+| Upgrade | Before | After |
+|:--------|:-------|:------|
+| **Text-to-Speech** | OpenAI tts-1-hd (English-centric) | **Sarvam Bulbul v3** -- natural Indian-language voices across 11 languages |
+| **Speech-to-Text** | OpenAI Whisper-1 | **Sarvam Saaras v3** -- optimized for Indian speech with auto language detection |
+| **Translation** | OpenAI GPT-4o-mini (generic LLM) | **Sarvam Mayura v1** -- purpose-built Indian language translation with formal/colloquial modes |
+| **Architecture** | Single AI provider (OpenAI) | **Hybrid** -- Sarvam AI for speech/translation, OpenAI for reasoning/vision |
+| **Fallback Chain** | OpenAI or nothing | **Graceful** -- Sarvam → gTTS/VOSK/OpenAI fallback on every path |
+| **Landing Page** | No technology branding | **Sarvam AI technology partner section** with capability cards |
+| **Latency** | Global API roundtrip | **India-optimized** -- Sarvam APIs serve from Indian infrastructure |
+
+<details>
+<summary><b>v2.0 Changes (click to expand)</b></summary>
 
 | Upgrade | Before | After |
 |:--------|:-------|:------|
@@ -197,6 +214,8 @@
 | **Camera Capture** | File picker only | `capture="environment"` -- opens rear camera directly on mobile devices |
 | **Deployment** | Local only | Render Blueprint (render.yaml) for one-click cloud deployment |
 | **Configurable Storage** | Hardcoded paths | `SAHAAYAK_DB_PATH` and `SAHAAYAK_UPLOAD_DIR` env vars for cloud storage |
+
+</details>
 
 <br/>
 
@@ -219,8 +238,9 @@
 | Decision | Reason |
 |:---------|:-------|
 | **No ORM** | Intentional raw SQLite for minimal dependencies and full control |
-| **AI via `utils/ai.py`** | All AI calls go through a single module -- routers never import AI clients directly |
-| **GPT-4o Vision as sole OCR** | Replaces Tesseract -- reads all Indian scripts, handwritten text, and degraded documents |
+| **AI via `utils/ai.py` + `utils/sarvam.py`** | All AI calls go through dedicated modules -- routers never import AI clients directly |
+| **Sarvam AI for Speech & Translation** | India-first TTS (Bulbul v3), STT (Saaras v3), Translation (Mayura v1) with graceful fallbacks |
+| **GPT-4o Vision as sole OCR** | Reads all Indian scripts, handwritten text, and degraded documents |
 | **WHO Growth Engine** | Built-in weight-for-age classification using official WHO reference data |
 | **Parameterized Queries** | All SQL uses parameterized inputs -- no string interpolation, ever |
 | **Magic-Byte Validation** | File uploads validated by content bytes, not client-reported MIME headers |
@@ -253,7 +273,8 @@ SahaayakSeva/
 |   |   +-- voice.py               # STT + TTS + voice Q&A
 |   |   +-- news.py                # Multilingual news feed
 |   +-- utils/
-|       +-- ai.py                  # AI client, GPT-4o Vision, health screening, preprocessing
+|       +-- ai.py                  # OpenAI client, GPT-4o Vision, health screening, preprocessing
+|       +-- sarvam.py              # Sarvam AI: Bulbul TTS, Saaras STT, Mayura Translation
 |       +-- growth.py              # WHO growth classification logic
 |       +-- audit.py               # Action audit logging
 |       +-- news_router.py         # News scoring, caching, fallback
@@ -436,10 +457,13 @@ Point the camera at a child or mother -- GPT-4o Vision analyzes the photo for vi
 ![SQLite](https://img.shields.io/badge/SQLite_(WAL)-003B57?style=for-the-badge&logo=sqlite&logoColor=white)
 ![Pydantic](https://img.shields.io/badge/Pydantic_v2-E92063?style=for-the-badge&logo=pydantic&logoColor=white)
 
-### AI and Vision
+### AI, Speech & Vision
+![Sarvam AI](https://img.shields.io/badge/Sarvam_AI-FF9933?style=for-the-badge&logoColor=white)
+![Bulbul TTS](https://img.shields.io/badge/Bulbul_v3_(TTS)-138808?style=for-the-badge)
+![Saaras STT](https://img.shields.io/badge/Saaras_v3_(STT)-1D4ED8?style=for-the-badge)
+![Mayura](https://img.shields.io/badge/Mayura_v1_(Translate)-6B21A8?style=for-the-badge)
 ![GPT-4o](https://img.shields.io/badge/GPT--4o-412991?style=for-the-badge&logo=openai&logoColor=white)
 ![GPT-4o Vision](https://img.shields.io/badge/GPT--4o_Vision-412991?style=for-the-badge&logo=openai&logoColor=white)
-![Whisper](https://img.shields.io/badge/Whisper_(STT)-FF6F00?style=for-the-badge)
 ![PyMuPDF](https://img.shields.io/badge/PyMuPDF-2E8B57?style=for-the-badge)
 ![Pillow](https://img.shields.io/badge/Pillow-3776AB?style=for-the-badge)
 
@@ -508,8 +532,8 @@ Point the camera at a child or mother -- GPT-4o Vision analyzes the photo for vi
 | **Nutrition** | `POST /api/nutrition/advice` &middot; `GET .../categories` &middot; `GET .../quick-guide/{category}` | AI nutrition advice + offline quick guides |
 | **Schemes** | `GET /api/schemes/list` &middot; `POST .../info` &middot; `GET .../info/{id}` | Government scheme lookup with AI-enriched search |
 | **Reports** | `GET/POST/DELETE /api/reports/visits` &middot; `GET/POST/DELETE /api/reports/` &middot; `GET .../dashboard/stats` | Field visits, reports, dashboard statistics |
-| **Voice** | `POST /api/voice/transcribe` &middot; `POST .../speak` &middot; `POST .../ask` | Speech-to-text, text-to-speech, voice Q&A |
-| **Translation** | `POST /api/translation/` &middot; `GET .../languages` | 13-language translation |
+| **Voice** | `POST /api/voice/transcribe` &middot; `POST .../speak` &middot; `POST .../ask` | Sarvam Saaras STT, Bulbul TTS, voice Q&A |
+| **Translation** | `POST /api/translation/` &middot; `GET .../languages` | Sarvam Mayura translation (13 languages) |
 | **News** | `GET /api/news/feed` &middot; `GET .../categories` | State-wise multilingual news feed |
 
 **Auth:** Routes require API key via `x-api-key` header when `SAHAAYAK_REQUIRE_API_KEY=true`. Health and root endpoints are always public.
@@ -557,7 +581,7 @@ The repo includes a [`render.yaml`](render.yaml) Blueprint for one-click deploym
 # 1. Push to GitHub
 # 2. Go to render.com -> New Blueprint Instance
 # 3. Connect your repo -- Render auto-detects render.yaml
-# 4. Set secrets: OPENAI_API_KEY, SAHAAYAK_API_KEY, NEXT_PUBLIC_API_KEY
+# 4. Set secrets: OPENAI_API_KEY, SARVAM_API_KEY, SAHAAYAK_API_KEY, NEXT_PUBLIC_API_KEY
 # 5. Deploy
 ```
 
@@ -604,6 +628,11 @@ The persistent disk stores your SQLite database and uploaded documents -- they s
 | Variable | Required | Purpose |
 |:---------|:--------:|:--------|
 | `OPENAI_API_KEY` | For AI | Chat, GPT-4o Vision OCR, visual screening, nutrition, schemes |
+| `SARVAM_API_KEY` | For speech | TTS (Bulbul v3), STT (Saaras v3), Translation (Mayura v1) |
+| `SARVAM_BASE_URL` | No | Sarvam API base URL (default: `https://api.sarvam.ai`) |
+| `SARVAM_TTS_MODEL` | No | TTS model (default: `bulbul:v3`) |
+| `SARVAM_STT_MODEL` | No | STT model (default: `saaras:v3`) |
+| `SARVAM_TRANSLATE_MODEL` | No | Translation model (default: `mayura:v1`) |
 | `SERPER_API_KEY` | No | Live web search for schemes and news |
 | `SAHAAYAK_API_KEY` | Prod | API key for protected routes |
 | `SAHAAYAK_REQUIRE_API_KEY` | No | `true`/`false` -- enforce API key auth (default: false) |
@@ -627,7 +656,7 @@ The persistent disk stores your SQLite database and uploaded documents -- they s
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | No | Supabase anonymous key |
 
 > [!IMPORTANT]
-> **Without an API key:** Child/mother tracking, notes, reminders, reports, nutrition guides, and the scheme database remain fully functional. Only AI chat, vision OCR, visual screening, and AI-powered translations require an OpenAI API key.
+> **Without API keys:** Child/mother tracking, notes, reminders, reports, nutrition guides, and the scheme database remain fully functional. AI chat, vision OCR, and visual screening require OpenAI. TTS, STT, and translation require Sarvam AI (with gTTS/VOSK/OpenAI fallbacks).
 
 </details>
 
@@ -654,7 +683,7 @@ The persistent disk stores your SQLite database and uploaded documents -- they s
 5. **Open** a Pull Request
 
 > [!NOTE]
-> **Project conventions:** No ORM (raw SQLite) &middot; Never hardcode English strings (use `t()`) &middot; All AI calls through `utils/ai.py` &middot; Parameterized SQL queries only &middot; Audit every mutation with `log_action()` &middot; Magic-byte validation on file uploads &middot; Add translations for all 13 locales
+> **Project conventions:** No ORM (raw SQLite) &middot; Never hardcode English strings (use `t()`) &middot; All AI calls through `utils/ai.py` or `utils/sarvam.py` &middot; Parameterized SQL queries only &middot; Audit every mutation with `log_action()` &middot; Magic-byte validation on file uploads &middot; Add translations for all 13 locales
 
 <br/>
 
@@ -692,6 +721,7 @@ This project is licensed under the **MIT License** -- see the [LICENSE](LICENSE)
 ![FastAPI](https://img.shields.io/badge/FastAPI-009688?style=flat-square&logo=fastapi&logoColor=white)
 ![Next.js](https://img.shields.io/badge/Next.js-000000?style=flat-square&logo=next.js&logoColor=white)
 ![React](https://img.shields.io/badge/React-61DAFB?style=flat-square&logo=react&logoColor=black)
+![Sarvam AI](https://img.shields.io/badge/Sarvam_AI-FF9933?style=flat-square&logoColor=white)
 ![GPT-4o](https://img.shields.io/badge/GPT--4o-412991?style=flat-square&logo=openai&logoColor=white)
 ![Claude](https://img.shields.io/badge/Claude-6B4FBB?style=flat-square&logo=anthropic&logoColor=white)
 ![SQLite](https://img.shields.io/badge/SQLite-003B57?style=flat-square&logo=sqlite&logoColor=white)
