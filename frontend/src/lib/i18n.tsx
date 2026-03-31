@@ -13,10 +13,10 @@ import bn from '@/locales/bn';
 import pa from '@/locales/pa';
 import od from '@/locales/od';
 import asm from '@/locales/asm';
-import ur from '@/locales/ur';
+
 
 const locales: Record<string, any> = {
-  en, hi, ta, te, kn, ml, mr, gu, bn, pa, or: od, as: asm, ur,
+  en, hi, ta, te, kn, ml, mr, gu, bn, pa, or: od, as: asm,
 };
 
 export const LANGUAGES = [
@@ -32,7 +32,6 @@ export const LANGUAGES = [
   { code: 'pa', name: 'Punjabi', nativeName: 'ਪੰਜਾਬੀ' },
   { code: 'or', name: 'Odia', nativeName: 'ଓଡ଼ିଆ' },
   { code: 'as', name: 'Assamese', nativeName: 'অসমীয়া' },
-  { code: 'ur', name: 'Urdu', nativeName: 'اردو' },
 ];
 
 interface I18nContextType {

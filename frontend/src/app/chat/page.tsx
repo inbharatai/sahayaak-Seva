@@ -186,7 +186,6 @@ export default function ChatPage() {
               <option value="pa">ਪੰਜਾਬੀ</option>
               <option value="or">ଓଡ଼ିଆ</option>
               <option value="as">অসমীয়া</option>
-              <option value="ur">اردو</option>
             </select>
             <button onClick={handleTranslate} className="px-3 py-1.5 bg-seva-500 text-white rounded-lg text-sm hover:bg-seva-600">
               {t('chat.translate')}

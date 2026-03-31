@@ -72,6 +72,5 @@ def supported_languages():
             {"code": "pa", "name": "Punjabi"},
             {"code": "or", "name": "Odia"},
             {"code": "as", "name": "Assamese"},
-            {"code": "ur", "name": "Urdu"},
         ]
     }

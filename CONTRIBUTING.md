@@ -152,7 +152,6 @@ SahaayakSeva supports 13 Indian languages. Translation contributions are highly 
    - `pa.ts` (Punjabi)
    - `asm.ts` (Assamese)
    - `od.ts` (Odia)
-   - `ur.ts` (Urdu)
 
 2. **Adding a new key**: Add the key and English value to `en.ts` first, then add translations to all other locale files.
 

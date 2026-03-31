@@ -305,7 +305,7 @@ SahaayakSeva/
 |       +-- components/            # Reusable UI components
 |       +-- hooks/                 # Custom React hooks
 |       +-- lib/                   # API client, i18n, offline, media, PDF
-|       +-- locales/               # 13 language translation files
+|       +-- locales/               # 12 language translation files
 |
 +-- render.yaml                    # Render Blueprint -- one-click cloud deploy
 +-- CLAUDE.md                      # AI assistant project context
@@ -495,14 +495,13 @@ Point the camera at a child or mother -- GPT-4o Vision analyzes the photo for vi
 <tr><td>Gujarati &#2711;&#2753;&#2716;&#2736;&#2750;&#2724;&#2752;</td><td><code>gu</code></td><td>Gujarati</td><td></td><td>Kannada &#3221;&#3240;&#3277;&#3240;&#3233;</td><td><code>kn</code></td><td>Kannada</td></tr>
 <tr><td>Malayalam &#3374;&#3378;&#3375;&#3390;&#3379;&#3330;</td><td><code>ml</code></td><td>Malayalam</td><td></td><td>Punjabi &#2602;&#2672;&#2588;&#2622;&#2604;&#2624;</td><td><code>pa</code></td><td>Gurmukhi</td></tr>
 <tr><td>Assamese &#2437;&#2488;&#2478;&#2496;&#2479;&#2492;&#2494;</td><td><code>as</code></td><td>Assamese</td><td></td><td>Odia &#2835;&#2849;&#2876;&#2879;&#2822;</td><td><code>or</code></td><td>Odia</td></tr>
-<tr><td>Urdu &#1575;&#1585;&#1583;&#1608;</td><td><code>ur</code></td><td>Nastaliq</td><td></td><td></td><td></td><td></td></tr>
 </table>
 
 <br/>
 
 **Translation Quality Modes:** &nbsp; `Literal` &nbsp;&middot;&nbsp; `Natural` &nbsp;&middot;&nbsp; `Formal`
 
-**GPT-4o Vision OCR:** Reads all 13 scripts including handwritten text, stamps, and degraded documents
+**GPT-4o Vision OCR:** Reads all 12 scripts including handwritten text, stamps, and degraded documents
 
 </div>
 
@@ -533,7 +532,7 @@ Point the camera at a child or mother -- GPT-4o Vision analyzes the photo for vi
 | **Schemes** | `GET /api/schemes/list` &middot; `POST .../info` &middot; `GET .../info/{id}` | Government scheme lookup with AI-enriched search |
 | **Reports** | `GET/POST/DELETE /api/reports/visits` &middot; `GET/POST/DELETE /api/reports/` &middot; `GET .../dashboard/stats` | Field visits, reports, dashboard statistics |
 | **Voice** | `POST /api/voice/transcribe` &middot; `POST .../speak` &middot; `POST .../ask` | Sarvam Saaras STT, Bulbul TTS, voice Q&A |
-| **Translation** | `POST /api/translation/` &middot; `GET .../languages` | Sarvam Mayura translation (13 languages) |
+| **Translation** | `POST /api/translation/` &middot; `GET .../languages` | Sarvam Mayura translation (12 languages) |
 | **News** | `GET /api/news/feed` &middot; `GET .../categories` | State-wise multilingual news feed |
 
 **Auth:** Routes require API key via `x-api-key` header when `SAHAAYAK_REQUIRE_API_KEY=true`. Health and root endpoints are always public.

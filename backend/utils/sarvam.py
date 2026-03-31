@@ -83,7 +83,7 @@ _LANG_TO_BCP47 = {
     "pa": "pa-IN",
     "as": "as-IN",
     "or": "od-IN",   # Sarvam uses "od-IN" for Odia
-    "ur": "ur-IN",
+
 }
 
 # Languages supported by Bulbul TTS (v3) — 11 languages
@@ -140,7 +140,7 @@ def _with_retry(fn, max_retries: int = 3, base_delay: float = 1.0):
 def text_to_speech(
     text: str,
     lang: str = "en",
-    speaker: str = "meera",
+    speaker: str = "priya",
     pace: float = 1.0,
 ) -> dict:
     """
@@ -191,7 +191,7 @@ def text_to_speech(
         "model": SARVAM_TTS_MODEL,
         "speaker": speaker,
         "pace": pace,
-        "speech_sample_rate": "22050",
+        "speech_sample_rate": 22050,
         "output_audio_codec": "mp3",
     }
 

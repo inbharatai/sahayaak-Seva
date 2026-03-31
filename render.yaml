@@ -15,6 +15,8 @@ services:
         sync: false          # set manually in Render dashboard
       - key: SERPER_API_KEY
         sync: false
+      - key: SARVAM_API_KEY
+        sync: false          # set manually in Render dashboard
       - key: SAHAAYAK_API_KEY
         generateValue: true  # auto-generate a random secret
       - key: SAHAAYAK_REQUIRE_API_KEY

@@ -446,7 +446,7 @@ const en = {
     email_title: "Gmail built right into your workspace",
     email_desc: "No more switching apps. Read your inbox, let AI compose replies in any language, and send — all without leaving SahaayakSeva. Just your Gmail and app password.",
     email_chip_1: "Read inbox",
-    email_chip_2: "AI compose in 13 languages",
+    email_chip_2: "AI compose in 12 languages",
     email_chip_3: "Send & reply",
     email_chip_4: "No SMTP setup needed",
     impact_workers_value: "1.4M+",

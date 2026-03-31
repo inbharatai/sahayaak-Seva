@@ -8,7 +8,7 @@
 - Frontend: Next.js 14 + React 18 + TypeScript on `:3006` — `frontend/`
 - Database: SQLite (raw, no ORM) — `backend/sahaayakseva.db`
 - AI: GPT-4o-mini via `utils/ai.py` for chat/reasoning. Sarvam AI via `utils/sarvam.py` for TTS/STT/translation. All calls degrade gracefully if keys are missing.
-- 13 languages: English + Hindi, Bengali, Tamil, Telugu, Marathi, Gujarati, Kannada, Malayalam, Punjabi, Assamese, Odia, Urdu
+- 12 languages: English + Hindi, Bengali, Tamil, Telugu, Marathi, Gujarati, Kannada, Malayalam, Punjabi, Assamese, Odia
 
 ## Quick start
 
@@ -175,7 +175,7 @@ Interactive docs: `http://127.0.0.1:8001/docs`
 ### Frontend (TypeScript)
 - API calls -> centralized in `frontend/src/lib/api.ts` — **never raw fetch**
 - i18n -> `t("key")` from `useTranslation()` — **never hardcode English strings in JSX**
-- Add keys to locale files in `frontend/src/locales/` (13 language files)
+- Add keys to locale files in `frontend/src/locales/` (12 language files)
 - Auth state -> Supabase via AuthProvider (optional — leave blank for open mode)
 - Offline support -> `frontend/src/lib/offline.ts` queues requests when disconnected
 - Media utilities -> `frontend/src/lib/media.ts` for image/video handling

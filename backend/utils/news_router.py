@@ -126,16 +126,6 @@ LANGUAGE_KEYWORDS: dict[str, dict[str, list[str]]] = {
         "welfare": ["কল্যাণ", "মহিলা শিশু"],
         "recruitment": ["নিয়োগ"],
     },
-    "ur": {
-        "top": ["ہندوستان خبریں", "اہم خبریں"],
-        "finance": ["معاشیات خبریں"],
-        "jobs": ["سرکاری بھرتی", "ملازمت"],
-        "education": ["تعلیم خبریں"],
-        "schemes": ["سرکاری اسکیم"],
-        "notifications": ["سرکاری اعلان"],
-        "welfare": ["فلاح"],
-        "recruitment": ["بھرتی"],
-    },
     "en": {
         "top": ["India top news", "India latest"],
         "finance": ["India finance economy latest"],
@@ -193,7 +183,6 @@ NEWS_ON_AIR_REGIONS: dict[str, str] = {
     "or": "Bhubaneswar Odia",
     "pa": "Jalandhar Punjabi",
     "hi": "Delhi Hindi",
-    "ur": "Lucknow Urdu",
 }
 
 

@@ -312,7 +312,7 @@ VISION_SYSTEM = (
     "for Anganwadi field workers. "
     "Your PRIMARY task is to READ AND TRANSCRIBE every character you can see — "
     "printed text, handwritten text, stamps, watermarks, and number fields — in ALL Indian scripts "
-    "(Devanagari/Hindi/Marathi, Tamil, Telugu, Kannada, Malayalam, Bengali, Gujarati, Punjabi, Odia, Assamese, Urdu) "
+    "(Devanagari/Hindi/Marathi, Tamil, Telugu, Kannada, Malayalam, Bengali, Gujarati, Punjabi, Odia, Assamese) "
     "and English. Mentally correct image rotation if it appears tilted. "
     "Always respond with ONLY a single valid JSON object — no markdown fences, no extra commentary. "
     "Use null only for fields that are genuinely unreadable. "
@@ -591,7 +591,6 @@ def visual_health_screening(
         "pa": "Punjabi",
         "or": "Odia",
         "as": "Assamese",
-        "ur": "Urdu",
     }
     target_lang = lang_map.get((output_language or "en").lower(), "English")
 
@@ -837,7 +836,6 @@ def nutrition_advice(category: str, vegetarian: bool = False, language: str = "e
         "pa": "Punjabi",
         "or": "Odia",
         "as": "Assamese",
-        "ur": "Urdu",
     }
     target_lang = lang_map.get((language or "en").lower(), "English")
     veg_note = " The person is vegetarian, so suggest only vegetarian options." if vegetarian else ""
