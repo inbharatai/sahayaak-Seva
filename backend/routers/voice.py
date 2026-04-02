@@ -4,7 +4,7 @@ import tempfile
 from datetime import date
 from fastapi import APIRouter, UploadFile, File, Form, HTTPException
 from typing import Optional
-from utils.ai import chat_completion, ai_complete, _sanitize_external, get_client
+from utils.ai import chat_completion, ai_complete, _sanitize_external, get_client, strip_markdown_for_speech
 from utils.audit import log_action
 from utils.sarvam import (
     speech_to_text as sarvam_stt,
@@ -84,6 +84,11 @@ async def text_to_speech(text: str, lang: str = "en"):
         raise HTTPException(status_code=400, detail="Text must be 1-5000 characters")
 
     import base64
+
+    # Strip markdown symbols so TTS engines don't narrate '#', '**', '-' etc.
+    text = strip_markdown_for_speech(text)
+    if not text:
+        raise HTTPException(status_code=400, detail="Text is empty after formatting cleanup")
 
     # 1) Try Sarvam Bulbul v3 (India-first TTS, natural voices)
     #    Always attempt Sarvam first for all languages — if unsupported, it errors

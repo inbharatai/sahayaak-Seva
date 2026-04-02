@@ -97,6 +97,38 @@ def _sanitize_external(text: str, max_chars: int = 3000) -> str:
     return truncated.strip()
 
 
+def strip_markdown_for_speech(text: str) -> str:
+    """
+    Strip markdown syntax so TTS engines read the text naturally.
+    Removes: headings, bold/italic markers, bullets, code fences,
+    inline code, markdown links, bare URLs, and horizontal rules.
+    Safe to call on plain text — has no effect when no markdown is present.
+    """
+    import re as _r
+    # Headings  (## Section Title → Section Title)
+    text = _r.sub(r"^#{1,6}\s+", "", text, flags=_r.MULTILINE)
+    # Bold and italic  (**text** → text,  *text* → text,  __text__ → text)
+    text = _r.sub(r"\*\*([^*\n]+)\*\*", r"\1", text)
+    text = _r.sub(r"\*([^*\n]+)\*", r"\1", text)
+    text = _r.sub(r"__([^_\n]+)__", r"\1", text)
+    text = _r.sub(r"_([^_\n]+)_", r"\1", text)
+    # Code fences and inline code
+    text = _r.sub(r"```[^\n]*\n", "", text)
+    text = _r.sub(r"```", "", text)
+    text = _r.sub(r"`([^`]+)`", r"\1", text)
+    # Markdown links → keep link text only
+    text = _r.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", text)
+    # Bare URLs (not speakable)
+    text = _r.sub(r"https?://\S+", "", text)
+    # List bullet markers  (- item  or  * item)
+    text = _r.sub(r"^[\-\*•]\s+", "", text, flags=_r.MULTILINE)
+    # Horizontal rules
+    text = _r.sub(r"^[-*_]{3,}\s*$", "", text, flags=_r.MULTILINE)
+    # Collapse excessive blank lines
+    text = _r.sub(r"\n{3,}", "\n\n", text)
+    return text.strip()
+
+
 def _preprocess_image_for_ocr(image_bytes: bytes, mime_type: str = "image/jpeg") -> tuple[bytes, str]:
     """
     Pre-process image for maximum GPT-4o Vision OCR accuracy:
@@ -850,6 +882,8 @@ Include:
 5. Daily meal plan suggestion
 6. Foods to avoid
 
+IMPORTANT: Use plain text only. Do NOT use markdown formatting, headings (#, ##),
+bold (**), italics (*), or bullet dashes (-). Use labelled lines like 'Protein:', 'Iron:' instead.
 Format as clear, actionable advice for an Anganwadi worker to share."""
 
     if not ai:
@@ -898,6 +932,9 @@ Instructions:
 3. Summarize eligibility, benefits, documents, application steps, and official portal links.
 4. If state-specific information is missing in sources, say so clearly.
 5. End with a 'Sources' section listing the official URLs.
+6. IMPORTANT: Use plain text only. Do NOT use markdown formatting, headings (#, ##),
+   bold (**), italics (*), or bullet dashes (-). Use labelled sections like
+   'Eligibility:', 'Benefits:', 'Documents:', 'Steps:' on their own lines instead.
 
 Official sources:
 {source_text}
@@ -936,9 +973,14 @@ Include:
 4. Application process (step by step)
 5. Required documents
 6. Where to apply
-7. Helpline numbers if available"""
+7. Helpline numbers if available
+
+IMPORTANT: Use plain text only. Do NOT use markdown formatting, headings (#, ##),
+bold (**), italics (*), or bullet dashes (-). Use labelled sections like
+'Eligibility:', 'Benefits:', 'Documents:', 'Steps:' on their own lines instead."""
     else:
-        prompt = query or "List all major government schemes for women and children in India."
+        prompt = (query or "List all major government schemes for women and children in India.") + \
+            " Use plain text only, no markdown formatting."
 
     if not ai:
         return get_offline_scheme_info(scheme_name)
@@ -960,67 +1002,77 @@ Include:
 
 def get_offline_nutrition(category: str, vegetarian: bool, language: str = "en") -> str:
     data = {
-        "infant": """## Infant Nutrition (0-12 months)
-- **0-6 months**: Exclusive breastfeeding
-- **6-8 months**: Introduce mashed foods (dal, rice, banana)
-- **Protein**: Breast milk, mashed dal
-- **Iron**: Green leafy vegetables (pureed), ragi porridge
-- **Vitamin C**: Orange juice (diluted), tomato soup
-- **Tip**: Feed 2-3 times daily with breast milk""",
-
-        "toddler": """## Toddler Nutrition (1-3 years)
-- **Protein**: Dal, paneer, eggs, milk, soybean
-- **Iron**: Spinach, jaggery, ragi, dates, pomegranate
-- **Vitamin C**: Amla, orange, guava, lemon
-- **Vegetarian**: Tofu, rajma, chole, peanuts
-- **Meals**: 3 main meals + 2 snacks daily
-- **Tip**: Include at least one green vegetable daily""",
-
-        "pregnant": """## Pregnant Women Nutrition
-- **Protein**: Dal, milk, paneer, eggs, nuts
-- **Iron**: Spinach, beetroot, dates, jaggery, pomegranate
-- **Vitamin C**: Amla, orange, lemon, guava
-- **Folic Acid**: Green leafy vegetables, citrus fruits
-- **Calcium**: Milk, curd, ragi, sesame
-- **Avoid**: Raw papaya, excessive caffeine, raw eggs
-- **Tip**: Take IFA tablets as prescribed""",
-
-        "lactating": """## Lactating Mother Nutrition
-- **Protein**: Dal, milk, paneer, eggs, fish, nuts
-- **Iron**: Spinach, jaggery, dates, garden cress seeds
-- **Vitamin C**: Amla, orange, guava, tomato
-- **Galactagogues**: Fenugreek, garlic, oats, fennel
-- **Hydration**: Drink 10-12 glasses of water daily
-- **Tip**: Eat 500 extra calories per day while breastfeeding"""
+        "infant": (
+            "Infant Nutrition (0 to 12 months)\n\n"
+            "0 to 6 months: Exclusive breastfeeding.\n"
+            "6 to 8 months: Introduce mashed foods like dal, rice, and banana.\n"
+            "Protein: Breast milk, mashed dal.\n"
+            "Iron: Pureed green leafy vegetables, ragi porridge.\n"
+            "Vitamin C: Diluted orange juice, tomato soup.\n"
+            "Tip: Feed 2 to 3 times daily alongside breast milk."
+        ),
+        "toddler": (
+            "Toddler Nutrition (1 to 3 years)\n\n"
+            "Protein: Dal, paneer, eggs, milk, soybean.\n"
+            "Iron: Spinach, jaggery, ragi, dates, pomegranate.\n"
+            "Vitamin C: Amla, orange, guava, lemon.\n"
+            "Vegetarian options: Tofu, rajma, chole, peanuts.\n"
+            "Meals: 3 main meals and 2 snacks daily.\n"
+            "Tip: Include at least one green vegetable daily."
+        ),
+        "pregnant": (
+            "Pregnant Women Nutrition\n\n"
+            "Protein: Dal, milk, paneer, eggs, nuts.\n"
+            "Iron: Spinach, beetroot, dates, jaggery, pomegranate.\n"
+            "Vitamin C: Amla, orange, lemon, guava.\n"
+            "Folic Acid: Green leafy vegetables, citrus fruits.\n"
+            "Calcium: Milk, curd, ragi, sesame.\n"
+            "Avoid: Raw papaya, excessive caffeine, raw eggs.\n"
+            "Tip: Take IFA tablets as prescribed."
+        ),
+        "lactating": (
+            "Lactating Mother Nutrition\n\n"
+            "Protein: Dal, milk, paneer, eggs, fish, nuts.\n"
+            "Iron: Spinach, jaggery, dates, garden cress seeds.\n"
+            "Vitamin C: Amla, orange, guava, tomato.\n"
+            "Galactagogues: Fenugreek, garlic, oats, fennel.\n"
+            "Hydration: Drink 10 to 12 glasses of water daily.\n"
+            "Tip: Eat 500 extra calories per day while breastfeeding."
+        ),
     }
     return data.get(category, "Category not found. Options: infant, toddler, pregnant, lactating")
 
 
 def get_offline_scheme_info(scheme_name: str = None) -> str:
     schemes = {
-        "POSHAN Abhiyaan": """## POSHAN Abhiyaan (PM's Overarching Scheme for Holistic Nourishment)
-- **Eligibility**: All children (0-6 years), pregnant and lactating mothers
-- **Benefits**: Nutrition support, growth monitoring, supplementary nutrition
-- **Process**: Register at nearest Anganwadi center
-- **Target**: Reduce stunting, underweight, anemia""",
-
-        "PM Matru Vandana Yojana": """## PM Matru Vandana Yojana (PMMVY)
-- **Eligibility**: Pregnant women (first live birth), age 19+
-- **Benefits**: Rs 5,000 in 3 installments
-- **Process**: Register at Anganwadi/health center with Aadhaar, bank account, MCP card
-- **Documents**: Aadhaar, bank passbook, MCP card""",
-
-        "Janani Suraksha Yojana": """## Janani Suraksha Yojana (JSY)
-- **Eligibility**: Pregnant women from BPL families
-- **Benefits**: Rs 1,400 (rural) / Rs 1,000 (urban) for institutional delivery
-- **Process**: Register with ASHA/ANM worker, deliver at govt hospital
-- **Documents**: BPL card, Aadhaar, JSY card""",
-
-        "PMAY": """## Pradhan Mantri Awas Yojana (PMAY)
-- **Eligibility**: EWS/LIG/MIG families without pucca house
-- **Benefits**: Subsidy up to Rs 2.67 lakh for house construction
-- **Process**: Apply online at pmaymis.gov.in or through CSC center
-- **Documents**: Aadhaar, income proof, land documents"""
+        "POSHAN Abhiyaan": (
+            "POSHAN Abhiyaan (PM's Overarching Scheme for Holistic Nourishment)\n\n"
+            "Eligibility: All children from 0 to 6 years, and pregnant and lactating mothers.\n"
+            "Benefits: Nutrition support, growth monitoring, and supplementary nutrition.\n"
+            "Process: Register at the nearest Anganwadi center.\n"
+            "Target: Reduce stunting, underweight, and anemia."
+        ),
+        "PM Matru Vandana Yojana": (
+            "PM Matru Vandana Yojana (PMMVY)\n\n"
+            "Eligibility: Pregnant women registering their first live birth, age 19 and above.\n"
+            "Benefits: Rs 5,000 paid in 3 installments directly to the bank account.\n"
+            "Process: Register at an Anganwadi or health center with Aadhaar, bank account, and MCP card.\n"
+            "Documents: Aadhaar card, bank passbook, MCP card."
+        ),
+        "Janani Suraksha Yojana": (
+            "Janani Suraksha Yojana (JSY)\n\n"
+            "Eligibility: Pregnant women from BPL (Below Poverty Line) families.\n"
+            "Benefits: Rs 1,400 for rural areas or Rs 1,000 for urban areas upon institutional delivery.\n"
+            "Process: Register with an ASHA or ANM worker and deliver at a government hospital.\n"
+            "Documents: BPL card, Aadhaar card, JSY card."
+        ),
+        "PMAY": (
+            "Pradhan Mantri Awas Yojana (PMAY)\n\n"
+            "Eligibility: EWS, LIG, or MIG families who do not own a pucca house.\n"
+            "Benefits: Subsidy up to Rs 2.67 lakh for house construction or purchase.\n"
+            "Process: Apply online at pmaymis.gov.in or visit a Common Service Centre.\n"
+            "Documents: Aadhaar card, income proof, land documents."
+        ),
     }
     if scheme_name and scheme_name in schemes:
         return schemes[scheme_name]

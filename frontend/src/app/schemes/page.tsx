@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import { schemesAPI } from '@/lib/api';
 import { useTranslation } from '@/lib/i18n';
 import { getPreferredSchemeState } from '@/lib/settings';
+import ReactMarkdown from 'react-markdown';
 import SpeakButton from '@/components/SpeakButton';
 import ShareSheet from '@/components/ShareSheet';
 
@@ -123,7 +124,9 @@ export default function SchemesPage() {
             <SpeakButton text={info} lang={locale} />
             <button onClick={() => setShareText(info)} className="inline-flex items-center gap-1 px-2 py-1 text-xs rounded-md bg-gray-100 text-gray-600 hover:bg-gray-200">📤</button>
           </div>
-          <div className="prose prose-sm max-w-none text-gray-700 whitespace-pre-wrap">{info}</div>
+          <div className="prose prose-sm max-w-none text-gray-700">
+            <ReactMarkdown>{info}</ReactMarkdown>
+          </div>
         </div>
       )}
 

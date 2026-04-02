@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useRef } from 'react';
+import ReactMarkdown from 'react-markdown';
 import { nutritionAPI, voiceAPI } from '@/lib/api';
 import { useTranslation } from '@/lib/i18n';
 import type { QuickGuide } from '@/lib/types';
@@ -194,7 +195,9 @@ export default function NutritionPage() {
               {ttsLoading ? t('nutrition.reading_aloud') : t('nutrition.read_aloud')}
             </button>
           </div>
-          <div className="prose prose-sm max-w-none text-gray-700 whitespace-pre-wrap">{advice}</div>
+          <div className="prose prose-sm max-w-none text-gray-700">
+            <ReactMarkdown>{advice}</ReactMarkdown>
+          </div>
         </div>
       )}
 
