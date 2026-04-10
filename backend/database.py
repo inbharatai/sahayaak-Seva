@@ -3,6 +3,10 @@ import sqlite3
 import os
 from contextlib import contextmanager
 
+# ── Database mode detection ────────────────────────────────────────────────────
+DATABASE_URL = os.environ.get("DATABASE_URL", "")
+USE_POSTGRES = DATABASE_URL.startswith("postgresql://") or DATABASE_URL.startswith("postgres://")
+
 DB_PATH = os.environ.get(
     "SAHAAYAK_DB_PATH",
     os.path.join(os.path.dirname(__file__), "sahaayakseva.db"),
@@ -11,38 +15,153 @@ DB_PATH = os.environ.get(
 # Whitelist of valid SQL identifiers to prevent injection via ensure_column
 _VALID_IDENTIFIER = re.compile(r"^[a-zA-Z_]\w{0,63}$")
 
-
-def ensure_column(conn, table: str, column: str, definition: str):
-    if not _VALID_IDENTIFIER.match(table) or not _VALID_IDENTIFIER.match(column):
-        raise ValueError(f"Invalid SQL identifier: table={table}, column={column}")
-    existing = conn.execute(f"PRAGMA table_info({table})").fetchall()
-    existing_names = {row[1] for row in existing}
-    if column not in existing_names:
-        conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {definition}")
+# ── SQLite datetime() → Postgres NOW() translation ────────────────────────────
+_SQLITE_DATETIME_RE = re.compile(
+    r"datetime\(\s*'now'\s*,\s*'([+-]\d+)\s+(\w+)'\s*\)",
+    re.IGNORECASE,
+)
 
 
-def get_connection():
-    conn = sqlite3.connect(DB_PATH, timeout=30.0)
-    conn.row_factory = sqlite3.Row
-    conn.execute("PRAGMA journal_mode=WAL")
-    conn.execute("PRAGMA foreign_keys=ON")
-    return conn
+def _translate_sql(sql: str) -> str:
+    """Translate SQLite-specific SQL to Postgres-compatible SQL."""
+    # Replace ? placeholders with %s
+    sql = sql.replace("?", "%s")
+    # Translate datetime('now', '+15 minutes') → NOW() + INTERVAL '15 minutes'
+    def _repl(m):
+        sign = m.group(1)
+        unit = m.group(2)
+        n = sign.lstrip("+")
+        op = "-" if n != sign else "+"
+        return f"NOW() {op} INTERVAL '{n.lstrip('-')} {unit}'"
+    sql = _SQLITE_DATETIME_RE.sub(_repl, sql)
+    return sql
 
 
-@contextmanager
-def get_db():
-    conn = get_connection()
+# ── Postgres cursor/connection wrappers ──────────────────────────────────────
+if USE_POSTGRES:
     try:
-        yield conn
-        conn.commit()
-    except Exception:
-        conn.rollback()
-        raise
-    finally:
-        conn.close()
+        import psycopg
+        from psycopg.rows import dict_row, tuple_row
+    except ImportError as _e:
+        raise RuntimeError(
+            "DATABASE_URL points to Postgres but psycopg is not installed. "
+            "Run: pip install 'psycopg[binary]'"
+        ) from _e
+
+    class _PgCursor:
+        """Wraps a psycopg cursor to expose sqlite3 cursor API (lastrowid, fetchone, fetchall)."""
+
+        def __init__(self, cur, pg_conn, is_insert: bool = False):
+            self._cur = cur
+            self._pg_conn = pg_conn
+            self.lastrowid: int | None = None
+            if is_insert:
+                try:
+                    id_cur = pg_conn.cursor(row_factory=tuple_row)
+                    id_cur.execute("SELECT lastval()")
+                    row = id_cur.fetchone()
+                    self.lastrowid = int(row[0]) if row else None
+                except Exception:
+                    self.lastrowid = None
+
+        def fetchone(self):
+            return self._cur.fetchone()
+
+        def fetchall(self):
+            return self._cur.fetchall()
+
+        @property
+        def rowcount(self) -> int:
+            return self._cur.rowcount
+
+    class _PsycoWrapper:
+        """Wraps a psycopg connection to expose the sqlite3 connection API used by all routers."""
+
+        def __init__(self, conn):
+            self._conn = conn
+
+        def execute(self, sql: str, params=()):
+            pg_sql = _translate_sql(sql)
+            cur = self._conn.execute(pg_sql, params if params else ())
+            is_insert = pg_sql.strip().upper().startswith("INSERT")
+            return _PgCursor(cur, self._conn, is_insert=is_insert)
+
+        def executemany(self, sql: str, params_seq):
+            pg_sql = _translate_sql(sql)
+            return self._conn.executemany(pg_sql, params_seq)
+
+        def executescript(self, sql: str):
+            for stmt in sql.split(";"):
+                stmt = stmt.strip()
+                if stmt:
+                    self._conn.execute(stmt)
+
+        def commit(self):
+            self._conn.commit()
+
+        def rollback(self):
+            self._conn.rollback()
+
+        def close(self):
+            self._conn.close()
+
+    def get_connection() -> _PsycoWrapper:
+        conn = psycopg.connect(DATABASE_URL, row_factory=dict_row)
+        return _PsycoWrapper(conn)
+
+    @contextmanager
+    def get_db():
+        pg_conn = psycopg.connect(DATABASE_URL, row_factory=dict_row)
+        wrapper = _PsycoWrapper(pg_conn)
+        try:
+            yield wrapper
+            pg_conn.commit()
+        except Exception:
+            pg_conn.rollback()
+            raise
+        finally:
+            pg_conn.close()
+
+    def ensure_column(conn, table: str, column: str, definition: str):
+        """No-op for Postgres — all columns are created by bootstrap_supabase.py."""
+        if not _VALID_IDENTIFIER.match(table) or not _VALID_IDENTIFIER.match(column):
+            raise ValueError(f"Invalid SQL identifier: table={table}, column={column}")
+
+else:
+    # ── SQLite mode (default for local dev and all tests) ─────────────────────
+
+    def ensure_column(conn, table: str, column: str, definition: str):
+        if not _VALID_IDENTIFIER.match(table) or not _VALID_IDENTIFIER.match(column):
+            raise ValueError(f"Invalid SQL identifier: table={table}, column={column}")
+        existing = conn.execute(f"PRAGMA table_info({table})").fetchall()
+        existing_names = {row[1] for row in existing}
+        if column not in existing_names:
+            conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {definition}")
+
+    def get_connection():
+        conn = sqlite3.connect(DB_PATH, timeout=30.0)
+        conn.row_factory = sqlite3.Row
+        conn.execute("PRAGMA journal_mode=WAL")
+        conn.execute("PRAGMA foreign_keys=ON")
+        return conn
+
+    @contextmanager
+    def get_db():
+        conn = get_connection()
+        try:
+            yield conn
+            conn.commit()
+        except Exception:
+            conn.rollback()
+            raise
+        finally:
+            conn.close()
 
 
 def init_db():
+    # Postgres schema is managed by scripts/bootstrap_supabase.py
+    if USE_POSTGRES:
+        return
     with get_db() as conn:
         conn.executescript("""
             CREATE TABLE IF NOT EXISTS children (
