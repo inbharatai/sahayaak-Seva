@@ -1,4 +1,4 @@
-from datetime import date, timedelta, datetime
+from datetime import date, timedelta, datetime, timezone
 from fastapi import APIRouter, HTTPException, UploadFile, File, Form
 from fastapi import Query
 from models import MotherCreate, MotherResponse
@@ -46,7 +46,7 @@ def create_mother(mother: MotherCreate):
         )
 
         # Auto-create follow-up reminder (14 days)
-        followup_due = (datetime.utcnow() + timedelta(days=14)).isoformat()
+        followup_due = (datetime.now(timezone.utc) + timedelta(days=14)).isoformat()
         conn.execute(
             "INSERT INTO reminders (title, description, due_date, category) VALUES (?, ?, ?, ?)",
             (
@@ -59,7 +59,7 @@ def create_mother(mother: MotherCreate):
 
         # High-risk: urgent follow-up in 3 days
         if risk == "high":
-            urgent_due = (datetime.utcnow() + timedelta(days=3)).isoformat()
+            urgent_due = (datetime.now(timezone.utc) + timedelta(days=3)).isoformat()
             conn.execute(
                 "INSERT INTO reminders (title, description, due_date, category) VALUES (?, ?, ?, ?)",
                 (
@@ -76,7 +76,7 @@ def create_mother(mother: MotherCreate):
             days_until = (due_d - today).days
             if days_until > 14:
                 # Reminder 14 days before due date
-                pre_delivery = (datetime.utcnow() + timedelta(days=max(days_until - 14, 1))).isoformat()
+                pre_delivery = (datetime.now(timezone.utc) + timedelta(days=max(days_until - 14, 1))).isoformat()
                 conn.execute(
                     "INSERT INTO reminders (title, description, due_date, category) VALUES (?, ?, ?, ?)",
                     (
@@ -131,6 +131,9 @@ def delete_mother(mother_id: int):
         existing = conn.execute("SELECT id FROM mothers WHERE id = ?", (mother_id,)).fetchone()
         if not existing:
             raise HTTPException(status_code=404, detail="Mother not found")
+        # Delete dependent records to avoid FK constraint failures
+        conn.execute("DELETE FROM visits WHERE mother_id = ?", (mother_id,))
+        conn.execute("DELETE FROM reminders WHERE title LIKE ?", (f"%mother #{mother_id}%",))
         conn.execute("DELETE FROM mothers WHERE id = ?", (mother_id,))
     log_action("delete_mother", "mother", entity_id=mother_id)
     return {"status": "deleted"}
@@ -271,7 +274,7 @@ async def visual_screen_mother(
     summary = analysis.get("summary") or result.get("raw") or "No summary generated"
 
     # Save screening output under mother record and global notes.
-    timestamp = datetime.utcnow().strftime("%Y-%m-%d %H:%M")
+    timestamp = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M")
     screening_note = f"[AI Screening {timestamp}] Risk: {risk}. {summary}"
     with get_db() as conn:
         existing_health_notes = mother_data.get("health_notes") or ""
@@ -298,7 +301,7 @@ async def visual_screen_mother(
                 (reminder_title,),
             ).fetchone()
             if not existing_reminder:
-                due = (datetime.utcnow() + timedelta(minutes=15)).isoformat()
+                due = (datetime.now(timezone.utc) + timedelta(minutes=15)).isoformat()
                 conn.execute(
                     "INSERT INTO reminders (title, description, due_date, category) VALUES (?, ?, ?, ?)",
                     (

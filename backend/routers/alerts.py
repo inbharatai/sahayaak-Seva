@@ -1,5 +1,6 @@
 from fastapi import APIRouter
 from database import get_db
+from utils.audit import log_action
 
 router = APIRouter(prefix="/api/alerts", tags=["alerts"])
 
@@ -7,6 +8,7 @@ router = APIRouter(prefix="/api/alerts", tags=["alerts"])
 @router.get("/pending")
 def get_pending_alerts():
     alerts = []
+    audit_entries = []
     with get_db() as conn:
         # Pending reminders due within 15 minutes
         reminders = conn.execute(
@@ -26,6 +28,7 @@ def get_pending_alerts():
                 "priority": "medium",
             })
             conn.execute("UPDATE reminders SET notified = 1 WHERE id = ?", (r["id"],))
+            audit_entries.append(("notify_reminder", "reminder", r["id"], f"due={r['due_date']}"))
 
         # Active tasks due within 15 minutes
         tasks = conn.execute(
@@ -45,5 +48,9 @@ def get_pending_alerts():
                 "priority": t["priority"],
             })
             conn.execute("UPDATE tasks SET notified = 1 WHERE id = ?", (t["id"],))
+            audit_entries.append(("notify_task", "task", t["id"], f"due={t['due_at']}"))
+
+    for action, entity_type, entity_id, details in audit_entries:
+        log_action(action, entity_type, entity_id=entity_id, details=details)
 
     return {"alerts": alerts}

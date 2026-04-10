@@ -4,7 +4,6 @@ import { useState, useEffect } from 'react';
 import { useTranslation } from '@/lib/i18n';
 import { tasksAPI } from '@/lib/api';
 import type { Task } from '@/lib/types';
-import SpeakButton from '@/components/SpeakButton';
 import ShareSheet from '@/components/ShareSheet';
 
 export default function TasksPage() {
@@ -99,7 +98,7 @@ export default function TasksPage() {
         {(['all', 'active', 'completed'] as const).map(f => (
           <button key={f} onClick={() => setFilter(f)}
             className={`px-3 py-1.5 rounded-lg text-sm font-medium ${filter === f ? 'bg-seva-600 text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'}`}>
-            {f === 'all' ? 'All' : t(`tasks.${f}`)}
+            {f === 'all' ? t('tasks.filter_all') : t(`tasks.${f}`)}
           </button>
         ))}
       </div>
@@ -135,7 +134,6 @@ export default function TasksPage() {
                   </p>
                 </div>
                 <div className="flex items-center gap-1 flex-shrink-0">
-                  <SpeakButton text={`${task.title}. ${task.description}`} lang={locale} />
                   <button onClick={() => setShareText(`${task.title}\n${task.description}\nDue: ${task.due_at}`)}
                     className="p-1.5 text-gray-400 hover:text-gray-600" title={t('share.title')}>📤</button>
                   {task.status === 'active' && (

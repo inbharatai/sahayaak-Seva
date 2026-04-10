@@ -1,6 +1,6 @@
 const CACHE_NAME = 'sahayak-seva-v2';
 const SW_URL = new URL(self.location.href);
-const API_BASE = SW_URL.searchParams.get('apiBase') || 'http://localhost:8001';
+const API_BASE = SW_URL.searchParams.get('apiBase') || 'http://localhost:8005';
 const REMINDER_STORE_KEY = 'sahayak-seva-reminder-keys';
 
 let seenReminderKeys = new Set();
@@ -28,8 +28,8 @@ async function syncPendingReminderNotifications() {
       await self.registration.showNotification(reminder.title, {
         body: reminder.description || `Due ${new Date(reminder.due_date).toLocaleString()}`,
         tag: key,
-        icon: '/icon-192.png',
-        badge: '/icon-192.png',
+        icon: '/icons/logo-192.png',
+        badge: '/icons/logo-192.png',
         data: { url: '/reports' },
       });
       seenReminderKeys.add(key);
@@ -134,7 +134,7 @@ self.addEventListener('fetch', (event) => {
 });
 
 self.addEventListener('push', (event) => {
-  let data = { title: 'Sahaayak Seva', body: 'You have a notification', url: '/' };
+  let data = { title: 'RHCF Seva', body: 'You have a notification', url: '/' };
   try {
     if (event.data) {
       data = Object.assign(data, event.data.json());
@@ -145,8 +145,8 @@ self.addEventListener('push', (event) => {
   event.waitUntil(
     self.registration.showNotification(data.title, {
       body: data.body,
-      icon: '/icon-192.png',
-      badge: '/icon-192.png',
+      icon: '/icons/logo-192.png',
+      badge: '/icons/logo-192.png',
       data: { url: data.url || '/' },
     })
   );

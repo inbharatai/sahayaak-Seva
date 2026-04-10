@@ -1,13 +1,13 @@
 # Contributing to SahaayakSeva
 
-Thank you for your interest in contributing to SahaayakSeva! This project helps India's 1.4 million Anganwadi workers deliver better healthcare and nutrition services through AI-powered tools.
+Thank you for your interest in contributing to SahaayakSeva! This project helps India's 1.4 million Community Health Workers deliver better healthcare and nutrition services through AI-powered tools.
 
 ## Code of Conduct
 
 We are committed to providing a welcoming and inclusive experience for everyone. By participating in this project, you agree to:
 - Be respectful and considerate in all interactions
 - Accept constructive criticism gracefully
-- Focus on what is best for the community and end users (Anganwadi workers)
+- Focus on what is best for the community and end users (Community Health Workers)
 - Show empathy towards other contributors
 
 Unacceptable behavior includes harassment, trolling, personal attacks, and publishing others' private information. Report violations by opening a confidential issue or contacting the maintainers directly.
@@ -27,9 +27,9 @@ Unacceptable behavior includes harassment, trolling, personal attacks, and publi
 1. Open an issue with the **Feature Request** label.
 2. Describe:
    - The problem this feature solves
-   - Who benefits (Anganwadi workers, supervisors, administrators)
+   - Who benefits (Community Health Workers, supervisors, administrators)
    - Proposed implementation approach (optional)
-3. Feature requests related to Anganwadi worker workflows, Indian government schemes, or offline-first functionality are especially welcome.
+3. Feature requests related to Community Health Worker workflows, Indian government schemes, or offline-first functionality are especially welcome.
 
 ## Development Setup
 
@@ -55,7 +55,7 @@ cp .env.example .env
 # Edit .env and add your OPENAI_API_KEY
 
 # Run the server
-uvicorn main:app --reload --host 127.0.0.1 --port 8001
+uvicorn main:app --reload --host 127.0.0.1 --port 8005
 ```
 
 ### Frontend Setup
@@ -64,15 +64,15 @@ uvicorn main:app --reload --host 127.0.0.1 --port 8001
 cd frontend
 npm install
 cp .env.local.example .env.local
-# Ensure NEXT_PUBLIC_API_URL=http://localhost:8001
+# Ensure NEXT_PUBLIC_API_URL=http://localhost:8005
 
 npm run dev
 ```
 
 ### Verify Everything Works
 
-- Backend health check: `http://localhost:8001/api/health`
-- Interactive API docs: `http://localhost:8001/docs`
+- Backend health check: `http://localhost:8005/api/health`
+- Interactive API docs: `http://localhost:8005/docs`
 - Frontend: `http://localhost:3006`
 
 ## Code Style Guidelines
@@ -158,7 +158,7 @@ SahaayakSeva supports 13 Indian languages. Translation contributions are highly 
 3. **Fixing a translation**: Edit the relevant locale file directly. If you are a native speaker, your corrections are especially welcome.
 
 4. **Translation guidelines**:
-   - Use terminology familiar to Anganwadi workers and rural communities.
+   - Use terminology familiar to Community Health Workers and rural communities.
    - Keep medical/nutrition terms simple and widely understood.
    - Maintain consistency with government scheme names (use official translations where available).
    - Test that translated strings fit in the UI without overflow or truncation.

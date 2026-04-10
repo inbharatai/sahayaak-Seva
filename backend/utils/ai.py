@@ -3,28 +3,26 @@ import io
 import json
 import time
 import base64
-from urllib import request as urlrequest
-from urllib.error import URLError, HTTPError
-from urllib.parse import urlparse
 from openai import OpenAI
+from groq import Groq
 from dotenv import load_dotenv
 
 # Always load from the backend directory regardless of cwd
 _BACKEND_ENV = os.path.join(os.path.dirname(__file__), "..", ".env")
-load_dotenv(dotenv_path=_BACKEND_ENV, override=True)
+load_dotenv(dotenv_path=_BACKEND_ENV, override=False)
 load_dotenv(override=False)  # also check cwd as fallback
 
 client = None
+groq_client = None
 API_KEY = os.getenv("OPENAI_API_KEY", "")
-SERPER_API_KEY = os.getenv("SERPER_API_KEY", "")
+GROQ_API_KEY = os.getenv("GROQ_API_KEY", "")
 
 
 def get_client():
-    global client, API_KEY, SERPER_API_KEY
+    global client, API_KEY
     # Re-read env vars in case the worker started before .env was loaded
     if not API_KEY:
         API_KEY = os.getenv("OPENAI_API_KEY", "")
-        SERPER_API_KEY = os.getenv("SERPER_API_KEY", "")
     if client is None and API_KEY:
         try:
             client = OpenAI(api_key=API_KEY)
@@ -33,6 +31,21 @@ def get_client():
     if client is False:
         return None
     return client
+
+
+def get_groq_client():
+    """Return a Groq client for Whisper STT, or None if key missing."""
+    global groq_client, GROQ_API_KEY
+    if not GROQ_API_KEY:
+        GROQ_API_KEY = os.getenv("GROQ_API_KEY", "")
+    if groq_client is None and GROQ_API_KEY:
+        try:
+            groq_client = Groq(api_key=GROQ_API_KEY)
+        except Exception:
+            groq_client = False
+    if groq_client is False:
+        return None
+    return groq_client
 
 
 # ─── Retry helper ─────────────────────────────────────────────────────────────
@@ -77,6 +90,13 @@ _INJECTION_MARKERS = [
     "act as if",
     "pretend you are",
     "forget everything",
+    "system:",
+    "<end_system>",
+    "override instructions",
+    "bypass safety",
+    "do anything now",
+    "developer mode",
+    "sudo mode",
 ]
 
 
@@ -95,38 +115,6 @@ def _sanitize_external(text: str, max_chars: int = 3000) -> str:
             truncated = truncated[:idx]
             lower = lower[:idx]
     return truncated.strip()
-
-
-def strip_markdown_for_speech(text: str) -> str:
-    """
-    Strip markdown syntax so TTS engines read the text naturally.
-    Removes: headings, bold/italic markers, bullets, code fences,
-    inline code, markdown links, bare URLs, and horizontal rules.
-    Safe to call on plain text — has no effect when no markdown is present.
-    """
-    import re as _r
-    # Headings  (## Section Title → Section Title)
-    text = _r.sub(r"^#{1,6}\s+", "", text, flags=_r.MULTILINE)
-    # Bold and italic  (**text** → text,  *text* → text,  __text__ → text)
-    text = _r.sub(r"\*\*([^*\n]+)\*\*", r"\1", text)
-    text = _r.sub(r"\*([^*\n]+)\*", r"\1", text)
-    text = _r.sub(r"__([^_\n]+)__", r"\1", text)
-    text = _r.sub(r"_([^_\n]+)_", r"\1", text)
-    # Code fences and inline code
-    text = _r.sub(r"```[^\n]*\n", "", text)
-    text = _r.sub(r"```", "", text)
-    text = _r.sub(r"`([^`]+)`", r"\1", text)
-    # Markdown links → keep link text only
-    text = _r.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", text)
-    # Bare URLs (not speakable)
-    text = _r.sub(r"https?://\S+", "", text)
-    # List bullet markers  (- item  or  * item)
-    text = _r.sub(r"^[\-\*•]\s+", "", text, flags=_r.MULTILINE)
-    # Horizontal rules
-    text = _r.sub(r"^[-*_]{3,}\s*$", "", text, flags=_r.MULTILINE)
-    # Collapse excessive blank lines
-    text = _r.sub(r"\n{3,}", "\n\n", text)
-    return text.strip()
 
 
 def _preprocess_image_for_ocr(image_bytes: bytes, mime_type: str = "image/jpeg") -> tuple[bytes, str]:
@@ -183,7 +171,7 @@ def _preprocess_image_for_ocr(image_bytes: bytes, mime_type: str = "image/jpeg")
         return image_bytes, mime_type
 
 
-SYSTEM_PROMPT = """You are Sahaayak Seva, an AI assistant for Anganwadi workers in India.
+SYSTEM_PROMPT = """You are RHCF Seva, an AI assistant for Community Health Workers in India.
 You help with:
 - Child growth monitoring and nutrition advice
 - Maternal health tracking
@@ -205,15 +193,15 @@ def chat_completion(message: str, context: str = None) -> dict:
         }
 
     messages = [{"role": "system", "content": SYSTEM_PROMPT}]
-    # Truncate message to prevent token abuse
-    safe_message = message[:4000] if message else ""
+    # Sanitize user input to guard against prompt injection (CLAUDE.md rule #3)
+    safe_message = _sanitize_external(message, max_chars=4000) if message else ""
     if context:
-        messages.append({"role": "system", "content": f"Context: {context[:2000]}"})
+        messages.append({"role": "system", "content": f"Context: {_sanitize_external(context, max_chars=2000)}"})
     messages.append({"role": "user", "content": safe_message})
 
     try:
         response = _with_retry(lambda: ai.chat.completions.create(
-            model="gpt-4o-mini",
+            model="gpt-4.1-nano",
             messages=messages,
             max_tokens=1500,
             temperature=0.7
@@ -230,28 +218,9 @@ def chat_completion(message: str, context: str = None) -> dict:
 
 
 def translate_text(text: str, source_lang: str, target_lang: str, quality_mode: str = "natural") -> dict:
-    """Translate text. Priority: Sarvam Mayura v1 → OpenAI GPT-4o-mini fallback."""
+    """Translate text using OpenAI GPT-4.1-nano."""
     mode = quality_mode if quality_mode in {"literal", "natural", "formal"} else "natural"
 
-    # 1) Try Sarvam Translate (India-first, low-latency)
-    try:
-        from utils.sarvam import translate as sarvam_translate, is_available as sarvam_ok, translate_supports_language
-        if sarvam_ok() and translate_supports_language(source_lang) and translate_supports_language(target_lang):
-            result = sarvam_translate(text, source_lang, target_lang, mode)
-            if result["success"]:
-                return {
-                    "translated_text": result["translated_text"],
-                    "source_lang": source_lang,
-                    "target_lang": target_lang,
-                    "quality_mode": mode,
-                }
-            # Log Sarvam failure, fall through to OpenAI
-            import logging
-            logging.getLogger("ai").warning("Sarvam Translate fallback: %s", result.get("error"))
-    except ImportError:
-        pass
-
-    # 2) OpenAI GPT-4o-mini fallback (covers all languages including unsupported by Sarvam)
     ai = get_client()
     if not ai:
         return {
@@ -267,16 +236,18 @@ def translate_text(text: str, source_lang: str, target_lang: str, quality_mode: 
         "formal": "Use polite, formal, professional phrasing.",
     }[mode]
 
+    # Sanitize user text to guard against prompt injection (CLAUDE.md rule #3)
+    safe_text = _sanitize_external(text, max_chars=3000)
     prompt = (
         f"Translate the following text from {source_lang} to {target_lang}. "
         f"Style mode: {mode}. {mode_instruction} "
         "Only return the translation, nothing else:\n\n"
-        f"{text[:3000]}"  # cap to avoid token abuse
+        f"{safe_text}"
     )
 
     try:
         response = _with_retry(lambda: ai.chat.completions.create(
-            model="gpt-4o-mini",
+            model="gpt-4.1-nano",
             messages=[
                 {"role": "system", "content": "You are a professional translator. Only output the translation."},
                 {"role": "user", "content": prompt}
@@ -310,7 +281,7 @@ def ai_complete(prompt: str, system: str = None, temperature: float = 0.2, max_t
     messages.append({"role": "user", "content": prompt[:6000]})
     try:
         resp = _with_retry(lambda: ai.chat.completions.create(
-            model="gpt-4o-mini",
+            model="gpt-4.1-nano",
             messages=messages,
             max_tokens=max_tokens,
             temperature=temperature,
@@ -341,7 +312,7 @@ def _complete_json(prompt: str, system: str = None) -> dict:
 
 VISION_SYSTEM = (
     "You are an expert OCR engine and document analyst specialised in Indian government documents "
-    "for Anganwadi field workers. "
+    "for Community Health Workers. "
     "Your PRIMARY task is to READ AND TRANSCRIBE every character you can see — "
     "printed text, handwritten text, stamps, watermarks, and number fields — in ALL Indian scripts "
     "(Devanagari/Hindi/Marathi, Tamil, Telugu, Kannada, Malayalam, Bengali, Gujarati, Punjabi, Odia, Assamese) "
@@ -369,7 +340,7 @@ _VISION_PROMPTS: dict[str, str] = {
         '  "confidence": "High",\n'
         '  "readable_text": "<all text you can read>",\n'
         '  "scheme_benefits": ["PMJDY", "PMAY", "PDS"],\n'
-        '  "action_for_worker": "<specific recommended action for Anganwadi/ASHA worker>",\n'
+        '  "action_for_worker": "<specific recommended action for Community Health Worker (ASHA/AWW/ANM)>",\n'
         '  "flags": null\n'
         "}"
     ),
@@ -420,7 +391,7 @@ _VISION_PROMPTS: dict[str, str] = {
         '  "confidence": "High",\n'
         '  "readable_text": "<all text>",\n'
         '  "scheme_eligibility": ["JSY", "PMMVY", "JSSK", "RBSK"],\n'
-        '  "action_for_worker": "<specific follow-up steps for Anganwadi/ASHA/ANM worker>",\n'
+        '  "action_for_worker": "<specific follow-up steps for Community Health Worker (ASHA/AWW/ANM)>",\n'
         '  "flags": null\n'
         "}"
     ),
@@ -442,7 +413,7 @@ _VISION_PROMPTS: dict[str, str] = {
         '  "confidence": "High",\n'
         '  "readable_text": "<all text>",\n'
         '  "scheme_eligibility": "<based on age and gender: ICDS enrollment, RBSK, Poshan Abhiyaan>",\n'
-        '  "action_for_worker": "<immediate enrollment actions for Anganwadi worker>",\n'
+        '  "action_for_worker": "<immediate enrollment actions for Community Health Worker>",\n'
         '  "flags": null\n'
         "}"
     ),
@@ -492,6 +463,53 @@ _VISION_PROMPTS: dict[str, str] = {
         '  "summary": "<clear 2-3 sentence explanation of what this document is and why it matters for the beneficiary>"\n'
         "}"
     ),
+    "prescription": (
+        "Analyse this doctor's prescription image. Extract ALL medications, dosages, and instructions.\n"
+        "Return JSON with EXACTLY these keys:\n"
+        "{\n"
+        '  "document_type": "Prescription",\n'
+        '  "doctor_name": null,\n'
+        '  "doctor_registration_no": null,\n'
+        '  "clinic_or_hospital": null,\n'
+        '  "patient_name": null,\n'
+        '  "patient_age": null,\n'
+        '  "patient_gender": null,\n'
+        '  "date": null,\n'
+        '  "diagnosis": null,\n'
+        '  "medications": [\n'
+        '    {"name": null, "dosage": null, "frequency": null, "duration": null, "route": "oral", "instructions": null}\n'
+        '  ],\n'
+        '  "investigations_ordered": [],\n'
+        '  "follow_up_date": null,\n'
+        '  "special_instructions": null,\n'
+        '  "confidence": "High",\n'
+        '  "readable_text": "<all text>",\n'
+        '  "flags": null\n'
+        "}"
+    ),
+    "lab_report": (
+        "Analyse this laboratory/pathology report image. Extract ALL test results with reference ranges.\n"
+        "Return JSON with EXACTLY these keys:\n"
+        "{\n"
+        '  "document_type": "Lab Report",\n'
+        '  "lab_name": null,\n'
+        '  "patient_name": null,\n'
+        '  "patient_age": null,\n'
+        '  "patient_gender": null,\n'
+        '  "sample_date": null,\n'
+        '  "report_date": null,\n'
+        '  "referring_doctor": null,\n'
+        '  "sample_type": null,\n'
+        '  "test_results": [\n'
+        '    {"test_name": null, "value": null, "unit": null, "reference_range": null, "flag": "normal"}\n'
+        '  ],\n'
+        '  "abnormal_results": [],\n'
+        '  "impression": null,\n'
+        '  "confidence": "High",\n'
+        '  "readable_text": "<all text>",\n'
+        '  "flags": null\n'
+        "}"
+    ),
 }
 
 
@@ -531,7 +549,7 @@ def analyze_image_with_vision(
     try:
         def _call():
             return ai.chat.completions.create(
-                model="gpt-4o",          # Use full GPT-4o for best vision accuracy
+                model="gpt-4.1-nano",          # GPT-4.1-nano for vision
                 messages=[
                     {"role": "system", "content": VISION_SYSTEM},
                     {
@@ -613,16 +631,7 @@ def visual_health_screening(
     lang_map = {
         "en": "English",
         "hi": "Hindi",
-        "ta": "Tamil",
-        "te": "Telugu",
-        "kn": "Kannada",
-        "ml": "Malayalam",
-        "mr": "Marathi",
-        "gu": "Gujarati",
         "bn": "Bengali",
-        "pa": "Punjabi",
-        "or": "Odia",
-        "as": "Assamese",
     }
     target_lang = lang_map.get((output_language or "en").lower(), "English")
 
@@ -656,7 +665,7 @@ def visual_health_screening(
         )
 
     prompt = (
-        "You are assisting an ASHA/Anganwadi field worker with a BASIC visual health screening. "
+        "You are assisting a Community Health Worker with a BASIC visual health screening. "
         "This is NOT a medical diagnosis — it is a field-level observation to flag potential concerns.\n\n"
         f"Subject type: {subject}\n"
         f"Output language: {target_lang}. Keep ALL user-facing text in {target_lang}.\n"
@@ -685,12 +694,12 @@ def visual_health_screening(
     try:
         def _call():
             return ai.chat.completions.create(
-                model="gpt-4o",
+                model="gpt-4.1-nano",
                 messages=[
                     {
                         "role": "system",
                         "content": (
-                            "You are a public-health visual screening assistant for Indian ASHA and Anganwadi field workers. "
+                            "You are a public-health visual screening assistant for Indian Community Health Workers. "
                             "You observe photos of children and mothers to flag potential health concerns. "
                             "You are trained to notice signs of malnutrition, anaemia, skin conditions, eye problems, "
                             "oedema, dehydration, and other visible health indicators common in rural India. "
@@ -733,124 +742,523 @@ def visual_health_screening(
         }
 
 
-def is_government_domain(url: str) -> bool:
-    try:
-        host = urlparse(url).netloc.lower()
-    except Exception:
-        return False
-    if not host:
-        return False
-    return (
-        ".gov" in host
-        or host.endswith("gov.in")
-        or host.endswith("nic.in")
-        or ".gov." in host
+# ── Structured Extraction from Transcripts ───────────────────────────────────
+
+_EXTRACT_PROMPTS = {
+    "survey": (
+        "You are processing a field survey conversation transcript between a healthcare/NGO worker and a beneficiary in India.\n"
+        "The conversation may be in English, Hindi, Bengali (Bangla), or any mix of these languages (code-switching is common).\n"
+        "Extract structured survey data from this transcript.\n\n"
+
+        "MULTILINGUAL NORMALIZATION RULES:\n\n"
+
+        "Language Detection:\n"
+        "- Identify ALL languages used in the transcript\n"
+        '- Set languages_detected to an array, e.g. ["hi", "en"] or ["bn"]\n\n'
+
+        "Demographics:\n"
+        '  - Gender: "पुरुष"/"लड़का"/"ছেলে"/"পুরুষ" → "Male"; '
+        '"महिला"/"औरत"/"মেয়ে"/"মহিলা" → "Female"; "अन्य"/"অন্য" → "Other"\n'
+        "  - Age: Convert spoken numbers and Devanagari/Bengali numerals to Arabic\n"
+        '  - Names: Transliterate to English script (e.g., "राम कुमार" → "Ram Kumar")\n'
+        "  - Location: Transliterate village/block/district names to English, preserve as spoken if unsure\n\n"
+
+        "Yes/No Normalization:\n"
+        '  - "हाँ"/"हां"/"জি"/"হ্যাঁ"/"ha"/"ji" → true/yes\n'
+        '  - "नहीं"/"ना"/"না"/"নাহ"/"nahi"/"na" → false/no\n\n'
+
+        "Numbers:\n"
+        "  - Convert Bengali numerals ০১২৩৪৫৬৭৮৯ → 0123456789\n"
+        "  - Convert Devanagari numerals ०१२३४५६७८९ → 0123456789\n"
+        "  - Parse spoken numbers in Hindi/Bengali\n\n"
+
+        "Health & Nutrition Indicators (extract if mentioned):\n"
+        "  - Immunization status (BCG, DPT, OPV, Measles, Hepatitis B, etc.)\n"
+        "  - MUAC measurement (mid-upper arm circumference for malnutrition screening)\n"
+        "  - Weight/height for growth monitoring\n"
+        "  - Breastfeeding practices (exclusive/complementary/none)\n"
+        "  - Antenatal/postnatal care visits (number, where)\n"
+        "  - Institutional vs home delivery\n"
+        "  - Contraception usage and type\n\n"
+
+        "WASH Indicators (Water, Sanitation, Hygiene — extract if mentioned):\n"
+        "  - Drinking water source (tap/well/handpump/river/tanker)\n"
+        "  - Sanitation type (open defecation/pit latrine/flush toilet)\n"
+        "  - Handwashing practice (with soap/water only/rarely)\n"
+        "  - Cooking fuel (LPG/wood/dung/kerosene)\n\n"
+
+        "Government Scheme Awareness (detect references to):\n"
+        "  - ICDS (Integrated Child Development Services) / Anganwadi\n"
+        "  - JSY (Janani Suraksha Yojana) — institutional delivery incentive\n"
+        "  - PMJAY (Ayushman Bharat) — health insurance\n"
+        "  - Ration card / PDS (Public Distribution System)\n"
+        "  - MGNREGA — employment guarantee\n"
+        "  - Ujjwala Yojana — LPG connection\n"
+        "  - Poshan Abhiyaan — nutrition mission\n"
+        "  - Include any scheme mentioned in government_schemes array\n\n"
+
+        "Return JSON with EXACTLY these keys:\n"
+        "{\n"
+        '  "respondent_name": null,\n'
+        '  "respondent_age": null,\n'
+        '  "respondent_gender": null,\n'
+        '  "location": null,\n'
+        '  "household_size": null,\n'
+        '  "questions_and_answers": [\n'
+        '    {"question": "<inferred or explicit question>", "answer": "<response in English>"}\n'
+        '  ],\n'
+        '  "key_findings": [],\n'
+        '  "health_concerns": [],\n'
+        '  "nutrition_indicators": {"immunization_status": null, "breastfeeding": null, "muac": null, "weight": null, "height": null},\n'
+        '  "wash_indicators": {"water_source": null, "sanitation_type": null, "handwashing_practice": null, "cooking_fuel": null},\n'
+        '  "socioeconomic_indicators": {},\n'
+        '  "government_schemes": [],\n'
+        '  "follow_up_needed": false,\n'
+        '  "follow_up_reason": null,\n'
+        '  "urgency": "low|medium|high",\n'
+        '  "languages_detected": [],\n'
+        '  "summary": "<2-3 sentence summary in English>"\n'
+        "}\n\n"
+
+        "URGENCY CLASSIFICATION:\n"
+        '- "high": Severe malnutrition signs, untreated illness, no immunization, domestic violence disclosure, child labor\n'
+        '- "medium": Missed immunizations, poor sanitation, no ANC visits, food insecurity mentioned\n'
+        '- "low": Routine survey, no immediate concerns\n\n'
+
+        "ALL output values MUST be in English. Transliterate names/locations to English script.\n"
+        "Translate all answers to English while preserving the original meaning.\n"
+        "Use null for fields not mentioned. Never fabricate data."
+    ),
+    "feedback": (
+        "You are processing a patient/beneficiary feedback conversation transcript from an Indian healthcare/NGO setting.\n"
+        "The conversation may be in English, Hindi, Bengali (Bangla), or any mix of these languages.\n"
+        "Extract structured feedback, sentiment, and impact data from this transcript.\n\n"
+
+        "MULTILINGUAL NORMALIZATION RULES:\n\n"
+
+        "Language Detection:\n"
+        "- Identify ALL languages used in the transcript\n"
+        '- Set languages_detected to an array, e.g. ["hi", "en"] or ["bn"]\n\n'
+
+        "Text Normalization:\n"
+        "  - Transliterate all names (respondent, facility, staff) to English script\n"
+        "  - Translate all feedback content to English while preserving the original tone and emotion\n"
+        "  - Convert Devanagari/Bengali numerals to Arabic numerals\n"
+        "  - Parse dates in any format to YYYY-MM-DD\n\n"
+
+        "CULTURAL SENTIMENT RULES (critical for Indian context):\n"
+        '  - Indirect complaints are common: "theek hai" ("it\'s okay") with hesitation often means dissatisfaction\n'
+        '  - "kuch nahi" ("nothing") when asked about problems may indicate reluctance, not satisfaction\n'
+        "  - Excessive politeness or deference to authority figures may mask real issues\n"
+        '  - "Pehle se accha hai" ("better than before") is a positive signal even if delivery seems flat\n'
+        '  - Look for contrast words: "lekin"/"magar" (but/however), "kintu"/"কিন্তু" — what follows reveals true sentiment\n'
+        "  - Repeated mention of the same issue = high importance regardless of tone\n"
+        "  - Silence or topic avoidance on specific questions should be noted as potential concerns\n\n"
+
+        "Facility/Service Identification:\n"
+        "  - PHC (Primary Health Centre) / CHC (Community Health Centre) / District Hospital / Sub-centre\n"
+        "  - Anganwadi Centre (AWC) / ICDS services\n"
+        "  - ASHA worker / ANM / AWW / Doctor / Nurse services\n"
+        '  - Hindi: "अस्पताल"/"दवाखाना"/"स्वास्थ्य केंद्र" → identify facility type\n'
+        '  - Bengali: "হাসপাতাল"/"স্বাস্থ্যকেন্দ্র" → identify facility type\n\n'
+
+        "Escalation Triggers (set requires_escalation=true for ANY of these):\n"
+        "  - Bribery or corruption allegations\n"
+        "  - Refusal of treatment / turning away patients\n"
+        "  - Caste/gender/religion-based discrimination\n"
+        "  - Physical or verbal abuse by staff\n"
+        "  - Medication stock-out causing harm\n"
+        "  - Maternal/infant death or near-miss event\n"
+        "  - Missing supplies or non-functional critical equipment\n"
+        "  - Child rights violations\n\n"
+
+        "Return JSON with EXACTLY these keys:\n"
+        "{\n"
+        '  "respondent_name": null,\n'
+        '  "facility_or_service": null,\n'
+        '  "facility_type": null,\n'
+        '  "date_of_service": null,\n'
+        '  "overall_sentiment": "positive|neutral|negative|mixed",\n'
+        '  "sentiment_score": 0,\n'
+        '  "feedback_points": [\n'
+        '    {"topic": null, "sentiment": "positive|negative|neutral", "detail": null, "importance": "high|medium|low"}\n'
+        '  ],\n'
+        '  "complaints": [],\n'
+        '  "compliments": [],\n'
+        '  "suggestions": [],\n'
+        '  "service_gaps": [],\n'
+        '  "urgency": "low|medium|high|critical",\n'
+        '  "requires_escalation": false,\n'
+        '  "escalation_reason": null,\n'
+        '  "languages_detected": [],\n'
+        '  "summary": "<2-3 sentence summary in English>",\n'
+        '  "impact_stories": ["<direct quotes or anecdotes translated to English, with original language noted>"],\n'
+        '  "impact_score": 0\n'
+        "}\n\n"
+
+        "SENTIMENT SCORING (0-100):\n"
+        "  0-20: Very negative (abuse reported, complete service failure, rights violation)\n"
+        "  21-40: Negative (significant complaints, poor experience, denied services)\n"
+        "  41-60: Mixed or neutral (some positives and negatives, ambivalent)\n"
+        "  61-80: Positive (satisfied, good experience, services received properly)\n"
+        "  81-100: Very positive (effusive praise, life-changing impact, gratitude)\n\n"
+
+        "IMPACT SCORING GUIDE (0-100):\n"
+        "  70+: Highly compelling (life saved, dramatic health improvement, emotional gratitude, disease cured)\n"
+        "  40-69: Moderately compelling (positive health change, satisfaction, scheme benefit received)\n"
+        "  0-39: Low impact (routine feedback, minor complaints, no notable outcomes)\n\n"
+
+        "SERVICE GAPS: Identify systemic issues mentioned:\n"
+        "  - Medicine unavailability, equipment not working, staff absence\n"
+        "  - Long wait times, distance to facility, transport issues\n"
+        "  - Language barriers, lack of privacy, poor hygiene at facility\n"
+        "  - Lack of awareness about entitled services/schemes\n\n"
+
+        "ALL output values MUST be in English. Preserve impactful direct quotes with English translation.\n"
+        "Use null for fields not mentioned. Never fabricate data."
+    ),
+    "prescription": (
+        "You are processing a doctor-patient consultation conversation transcript.\n"
+        "The conversation may be in English, Hindi, Bengali (Bangla), or any mix of these languages (code-switching is common in Indian clinical settings).\n"
+        "Extract a structured prescription draft from this transcript.\n"
+        "IMPORTANT: This is a DRAFT that will be reviewed and edited by a doctor. Mark uncertain items.\n\n"
+
+        "MULTILINGUAL NORMALIZATION RULES:\n\n"
+
+        "Language Detection:\n"
+        "- Identify ALL languages used in the transcript\n"
+        '- Set languages_detected to an array, e.g. ["hi", "en"] or ["bn", "en", "hi"]\n'
+        "- Common patterns: pure Hindi, pure Bengali, pure English, Hinglish, Banglish, trilingual mix\n\n"
+
+        "Medicine Name Correction (STT errors are common — fix phonetic misheards):\n"
+        '  "para see tamol"/"paracetamall"/"parasitamol" → "Paracetamol"\n'
+        '  "amoxisillin"/"amoxicilin"/"amoxy cillin" → "Amoxicillin"\n'
+        '  "metforman"/"met form in" → "Metformin"\n'
+        '  "omeprazol"/"ome prazole" → "Omeprazole"\n'
+        '  "azithromycin"/"azithro my sin" → "Azithromycin"\n'
+        '  "crocin"/"crosin" → "Crocin (Paracetamol)"\n'
+        '  "combiflam"/"combi flam" → "Combiflam (Ibuprofen+Paracetamol)"\n'
+        '  "dolo"/"dolo 650" → "Dolo 650 (Paracetamol 650mg)"\n'
+        '  "citrazine"/"cetrizine"/"cetirizin" → "Cetirizine"\n'
+        '  "montek LC"/"monte luke" → "Montelukast+Levocetirizine"\n'
+        "- For Indian brand names, include the generic name in parentheses when identifiable\n"
+        '- If unsure about a medicine name, keep the closest phonetic match and set confidence to "low"\n\n'
+
+        "Dosage & Frequency Normalization:\n"
+        '  Hindi: "din me do baar"/"दिन में दो बार" → "Twice daily (BD)"\n'
+        '  Hindi: "din me teen baar"/"दिन में तीन बार" → "Thrice daily (TDS)"\n'
+        '  Hindi: "din me ek baar"/"दिन में एक बार" → "Once daily (OD)"\n'
+        '  Hindi: "subah shaam"/"सुबह शाम" → "Twice daily — morning and evening (BD)"\n'
+        '  Hindi: "subah dopahar shaam"/"सुबह दोपहर शाम" → "Thrice daily (TDS)"\n'
+        '  Hindi: "khana ke baad"/"खाना खाने के बाद"/"khane ke baad" → "After food"\n'
+        '  Hindi: "khana ke pehle"/"खाना खाने से पहले"/"khali pet" → "Before food (empty stomach)"\n'
+        '  Hindi: "sone se pehle"/"सोने से पहले"/"raat ko" → "At bedtime (HS)"\n'
+        '  Bengali: "দিনে দুবার"/"din e dubar" → "Twice daily (BD)"\n'
+        '  Bengali: "দিনে তিনবার" → "Thrice daily (TDS)"\n'
+        '  Bengali: "খাবার পরে"/"khabar pore" → "After food"\n'
+        '  Bengali: "খাবার আগে"/"khabar aage" → "Before food"\n'
+        '  Bengali: "ঘুমানোর আগে" → "At bedtime (HS)"\n\n'
+
+        "Duration Normalization:\n"
+        '  Hindi: "ek hafta"/"एक हफ्ता"/"saat din"/"सात दिन" → "7 days"\n'
+        '  Hindi: "do hafte"/"दो हफ्ते"/"chaudah din" → "14 days"\n'
+        '  Hindi: "ek mahina"/"एक महीना"/"tees din" → "30 days"\n'
+        '  Hindi: "teen din"/"तीन दिन" → "3 days"; "paanch din"/"पाँच दिन" → "5 days"\n'
+        '  Bengali: "এক সপ্তাহ"/"সাত দিন" → "7 days"\n'
+        '  Bengali: "দুই সপ্তাহ" → "14 days"; "এক মাস"/"ত্রিশ দিন" → "30 days"\n'
+        "- Always normalize duration to number + unit (days/weeks/months)\n\n"
+
+        "Route Normalization:\n"
+        '  "mooh se"/"मुँह से"/"মুখে" → "oral"\n'
+        '  "injection"/"sui"/"सूई"/"ইনজেকশন" → "injection (IM/IV/SC — specify if stated)"\n'
+        '  "cream lagao"/"malham"/"মলম লাগাও" → "topical"\n'
+        '  "aankh me daalo"/"চোখে দাও" → "ophthalmic"\n'
+        '  "kaan me"/"কানে" → "otic"; "naak me"/"নাকে" → "nasal"\n'
+        '  "nebulizer"/"নেবুলাইজার" → "inhalation"\n'
+        '  "suppository"/"পায়ুপথে" → "rectal"\n'
+        '  Default to "oral" if route is not specified\n\n'
+
+        "Patient Demographics:\n"
+        '  - Gender: "पुरुष"/"लड़का"/"ছেলে"/"পুরুষ" → "Male"; '
+        '"महिला"/"औरत"/"মেয়ে"/"মহিলা" → "Female"; "अन्य"/"অন্য" → "Other"\n'
+        "  - Age: Convert spoken numbers and Devanagari/Bengali numerals to Arabic\n"
+        '  - Names: Transliterate to English script (e.g., "राम कुमार" → "Ram Kumar")\n\n'
+
+        "Vital Signs & Lab Values:\n"
+        '  - BP: Always format as "systolic/diastolic mmHg" (e.g., "120/80 mmHg")\n'
+        "  - Temperature: Default to Fahrenheit if unit not specified (common in Indian practice)\n"
+        "  - Blood sugar: Include unit (mg/dL). Note if fasting/post-prandial/random\n"
+        "  - SpO2: Include % sign; Weight: kg; Height: cm\n\n"
+
+        "Red Flag Detection (prioritize for Indian disease burden):\n"
+        "  - Fever >5 days with rash/joint pain → suspect Dengue, flag urgently\n"
+        "  - Persistent cough >2 weeks → suspect TB, recommend sputum AFB\n"
+        "  - Fever with chills/rigors in endemic area → suspect Malaria, recommend MPBS/RDT\n"
+        "  - Diarrhea with dehydration signs in child → flag ORS/IV fluid urgency\n"
+        "  - Pregnancy with high BP/edema/headache → suspect Pre-eclampsia, urgent referral\n"
+        "  - Snake/scorpion bite → flag for anti-venom, time-critical\n"
+        "  - Chest pain with sweating/breathlessness → suspect MI, emergency referral\n"
+        "  - Pediatric wheeze not responding to bronchodilator → urgent referral\n"
+        "  - Any mention of suicidal ideation → flag immediately with highest urgency\n"
+        "  - Severe anemia symptoms (extreme pallor, breathlessness at rest) → urgent referral\n\n"
+
+        "Return JSON with EXACTLY these keys:\n"
+        "{\n"
+        '  "patient_name": null,\n'
+        '  "patient_age": null,\n'
+        '  "patient_gender": null,\n'
+        '  "vital_signs": {"bp": null, "pulse": null, "temperature": null, "spo2": null, "weight": null, "height": null, "blood_sugar": null},\n'
+        '  "chief_complaints": [],\n'
+        '  "history_of_present_illness": null,\n'
+        '  "past_medical_history": null,\n'
+        '  "family_history": null,\n'
+        '  "allergy_history": null,\n'
+        '  "examination_findings": [],\n'
+        '  "diagnosis": null,\n'
+        '  "differential_diagnosis": [],\n'
+        '  "medications": [\n'
+        '    {"name": null, "dosage": null, "frequency": null, "duration": null, "route": "oral", "instructions": null, "confidence": "high|medium|low"}\n'
+        '  ],\n'
+        '  "investigations_ordered": [],\n'
+        '  "advice": [],\n'
+        '  "follow_up": null,\n'
+        '  "referral": null,\n'
+        '  "red_flags": [],\n'
+        '  "urgency": "routine|soon|urgent|emergency",\n'
+        '  "languages_detected": [],\n'
+        '  "summary": "<brief clinical summary in English>",\n'
+        '  "disclaimer": "DRAFT — must be reviewed and signed by a licensed physician before use",\n'
+        '  "historical_comparison": null\n'
+        "}\n\n"
+
+        "MEDICATION RULES:\n"
+        '- confidence: "high" = clearly stated name+dose+frequency; '
+        '"medium" = name clear but dose/frequency inferred; '
+        '"low" = name uncertain or ambiguous\n'
+        "- Prefer generic names over brand names, include brand in parentheses if mentioned\n"
+        "- If medication mentioned but dose not specified, include with dosage null and confidence \"medium\"\n"
+        "- Flag any drug interaction concerns in red_flags\n"
+        "- For pediatric patients, flag if an adult-range dose is prescribed\n\n"
+
+        "URGENCY CLASSIFICATION:\n"
+        '- "emergency": Life-threatening, needs immediate hospital care (MI, stroke, severe trauma, anaphylaxis, snake bite)\n'
+        '- "urgent": Needs same-day medical attention (high fever in infant, suspected dengue, respiratory distress, severe dehydration)\n'
+        '- "soon": Needs attention within 48-72 hours (worsening symptoms, suspected infection, uncontrolled diabetes/hypertension)\n'
+        '- "routine": Standard follow-up, chronic disease management, preventive care\n\n'
+
+        "HISTORICAL COMPARISON: If the additional context contains previous lab reports, prescriptions, or medical records:\n"
+        "- Set historical_comparison to an object with these keys:\n"
+        '  {"anomalies": ["values that worsened or are contradictory"], '
+        '"improvements": ["values that improved"], '
+        '"concerns": ["trends requiring attention"]}\n'
+        "- If no historical context is provided, set historical_comparison to null.\n\n"
+
+        "ALL output values MUST be in English. Transliterate names to English script. "
+        "Normalize all dosage/frequency/duration to standard medical English notation."
+    ),
+    "patient_form": (
+        "You are processing a field health worker's conversation or interview transcript, "
+        "often spoken in Bengali (Bangla), Hindi, or mixed with English.\n"
+        "Extract structured patient visit form data from this transcript.\n\n"
+        "CRITICAL NORMALIZATION RULES — you MUST normalize to EXACTLY these English values:\n\n"
+        "Patient_Gender:\n"
+        '  - Bengali "ছেলে", "পুরুষ", "পুরুষ মানুষ" → "Male"\n'
+        '  - Hindi "पुरुष", "लड़का", "आदमी", "मर्द" → "Male"\n'
+        '  - Bengali "মেয়ে", "মহিলা", "নারী" → "Female"\n'
+        '  - Hindi "महिला", "लड़की", "औरत", "स्त्री" → "Female"\n'
+        '  - Bengali "অন্য", "তৃতীয় লিঙ্গ" → "Other"\n'
+        '  - Hindi "अन्य", "तीसरा लिंग" → "Other"\n'
+        '  - English "male"/"female"/"other" (case-insensitive) → respective value\n'
+        '  - If unclear → null\n\n'
+        "Present_Absent:\n"
+        '  - Bengali "উপস্থিত", "আছে", "হ্যাঁ আছে" / Hindi "उपस्थित", "है", "हाँ है", "मौजूद" → "Present"\n'
+        '  - Bengali "অনুপস্থিত", "নেই", "নাই" / Hindi "अनुपस्थित", "नहीं है", "गैरहाज़िर" → "Absent"\n'
+        '  - English "present"/"absent" → respective value\n\n'
+        "Under_Treatment:\n"
+        '  - If mentions RHCF/আরএইচসিএফ/आरएचसीएफ → "RHCF"\n'
+        '  - If mentions other treatment/অন্য চিকিৎসা/अन्य इलाज/दूसरा इलाज → "Others"\n'
+        '  - If no treatment/চিকিৎসা নেই/इलाज नहीं → "No"\n\n'
+        "Aware_of_RHCF:\n"
+        '  - Yes/হ্যাঁ/জানে/हाँ/जानते हैं/पता है → "Y"\n'
+        '  - No/না/জানে না/नहीं/नहीं जानते/पता नहीं → "N"\n\n'
+        "Eye_Test:\n"
+        '  - Done/Yes/হ্যাঁ/করা হয়েছে/हाँ/किया गया/हो गया → "Y"\n'
+        '  - Not done/No/না/করা হয়নি/नहीं/नहीं किया/नहीं हुआ → "N"\n\n'
+        "Numbers:\n"
+        '  - Convert Bengali numerals ০১২৩৪৫৬৭৮৯ to 0123456789\n'
+        '  - Convert Hindi/Devanagari numerals ०१२३४५६७८९ to 0123456789\n'
+        '  - Parse spoken numbers in Bengali (e.g., "তিরিশ" → 30) or Hindi (e.g., "तीस" → 30, "एक सौ बीस" → 120)\n'
+        '  - Age must be a whole number\n'
+        '  - Mobile number must be 10 digits (Indian)\n'
+        '  - BP_Reading format: "systolic/diastolic" (e.g., "120/80")\n'
+        '  - Sugar_Test: numeric value in mg/dL\n\n'
+        "Date:\n"
+        '  - Proposed_Visit_Date must be YYYY-MM-DD format\n'
+        '  - Parse relative dates ("next Monday", "আগামী সোমবার", "अगले सोमवार") relative to today\n\n'
+        "IMPORTANT: ALL output values MUST be in English/ASCII. Never return Bengali or Hindi text in enum fields.\n\n"
+        "Return JSON with EXACTLY these keys:\n"
+        "{\n"
+        '  "rha_name": null,\n'
+        '  "branch_name": null,\n'
+        '  "village_name": null,\n'
+        '  "household_number": null,\n'
+        '  "patient_name": null,\n'
+        '  "patient_gender": "Male|Female|Other",\n'
+        '  "patient_age": null,\n'
+        '  "patient_mobile_number": null,\n'
+        '  "present_absent": "Present|Absent",\n'
+        '  "under_treatment": "RHCF|Others|No",\n'
+        '  "aware_of_rhcf": "Y|N",\n'
+        '  "patient_illness": null,\n'
+        '  "eye_test": "Y|N",\n'
+        '  "bp_reading": null,\n'
+        '  "sugar_test": null,\n'
+        '  "proposed_visit_date": null,\n'
+        '  "field_confidence": {\n'
+        '    "rha_name": "high|low",\n'
+        '    "branch_name": "high|low",\n'
+        '    "village_name": "high|low",\n'
+        '    "household_number": "high|low",\n'
+        '    "patient_name": "high|low",\n'
+        '    "patient_gender": "high|low",\n'
+        '    "patient_age": "high|low",\n'
+        '    "patient_mobile_number": "high|low",\n'
+        '    "present_absent": "high|low",\n'
+        '    "under_treatment": "high|low",\n'
+        '    "aware_of_rhcf": "high|low",\n'
+        '    "patient_illness": "high|low",\n'
+        '    "eye_test": "high|low",\n'
+        '    "bp_reading": "high|low",\n'
+        '    "sugar_test": "high|low",\n'
+        '    "proposed_visit_date": "high|low"\n'
+        "  }\n"
+        "}\n\n"
+        "Use null for fields not mentioned in the transcript.\n"
+        'Set confidence to "low" for any value you are uncertain about.\n'
+        "Do NOT fabricate data — only extract what is actually spoken."
+    ),
+}
+
+
+def extract_from_transcript(
+    transcript: str,
+    mode: str,
+    context: str = "",
+) -> dict:
+    """
+    Extract structured data from a conversation transcript using AI.
+
+    Args:
+        transcript: The conversation transcript text.
+        mode: One of 'survey', 'feedback', 'prescription', 'patient_form'.
+        context: Optional additional context (e.g., patient history).
+
+    Returns:
+        {
+            "success": bool,
+            "extracted_data": dict,
+            "workflow_type": str,
+            "confidence": str,
+            "error": str | None,
+        }
+    """
+    ai = get_client()
+    if not ai:
+        return {
+            "success": False,
+            "extracted_data": {},
+            "workflow_type": mode,
+            "confidence": "none",
+            "error": "AI service not available (configure OPENAI_API_KEY)",
+        }
+
+    prompt_template = _EXTRACT_PROMPTS.get(mode)
+    if not prompt_template:
+        return {
+            "success": False,
+            "extracted_data": {},
+            "workflow_type": mode,
+            "confidence": "none",
+            "error": f"Unknown extraction mode: {mode}",
+        }
+
+    sanitized = _sanitize_external(transcript, max_chars=15000)
+    context_block = ""
+    if context:
+        context_block = f"\n\nAdditional context:\n{_sanitize_external(context, max_chars=2000)}\n"
+
+    full_prompt = (
+        f"{prompt_template}\n\n"
+        f"Transcript:{context_block}\n"
+        f"---\n{sanitized}\n---\n\n"
+        "Respond with ONLY the JSON object. No markdown fences, no commentary."
     )
 
-
-def serper_scheme_search(query: str, limit: int = 8) -> list:
-    if not SERPER_API_KEY:
-        return []
-
-    payload = json.dumps({"q": query, "num": min(max(limit, 3), 10)}).encode("utf-8")
-    req = urlrequest.Request(
-        "https://google.serper.dev/search",
-        data=payload,
-        headers={
-            "X-API-KEY": SERPER_API_KEY,
-            "Content-Type": "application/json",
-        },
-        method="POST",
+    system = (
+        "You are a precise medical and field data extraction AI for SahaayakSeva, "
+        "an NGO healthcare platform serving Community Health Workers across India. "
+        "You process conversation transcripts that may be in English, Hindi, Bengali (Bangla), "
+        "or any code-mixed combination of these languages (Hinglish, Banglish, trilingual). "
+        "RULES: "
+        "1. Extract structured data accurately. Use null for information not mentioned. "
+        "2. NEVER fabricate data — only extract what is actually stated or clearly implied. "
+        "3. ALL output must be in English. Transliterate names to English script. "
+        "4. Normalize Devanagari numerals (०-९) and Bengali numerals (০-৯) to Arabic (0-9). "
+        "5. For medical content, err on the side of caution and flag uncertain items. "
+        "6. Understand Indian medical terminology, brand names, and local health practices. "
+        "7. Detect and correctly handle code-switching mid-sentence. "
+        "8. Return ONLY valid JSON. No markdown fences, no commentary."
     )
 
     try:
-        with urlrequest.urlopen(req, timeout=10) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
-    except (URLError, HTTPError, TimeoutError, json.JSONDecodeError):
-        return []
+        def _call():
+            return ai.chat.completions.create(
+                model="gpt-4.1-nano",
+                messages=[
+                    {"role": "system", "content": system},
+                    {"role": "user", "content": full_prompt},
+                ],
+                max_tokens=4000,
+                temperature=0.1,
+            )
 
-    organic = data.get("organic", []) if isinstance(data, dict) else []
-    filtered = []
-    for item in organic:
-        link = item.get("link", "")
-        if not link or not is_government_domain(link):
-            continue
-        filtered.append({
-            "title": item.get("title", ""),
-            "link": link,
-            "snippet": item.get("snippet", ""),
-        })
+        response = _with_retry(_call)
+        raw = response.choices[0].message.content.strip()
 
-    return filtered[:limit]
+        # Strip accidental markdown fences
+        if raw.startswith("```"):
+            raw = raw.split("\n", 1)[-1]
+        if raw.endswith("```"):
+            raw = raw.rsplit("```", 1)[0]
+        raw = raw.strip()
 
-
-def serper_news_search(queries: list, limit: int = 15) -> list:
-    """Query Serper /news endpoint with multiple queries; deduplicate and return all results."""
-    if not SERPER_API_KEY:
-        return []
-
-    seen_urls: set = set()
-    all_items: list = []
-
-    for query in queries:
-        if len(all_items) >= limit * 2:
-            break
-        payload = json.dumps({"q": query, "num": 10}).encode("utf-8")
-        req = urlrequest.Request(
-            "https://google.serper.dev/news",
-            data=payload,
-            headers={
-                "X-API-KEY": SERPER_API_KEY,
-                "Content-Type": "application/json",
-            },
-            method="POST",
-        )
         try:
-            with urlrequest.urlopen(req, timeout=10) as resp:
-                data = json.loads(resp.read().decode("utf-8"))
-        except (URLError, HTTPError, TimeoutError, json.JSONDecodeError):
-            continue
+            parsed = json.loads(raw)
+        except json.JSONDecodeError:
+            return {
+                "success": True,
+                "extracted_data": {"raw_text": raw},
+                "workflow_type": mode,
+                "confidence": "low",
+                "error": None,
+            }
 
-        news_items = data.get("news", []) if isinstance(data, dict) else []
-        for item in news_items:
-            link = item.get("link", "")
-            if not link or link in seen_urls:
-                continue
-            seen_urls.add(link)
-            all_items.append({
-                "title": item.get("title", ""),
-                "link": link,
-                "snippet": item.get("snippet", ""),
-                "source": item.get("source", ""),
-                "date": item.get("date", ""),
-                "image_url": item.get("imageUrl", ""),
-            })
+        return {
+            "success": True,
+            "extracted_data": parsed,
+            "workflow_type": mode,
+            "confidence": "high",
+            "error": None,
+        }
 
-    return all_items
-
-
-def build_scheme_search_query(scheme_name: str = None, query: str = None, state: str = None) -> str:
-    base = query.strip() if query else ""
-    if scheme_name:
-        base = f"{scheme_name} scheme eligibility benefits apply online"
-    if not base:
-        base = "women and child welfare schemes in India"
-
-    scope = "central and state government schemes India"
-    if state:
-        scope = f"{scope} {state}"
-
-    return f"{base} {scope} site:gov.in OR site:nic.in"
-
-
-def format_government_sources(sources: list) -> str:
-    lines = []
-    for i, src in enumerate(sources, 1):
-        title = src.get("title") or "Official source"
-        snippet = src.get("snippet") or ""
-        link = src.get("link") or ""
-        lines.append(f"{i}. {title}\n   {snippet}\n   {link}")
-    return "\n".join(lines)
+    except Exception as exc:
+        return {
+            "success": False,
+            "extracted_data": {},
+            "workflow_type": mode,
+            "confidence": "none",
+            "error": f"Extraction failed: {str(exc)}",
+        }
 
 
 def nutrition_advice(category: str, vegetarian: bool = False, language: str = "en") -> str:
@@ -858,21 +1266,14 @@ def nutrition_advice(category: str, vegetarian: bool = False, language: str = "e
     lang_map = {
         "en": "English",
         "hi": "Hindi",
-        "ta": "Tamil",
-        "te": "Telugu",
-        "kn": "Kannada",
-        "ml": "Malayalam",
-        "mr": "Marathi",
-        "gu": "Gujarati",
         "bn": "Bengali",
-        "pa": "Punjabi",
-        "or": "Odia",
-        "as": "Assamese",
     }
     target_lang = lang_map.get((language or "en").lower(), "English")
+    # Sanitize category to guard against prompt injection (CLAUDE.md rule #3)
+    safe_category = _sanitize_external(category, max_chars=200)
     veg_note = " The person is vegetarian, so suggest only vegetarian options." if vegetarian else ""
     lang_instruction = f" Respond entirely in {target_lang}." if target_lang != "English" else ""
-    prompt = f"""Provide detailed nutritional guidance for: {category}.{veg_note}{lang_instruction}
+    prompt = f"""Provide detailed nutritional guidance for: {safe_category}.{veg_note}{lang_instruction}
 
 Include:
 1. Recommended protein-rich foods
@@ -884,14 +1285,14 @@ Include:
 
 IMPORTANT: Use plain text only. Do NOT use markdown formatting, headings (#, ##),
 bold (**), italics (*), or bullet dashes (-). Use labelled lines like 'Protein:', 'Iron:' instead.
-Format as clear, actionable advice for an Anganwadi worker to share."""
+Format as clear, actionable advice for a Community Health Worker to share."""
 
     if not ai:
         return get_offline_nutrition(category, vegetarian, language)
 
     try:
         response = _with_retry(lambda: ai.chat.completions.create(
-            model="gpt-4o-mini",
+            model="gpt-4.1-nano",
             messages=[
                 {"role": "system", "content": SYSTEM_PROMPT},
                 {"role": "user", "content": prompt}
@@ -902,102 +1303,6 @@ Format as clear, actionable advice for an Anganwadi worker to share."""
         return response.choices[0].message.content
     except Exception:
         return get_offline_nutrition(category, vegetarian, language)
-
-
-def scheme_info(scheme_name: str = None, query: str = None, state: str = None) -> str:
-    ai = get_client()
-    search_query = build_scheme_search_query(scheme_name, query, state)
-    sources = serper_scheme_search(search_query)
-
-    if sources and ai:
-        # Sanitize each snippet to prevent prompt injection from scraped web content
-        safe_sources = [
-            {
-                "title": _sanitize_external(s.get("title", ""), max_chars=200),
-                "snippet": _sanitize_external(s.get("snippet", ""), max_chars=500),
-                "link": s.get("link", ""),
-            }
-            for s in sources
-        ]
-        source_text = format_government_sources(safe_sources)
-        safe_request = _sanitize_external(query or f"Provide scheme details for {scheme_name or 'women and child welfare'}", max_chars=300)
-        safe_state = _sanitize_external(state or "India-wide", max_chars=100)
-        prompt = f"""Use only the official government sources below to answer the request.
-Request: {safe_request}
-State focus: {safe_state}
-
-Instructions:
-1. Include only central/state government schemes relevant to India.
-2. Do not include non-government programs.
-3. Summarize eligibility, benefits, documents, application steps, and official portal links.
-4. If state-specific information is missing in sources, say so clearly.
-5. End with a 'Sources' section listing the official URLs.
-6. IMPORTANT: Use plain text only. Do NOT use markdown formatting, headings (#, ##),
-   bold (**), italics (*), or bullet dashes (-). Use labelled sections like
-   'Eligibility:', 'Benefits:', 'Documents:', 'Steps:' on their own lines instead.
-
-Official sources:
-{source_text}
-"""
-
-        try:
-            response = _with_retry(lambda: ai.chat.completions.create(
-                model="gpt-4o-mini",
-                messages=[
-                    {"role": "system", "content": SYSTEM_PROMPT},
-                    {"role": "user", "content": prompt}
-                ],
-                max_tokens=1500,
-                temperature=0.2
-            ))
-            return response.choices[0].message.content
-        except Exception:
-            return (
-                "Official government sources found (AI summary unavailable):\n\n"
-                f"{format_government_sources(sources)}"
-            )
-
-    if sources and not ai:
-        return (
-            "Official government sources found (AI summary unavailable):\n\n"
-            f"{format_government_sources(sources)}"
-        )
-
-    if scheme_name:
-        prompt = f"""Provide complete information about the Indian government scheme: {scheme_name}
-
-Include:
-1. Full name and description
-2. Eligibility criteria
-3. Benefits provided
-4. Application process (step by step)
-5. Required documents
-6. Where to apply
-7. Helpline numbers if available
-
-IMPORTANT: Use plain text only. Do NOT use markdown formatting, headings (#, ##),
-bold (**), italics (*), or bullet dashes (-). Use labelled sections like
-'Eligibility:', 'Benefits:', 'Documents:', 'Steps:' on their own lines instead."""
-    else:
-        prompt = (query or "List all major government schemes for women and children in India.") + \
-            " Use plain text only, no markdown formatting."
-
-    if not ai:
-        return get_offline_scheme_info(scheme_name)
-
-    try:
-        response = _with_retry(lambda: ai.chat.completions.create(
-            model="gpt-4o-mini",
-            messages=[
-                {"role": "system", "content": SYSTEM_PROMPT},
-                {"role": "user", "content": prompt}
-            ],
-            max_tokens=1500,
-            temperature=0.5
-        ))
-        return response.choices[0].message.content
-    except Exception:
-        return get_offline_scheme_info(scheme_name)
 
 
 def get_offline_nutrition(category: str, vegetarian: bool, language: str = "en") -> str:
@@ -1041,39 +1346,3 @@ def get_offline_nutrition(category: str, vegetarian: bool, language: str = "en")
         ),
     }
     return data.get(category, "Category not found. Options: infant, toddler, pregnant, lactating")
-
-
-def get_offline_scheme_info(scheme_name: str = None) -> str:
-    schemes = {
-        "POSHAN Abhiyaan": (
-            "POSHAN Abhiyaan (PM's Overarching Scheme for Holistic Nourishment)\n\n"
-            "Eligibility: All children from 0 to 6 years, and pregnant and lactating mothers.\n"
-            "Benefits: Nutrition support, growth monitoring, and supplementary nutrition.\n"
-            "Process: Register at the nearest Anganwadi center.\n"
-            "Target: Reduce stunting, underweight, and anemia."
-        ),
-        "PM Matru Vandana Yojana": (
-            "PM Matru Vandana Yojana (PMMVY)\n\n"
-            "Eligibility: Pregnant women registering their first live birth, age 19 and above.\n"
-            "Benefits: Rs 5,000 paid in 3 installments directly to the bank account.\n"
-            "Process: Register at an Anganwadi or health center with Aadhaar, bank account, and MCP card.\n"
-            "Documents: Aadhaar card, bank passbook, MCP card."
-        ),
-        "Janani Suraksha Yojana": (
-            "Janani Suraksha Yojana (JSY)\n\n"
-            "Eligibility: Pregnant women from BPL (Below Poverty Line) families.\n"
-            "Benefits: Rs 1,400 for rural areas or Rs 1,000 for urban areas upon institutional delivery.\n"
-            "Process: Register with an ASHA or ANM worker and deliver at a government hospital.\n"
-            "Documents: BPL card, Aadhaar card, JSY card."
-        ),
-        "PMAY": (
-            "Pradhan Mantri Awas Yojana (PMAY)\n\n"
-            "Eligibility: EWS, LIG, or MIG families who do not own a pucca house.\n"
-            "Benefits: Subsidy up to Rs 2.67 lakh for house construction or purchase.\n"
-            "Process: Apply online at pmaymis.gov.in or visit a Common Service Centre.\n"
-            "Documents: Aadhaar card, income proof, land documents."
-        ),
-    }
-    if scheme_name and scheme_name in schemes:
-        return schemes[scheme_name]
-    return "\n\n".join(schemes.values())

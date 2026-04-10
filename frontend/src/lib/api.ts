@@ -1,11 +1,13 @@
 import type {
-  Child, ChildFormData, Mother, MotherFormData, GrowthResult,
-  Visit, Report, Note, Reminder, DashboardStats, ChildStats,
-  Alert, Document, Memory, NewsCardData, FeedMeta, ScreeningResult, QuickGuide,
+  GrowthResult,
+  Visit, Report, Note, Reminder, DashboardStats,
+  Alert, Document, Memory, ScreeningResult, QuickGuide,
   Task, EmailItem, EmailSummary, PendingAlert,
+  TranscribeLongResult, ExtractResult, ExtractionMode,
+  Patient, PatientFormData, PatientStats, PatientAlert, Prescription,
 } from './types';
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8001';
+const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8005';
 const API_KEY = process.env.NEXT_PUBLIC_API_KEY || '';
 
 export function getApiBaseUrl() {
@@ -78,49 +80,12 @@ export const chatAPI = {
     request<{ results: { text: string; score: number; metadata: Record<string, string> }[] }>(`/api/chat/memory/search?q=${encodeURIComponent(q)}&limit=${limit}`),
 };
 
-// Children
-export const childrenAPI = {
-  list: () => request<Child[]>('/api/children/'),
-  create: (data: ChildFormData) => request<Child>('/api/children/', { method: 'POST', body: JSON.stringify(data) }),
-  get: (id: number) => request<Child>(`/api/children/${id}`),
-  update: (id: number, data: ChildFormData) =>
-    request<Child>(`/api/children/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
-  delete: (id: number) => request(`/api/children/${id}`, { method: 'DELETE' }),
-  assessGrowth: (data: { age_months: number; weight: number; height: number; gender: string }) =>
-    request<GrowthResult>('/api/children/assess-growth', { method: 'POST', body: JSON.stringify(data) }),
-  visualScreening: (id: number, file: File, worker_note: string = '', ui_locale: string = 'en') =>
-    uploadFile<{ result: ScreeningResult }>(`/api/children/${id}/visual-screening`, file, { worker_note, ui_locale }),
-  stats: () => request<ChildStats>('/api/children/stats/summary'),
-};
-
-// Mothers
-export const mothersAPI = {
-  list: () => request<Mother[]>('/api/mothers/'),
-  create: (data: MotherFormData) => request<Mother>('/api/mothers/', { method: 'POST', body: JSON.stringify(data) }),
-  get: (id: number) => request<Mother>(`/api/mothers/${id}`),
-  update: (id: number, data: MotherFormData) =>
-    request<Mother>(`/api/mothers/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
-  delete: (id: number) => request(`/api/mothers/${id}`, { method: 'DELETE' }),
-  visualScreening: (id: number, file: File, worker_note: string = '', ui_locale: string = 'en') =>
-    uploadFile<{ result: ScreeningResult }>(`/api/mothers/${id}/visual-screening`, file, { worker_note, ui_locale }),
-  alerts: () => request<{ alerts: Alert[]; count: number }>('/api/mothers/alerts/all'),
-  stats: () => request('/api/mothers/stats/summary'),
-};
-
 // Nutrition
 export const nutritionAPI = {
   getAdvice: (category: string, vegetarian: boolean = false, language: string = 'en') =>
     request<{ advice: string }>('/api/nutrition/advice', { method: 'POST', body: JSON.stringify({ category, vegetarian, language }) }),
   categories: () => request('/api/nutrition/categories'),
   quickGuide: (category: string) => request<QuickGuide>(`/api/nutrition/quick-guide/${encodeURIComponent(category)}`),
-};
-
-// Schemes
-export const schemesAPI = {
-  list: () => request('/api/schemes/list'),
-  getInfo: (scheme_name?: string, query?: string, state?: string) =>
-    request<{ information: string }>('/api/schemes/info', { method: 'POST', body: JSON.stringify({ scheme_name, query, state }) }),
-  getById: (id: string) => request<{ information: string }>(`/api/schemes/info/${encodeURIComponent(id)}`),
 };
 
 // OCR / Scanner
@@ -155,6 +120,13 @@ export const reportsAPI = {
   deleteVisit: (id: number) => request(`/api/reports/visits/${id}`, { method: 'DELETE' }),
   deleteReport: (id: number) => request(`/api/reports/${id}`, { method: 'DELETE' }),
   dashboardStats: () => request<DashboardStats>('/api/reports/dashboard/stats'),
+  dailySummary: (date?: string, forceRefresh = false) => {
+    const params = new URLSearchParams();
+    if (date) params.set('target_date', date);
+    if (forceRefresh) params.set('force_refresh', 'true');
+    const qs = params.toString();
+    return request<import('./types').DailySummary>(`/api/reports/daily-summary${qs ? `?${qs}` : ''}`);
+  },
   scheduleVisit: (data: { visit_type: string; mother_id?: number | null; child_id?: number | null; visit_date: string; notes?: string; worker_name?: string; location?: string }) =>
     request<Visit>('/api/reports/schedule-visit', { method: 'POST', body: JSON.stringify(data) }),
 };
@@ -181,7 +153,6 @@ export const notesAPI = {
 // Voice
 export const voiceAPI = {
   transcribe: (file: File) => uploadFile<{ text: string }>('/api/voice/transcribe', file),
-  speak: (text: string, lang: string = 'en') => request(`/api/voice/speak?text=${encodeURIComponent(text)}&lang=${lang}`, { method: 'POST' }),
   ask: (file: File) => uploadFile<{ question?: string; answer: string }>('/api/voice/ask', file),
   conversation: (file: File, opts: { child_id?: number; mother_id?: number; worker_name?: string; target_language?: string } = {}) => {
     const fields: Record<string, string> = {};
@@ -191,6 +162,19 @@ export const voiceAPI = {
     if (opts.target_language) fields.target_language = opts.target_language;
     return uploadFile<import('./types').ConversationResult>('/api/voice/conversation', file, fields);
   },
+  transcribeLong: (file: File, opts: { language?: string; with_diarization?: boolean; num_speakers?: number; mode?: string } = {}) => {
+    const fields: Record<string, string> = {};
+    if (opts.language) fields.language = opts.language;
+    if (opts.with_diarization !== undefined) fields.with_diarization = String(opts.with_diarization);
+    if (opts.num_speakers) fields.num_speakers = String(opts.num_speakers);
+    if (opts.mode) fields.mode = opts.mode;
+    return uploadFile<TranscribeLongResult>('/api/voice/transcribe-long', file, fields);
+  },
+  extract: (transcript: string, mode: ExtractionMode, context?: string) =>
+    request<ExtractResult>('/api/voice/extract', {
+      method: 'POST',
+      body: JSON.stringify({ transcript, mode, context }),
+    }),
 };
 
 // Translation
@@ -215,18 +199,12 @@ export const dashboardAPI = {
 
 // Audit
 export const auditAPI = {
-  logs: (limit?: number) => request(`/api/audit-logs?limit=${limit || 50}`),
-};
-
-// News & Updates
-export const newsAPI = {
-  getFeed: (lang: string, state: string, category: string, tab: string, limit?: number) => {
-    const params = new URLSearchParams({ lang, state, category, tab });
-    if (limit) params.set('limit', String(limit));
-    return request<{ cards: NewsCardData[]; meta: FeedMeta }>(`/api/news/feed?${params.toString()}`);
+  logs: (limit?: number, entity_type?: string, offset?: number) => {
+    const params = new URLSearchParams({ limit: String(limit ?? 50), offset: String(offset ?? 0) });
+    if (entity_type) params.set('entity_type', entity_type);
+    return request<{ logs: Array<{ id: number; action: string; entity_type: string; entity_id: number | null; details: string | null; created_at: string }>; total: number; limit: number; offset: number }>(`/api/audit-logs?${params}`);
   },
-  getCategories: (tab: string) => request(`/api/news/categories?tab=${encodeURIComponent(tab)}`),
-  clearCache: () => request('/api/news/cache', { method: 'DELETE' }),
+  entityTypes: () => request<{ entity_types: string[] }>('/api/audit-logs/entity-types'),
 };
 
 // Tasks
@@ -281,4 +259,72 @@ export const pushAPI = {
 // Alerts
 export const alertsAPI = {
   pending: () => request<{ alerts: PendingAlert[] }>('/api/alerts/pending'),
+};
+
+// Google Calendar
+export const calendarAPI = {
+  checkCredentials: () => request<{ configured: boolean }>('/api/calendar/credentials'),
+  saveCredentials: (email: string, app_password: string) =>
+    request<{ status: string }>('/api/calendar/credentials', {
+      method: 'POST', body: JSON.stringify({ email, app_password }),
+    }),
+  removeCredentials: () => request('/api/calendar/credentials', { method: 'DELETE' }),
+  getEvents: (days_ahead: number = 30) =>
+    request<{ events: Array<{ uid: string; summary: string; description: string; dtstart: string; dtend: string }> }>(
+      `/api/calendar/events?days_ahead=${days_ahead}`
+    ),
+  pushEvent: (title: string, description: string, due_date: string) =>
+    request<{ status: string; event_uid: string }>('/api/calendar/events', {
+      method: 'POST', body: JSON.stringify({ title, description, due_date }),
+    }),
+  deleteEvent: (event_uid: string) =>
+    request('/api/calendar/events/' + encodeURIComponent(event_uid), { method: 'DELETE' }),
+};
+
+// Field Survey
+export const fieldSurveyAPI = {
+  list: (limit = 100, offset = 0) =>
+    request<import('./types').FieldSurveyResponse[]>(`/api/field-survey/?limit=${limit}&offset=${offset}`),
+  create: (data: Record<string, unknown>) =>
+    request<import('./types').FieldSurveyResponse>('/api/field-survey/', {
+      method: 'POST', body: JSON.stringify(data),
+    }),
+  get: (responseId: string) =>
+    request<import('./types').FieldSurveyResponse>(`/api/field-survey/${encodeURIComponent(responseId)}`),
+  delete: (responseId: string) =>
+    request(`/api/field-survey/${encodeURIComponent(responseId)}`, { method: 'DELETE' }),
+};
+
+// Patients (unified)
+export const patientsAPI = {
+  list: (type?: string, limit = 100, offset = 0) => {
+    const params = new URLSearchParams({ limit: String(limit), offset: String(offset) });
+    if (type) params.set('type', type);
+    return request<Patient[]>(`/api/patients/?${params}`);
+  },
+  create: (data: PatientFormData) =>
+    request<Patient>('/api/patients/', { method: 'POST', body: JSON.stringify(data) }),
+  get: (id: number) => request<Patient>(`/api/patients/${id}`),
+  update: (id: number, data: PatientFormData) =>
+    request<Patient>(`/api/patients/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
+  delete: (id: number) => request(`/api/patients/${id}`, { method: 'DELETE' }),
+  assessGrowth: (data: { age_months: number; weight: number; height: number; gender: string }) =>
+    request<GrowthResult>('/api/patients/assess-growth', { method: 'POST', body: JSON.stringify(data) }),
+  visualScreening: (id: number, file: File, worker_note = '', ui_locale = 'en') =>
+    uploadFile<{ result: ScreeningResult }>(`/api/patients/${id}/visual-screening`, file, { worker_note, ui_locale }),
+  stats: () => request<PatientStats>('/api/patients/stats/summary'),
+  alerts: () => request<{ alerts: PatientAlert[]; count: number }>('/api/patients/alerts/all'),
+  // Prescriptions
+  createPrescription: (patientId: number, draft_json: string, screening_json?: string) =>
+    request<Prescription>(`/api/patients/${patientId}/prescriptions`, {
+      method: 'POST', body: JSON.stringify({ patient_id: patientId, draft_json, screening_json }),
+    }),
+  listPrescriptions: (patientId: number) =>
+    request<Prescription[]>(`/api/patients/${patientId}/prescriptions`),
+  getPrescription: (rxId: number) =>
+    request<Prescription>(`/api/patients/prescriptions/${rxId}`),
+  verifyPrescription: (rxId: number, doctor_name: string, doctor_registration: string) =>
+    request<Prescription>(`/api/patients/prescriptions/${rxId}/verify`, {
+      method: 'PUT', body: JSON.stringify({ doctor_name, doctor_registration }),
+    }),
 };

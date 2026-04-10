@@ -17,9 +17,6 @@ export default function ChatPage() {
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
   const [recording, setRecording] = useState(false);
-  const [ttsLoading, setTtsLoading] = useState<number | null>(null);
-  const [ttsPlaying, setTtsPlaying] = useState<number | null>(null);
-  const ttsAudioRef = useRef<HTMLAudioElement | null>(null);
   const [showTranslate, setShowTranslate] = useState(false);
   const [translateText, setTranslateText] = useState('');
   const [targetLang, setTargetLang] = useState('hi');
@@ -127,46 +124,6 @@ export default function ChatPage() {
     }
   }
 
-  function stopTts() {
-    if (ttsAudioRef.current) {
-      ttsAudioRef.current.pause();
-      ttsAudioRef.current.currentTime = 0;
-      ttsAudioRef.current = null;
-    }
-    setTtsPlaying(null);
-    setTtsLoading(null);
-  }
-
-  async function speakMessage(text: string, index: number) {
-    // If already playing this message, stop it
-    if (ttsPlaying === index) {
-      stopTts();
-      return;
-    }
-    // Stop any currently playing audio
-    stopTts();
-    setTtsLoading(index);
-    try {
-      const res = await voiceAPI.speak(text, locale || 'en') as { audio_base64?: string; format?: string; error?: string };
-      if (res.audio_base64) {
-        const audioSrc = `data:audio/${res.format || 'mp3'};base64,${res.audio_base64}`;
-        const audio = new Audio(audioSrc);
-        ttsAudioRef.current = audio;
-        audio.onended = () => { setTtsPlaying(null); ttsAudioRef.current = null; };
-        audio.onerror = () => { setTtsPlaying(null); ttsAudioRef.current = null; };
-        setTtsLoading(null);
-        setTtsPlaying(index);
-        audio.play();
-      } else if (res.error) {
-        console.warn('TTS error:', res.error);
-        setTtsLoading(null);
-      }
-    } catch (e) {
-      console.error('TTS failed:', e);
-      setTtsLoading(null);
-    }
-  }
-
   return (
     <div className="max-w-4xl mx-auto flex flex-col" style={{ height: 'calc(100dvh - 120px)' }}>
       <div className="flex items-center justify-between mb-4">
@@ -225,7 +182,7 @@ export default function ChatPage() {
       <div className="flex-1 bg-white rounded-xl border overflow-y-auto p-4 space-y-4 scrollbar-thin">
         {messages.length === 0 && (
           <div className="text-center text-gray-400 py-12">
-            <div className="text-5xl mb-3">🙏</div>
+            <img src="/icons/logo-192.png" alt="" width={48} height={48} className="rounded-xl mx-auto mb-3" />
             <p className="text-lg font-medium">{t('chat.greeting')}</p>
             <p className="text-sm mt-1">{t('chat.greeting_sub')}</p>
             <div className="flex flex-wrap justify-center gap-2 mt-4">
@@ -261,13 +218,6 @@ export default function ChatPage() {
               </div>
               {msg.role === 'assistant' && (
                 <div className="flex items-center gap-2 mt-1">
-                  <button
-                    onClick={() => speakMessage(msg.content, i)}
-                    disabled={ttsLoading === i && ttsPlaying !== i}
-                    className={`text-xs min-h-[44px] flex items-center ${ttsPlaying === i ? 'text-red-500 hover:text-red-700' : 'text-gray-400 hover:text-gray-600'}`}
-                  >
-                    {ttsLoading === i ? '⏳' : ttsPlaying === i ? '⏹️' : '🔊'} {ttsPlaying === i ? (t('chat.stop_audio') || 'Stop') : (t('chat.read_aloud') || 'Read Aloud')}
-                  </button>
                   <button
                     onClick={() => saveAsNote(msg.content)}
                     className="text-xs text-gray-400 hover:text-gray-600 min-h-[44px] flex items-center"

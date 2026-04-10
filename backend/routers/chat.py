@@ -22,14 +22,19 @@ def chat(req: ChatRequest):
             "SELECT key, value FROM memory ORDER BY updated_at DESC LIMIT 10"
         ).fetchall()
         if memories:
-            mem_text = "\n".join(f"- {m['key']}: {m['value']}" for m in memories)
+            mem_text = "\n".join(
+                f"- {_sanitize_external(m['key'], max_chars=200)}: {_sanitize_external(m['value'], max_chars=500)}"
+                for m in memories
+            )
             context_parts.append(f"User memories:\n{mem_text}")
 
     # Vector memory search
     try:
         hits = _vmem.search("personal", req.message, top_k=4)
         if hits:
-            remembered = "\n".join(f"- {h['text']}" for h in hits)
+            remembered = "\n".join(
+                f"- {_sanitize_external(h['text'], max_chars=500)}" for h in hits
+            )
             context_parts.append(f"Remembered facts:\n{remembered}")
     except Exception:
         pass

@@ -60,3 +60,21 @@ export async function mediaToScreeningImage(file: File): Promise<File> {
     URL.revokeObjectURL(objectUrl);
   }
 }
+
+const MAX_UPLOAD_SIZE_MB = 20;
+const MAX_UPLOAD_SIZE_BYTES = MAX_UPLOAD_SIZE_MB * 1024 * 1024;
+
+export function validateUploadFile(
+  file: File,
+  allowedTypes: string[],
+  maxSizeMB: number = MAX_UPLOAD_SIZE_MB,
+): string | null {
+  const maxBytes = maxSizeMB * 1024 * 1024;
+  if (file.size > maxBytes) {
+    return `File too large (${(file.size / 1024 / 1024).toFixed(1)} MB). Maximum: ${maxSizeMB} MB`;
+  }
+  if (allowedTypes.length > 0 && !allowedTypes.some((t) => file.type.startsWith(t))) {
+    return `Unsupported file type: ${file.type || 'unknown'}`;
+  }
+  return null;
+}

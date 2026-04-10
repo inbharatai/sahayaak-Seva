@@ -9,13 +9,13 @@ from typing import Deque
 sys.path.insert(0, os.path.dirname(__file__))
 
 from contextlib import asynccontextmanager
-from fastapi import FastAPI
+from fastapi import FastAPI, Query
 from fastapi import Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from database import init_db
-from routers import chat, voice, ocr, translation, children, mothers, nutrition, schemes, reports, notes, news, tasks, email, push, alerts
-from utils.audit import get_audit_logs
+from routers import chat, voice, ocr, translation, nutrition, reports, notes, tasks, email, push, alerts, calendar, field_survey, patients
+from utils.audit import get_audit_logs, log_action, get_audit_entity_types
 from utils.growth import classify_growth
 
 logger = logging.getLogger("sahaayak")
@@ -56,6 +56,159 @@ SECURITY_HEADERS = {
 }
 
 
+def _load_app_config(key: str) -> dict | None:
+    """Load a JSON value from the app_config table."""
+    import json as _json
+    try:
+        with get_db() as conn:
+            row = conn.execute("SELECT value FROM app_config WHERE key = ?", (key,)).fetchone()
+        if row:
+            return _json.loads(row["value"])
+    except Exception:
+        pass
+    return None
+
+
+def _fire_due_reminders():
+    """Poll for due reminders and send email + push notifications."""
+    try:
+        with get_db() as conn:
+            rows = conn.execute(
+                "SELECT * FROM reminders WHERE is_completed = 0 AND notified = 0 "
+                "AND due_date <= datetime('now')"
+            ).fetchall()
+
+        if not rows:
+            return
+
+        for row in rows:
+            reminder = dict(row)
+            title = reminder["title"]
+            desc = reminder.get("description") or ""
+
+            # Email notification
+            try:
+                email_creds = _load_app_config("email_credentials")
+                if email_creds:
+                    from utils.email_reader import send_email
+                    send_email(
+                        email_creds["email"],
+                        email_creds["app_password"],
+                        email_creds["email"],
+                        f"⏰ Reminder Due: {title}",
+                        f"Your reminder is now due.\n\nTitle: {title}\nDetails: {desc}\nDue: {reminder['due_date']}\n\n— RHCF Seva",
+                    )
+            except Exception as e:
+                logger.warning("Reminder email failed for id=%s: %s", reminder["id"], e)
+
+            # Web push notification
+            try:
+                from utils.push import broadcast_push
+                broadcast_push(
+                    title=f"⏰ {title}",
+                    body=desc[:200] if desc else "Reminder is now due",
+                    url="/reports",
+                )
+            except Exception as e:
+                logger.warning("Reminder push failed for id=%s: %s", reminder["id"], e)
+
+            # Mark notified
+            try:
+                with get_db() as conn:
+                    conn.execute("UPDATE reminders SET notified = 1 WHERE id = ?", (reminder["id"],))
+                log_action("notify_reminder", "reminder", entity_id=reminder["id"])
+            except Exception as e:
+                logger.warning("Failed to mark reminder %s notified: %s", reminder["id"], e)
+
+    except Exception as e:
+        logger.warning("_fire_due_reminders error: %s", e)
+
+
+# Per-entity cooldown for critical health alerts: { date_str -> set of (category, entity_id) }
+# Resets daily; prevents the same entity from re-alerting every 30-min tick.
+_health_alert_notified: dict[str, set] = {}
+
+
+def _fire_critical_health_alerts():
+    """Poll for high-risk mothers, near-delivery cases, and severely underweight children; send push alerts.
+
+    Each entity is notified at most once per calendar day — subsequent 30-min ticks are
+    skipped for already-notified entries.  The daily set is cleared automatically at midnight.
+    """
+    from datetime import date as _date_cls
+    try:
+        from utils.push import broadcast_push
+
+        today = _date_cls.today().isoformat()
+        # Reset cooldown set when the calendar day rolls over
+        if today not in _health_alert_notified:
+            _health_alert_notified.clear()
+            _health_alert_notified[today] = set()
+        already_notified = _health_alert_notified[today]
+
+        with get_db() as conn:
+            # High-risk mothers not visited in the last 7 days
+            high_risk = conn.execute(
+                "SELECT name, id FROM patients WHERE type = 'mother' AND risk_level = 'high' "
+                "AND (last_visit IS NULL OR last_visit < date('now', '-7 days'))"
+            ).fetchall()
+
+            # Mothers with delivery in the next 7 days
+            near_delivery = conn.execute(
+                "SELECT name, id, due_date FROM patients "
+                "WHERE type = 'mother' AND due_date IS NOT NULL AND due_date BETWEEN date('now') AND date('now', '+7 days')"
+            ).fetchall()
+
+            # Severely underweight children
+            severe_children = conn.execute(
+                "SELECT name, id FROM patients WHERE type = 'child' AND classification = 'severe_underweight'"
+            ).fetchall()
+
+        # Only alert for entities not already notified today
+        new_high_risk = [r for r in high_risk if ("hr", r["id"]) not in already_notified]
+        new_near_delivery = [r for r in near_delivery if ("nd", r["id"]) not in already_notified]
+        new_severe = [r for r in severe_children if ("sc", r["id"]) not in already_notified]
+
+        if new_high_risk:
+            names = ", ".join(r["name"] for r in new_high_risk[:5])
+            extra = f" (+{len(new_high_risk) - 5} more)" if len(new_high_risk) > 5 else ""
+            broadcast_push(
+                title="🔴 High-Risk Mothers Need Attention",
+                body=f"{names}{extra} — unvisited for 7+ days",
+                url="/patients",
+            )
+            for r in new_high_risk:
+                already_notified.add(("hr", r["id"]))
+            logger.info("Critical health push: %d high-risk mothers", len(new_high_risk))
+
+        if new_near_delivery:
+            names = ", ".join(r["name"] for r in new_near_delivery[:5])
+            extra = f" (+{len(new_near_delivery) - 5} more)" if len(new_near_delivery) > 5 else ""
+            broadcast_push(
+                title="🟡 Deliveries Due This Week",
+                body=f"{names}{extra} — delivery within 7 days",
+                url="/patients",
+            )
+            for r in new_near_delivery:
+                already_notified.add(("nd", r["id"]))
+            logger.info("Critical health push: %d near-delivery mothers", len(new_near_delivery))
+
+        if new_severe:
+            names = ", ".join(r["name"] for r in new_severe[:5])
+            extra = f" (+{len(new_severe) - 5} more)" if len(new_severe) > 5 else ""
+            broadcast_push(
+                title="🚨 Severely Underweight Children",
+                body=f"{names}{extra} — immediate attention needed",
+                url="/patients",
+            )
+            for r in new_severe:
+                already_notified.add(("sc", r["id"]))
+            logger.info("Critical health push: %d severely underweight children", len(new_severe))
+
+    except Exception as e:
+        logger.warning("_fire_critical_health_alerts error: %s", e)
+
+
 def _get_client_ip(request: Request) -> str:
     forwarded = request.headers.get("x-forwarded-for", "")
     if forwarded:
@@ -78,12 +231,30 @@ async def lifespan(app: FastAPI):
     init_db()
     if REQUIRE_API_KEY and not API_KEY:
         raise RuntimeError("SAHAAYAK_API_KEY is required when SAHAAYAK_REQUIRE_API_KEY=true")
+
+    # Start background scheduler for due-date notifications
+    scheduler = None
+    try:
+        from apscheduler.schedulers.background import BackgroundScheduler
+        scheduler = BackgroundScheduler()
+        scheduler.add_job(_fire_due_reminders, "interval", minutes=1, id="reminder_notifier")
+        scheduler.add_job(_fire_critical_health_alerts, "interval", minutes=30, id="health_alert_notifier")
+        scheduler.start()
+        logger.info("APScheduler started — reminder notifications active")
+    except ImportError:
+        logger.warning("apscheduler not installed — due-date notifications disabled")
+    except Exception as e:
+        logger.warning("Failed to start scheduler: %s", e)
+
     yield
+
+    if scheduler:
+        scheduler.shutdown(wait=False)
 
 
 app = FastAPI(
-    title="Sahaayak Seva API",
-    description="AI-powered platform for Anganwadi workers and government service delivery",
+    title="RHCF Seva API",
+    description="AI-powered platform for Community Health Workers and government service delivery",
     version="1.0.0",
     lifespan=lifespan
 )
@@ -147,23 +318,22 @@ app.include_router(chat.router)
 app.include_router(voice.router)
 app.include_router(ocr.router)
 app.include_router(translation.router)
-app.include_router(children.router)
-app.include_router(mothers.router)
 app.include_router(nutrition.router)
-app.include_router(schemes.router)
 app.include_router(reports.router)
 app.include_router(notes.router)
-app.include_router(news.router)
 app.include_router(tasks.router)
 app.include_router(email.router)
 app.include_router(push.router)
 app.include_router(alerts.router)
+app.include_router(calendar.router)
+app.include_router(field_survey.router)
+app.include_router(patients.router)
 
 
 @app.get("/")
 def root():
     return {
-        "name": "Sahaayak Seva",
+        "name": "RHCF Seva",
         "version": "1.0.0",
         "status": "running",
         "endpoints": {
@@ -172,16 +342,16 @@ def root():
             "voice": "/api/voice",
             "ocr": "/api/ocr",
             "translation": "/api/translation",
-            "children": "/api/children",
-            "mothers": "/api/mothers",
+            "patients": "/api/patients",
             "nutrition": "/api/nutrition",
-            "schemes": "/api/schemes",
             "reports": "/api/reports",
             "notes": "/api/notes",
             "tasks": "/api/tasks",
             "email": "/api/email",
             "push": "/api/push",
-            "alerts": "/api/alerts"
+            "alerts": "/api/alerts",
+            "calendar": "/api/calendar",
+            "field_survey": "/api/field-survey"
         }
     }
 
@@ -192,10 +362,19 @@ def health_check():
 
 
 @app.get("/api/audit-logs")
-def audit_logs(limit: int = 50, entity_type: str = None):
-    if limit < 1 or limit > 500:
-        limit = 50
-    return {"logs": get_audit_logs(limit, entity_type)}
+def audit_logs(
+    limit: int = Query(50, ge=1, le=500, description="Rows per page"),
+    entity_type: str | None = Query(None, max_length=100, description="Filter by entity type"),
+    offset: int = Query(0, ge=0, description="Row offset for pagination"),
+):
+    logs, total = get_audit_logs(limit, entity_type, offset)
+    return {"logs": logs, "total": total, "limit": limit, "offset": offset}
+
+
+@app.get("/api/audit-logs/entity-types")
+def audit_entity_types():
+    """Return all distinct entity_type values that exist in audit logs."""
+    return {"entity_types": get_audit_entity_types()}
 
 
 # Offline sync endpoint
@@ -203,6 +382,7 @@ def audit_logs(limit: int = 50, entity_type: str = None):
 def sync_offline_data(data: dict):
     """Receive queued offline data and process it."""
     from database import get_db
+    from utils.audit import log_action
     results = []
 
     items = data.get("items", [])
@@ -215,49 +395,60 @@ def sync_offline_data(data: dict):
             endpoint = item.get("endpoint", "")
             payload = item.get("payload", {})
 
+            audit_entry = None
             with get_db() as conn:
-                if endpoint == "/api/children/":
-                    try:
-                        age_months = int(payload.get("age_months", 0))
-                        weight = float(payload.get("weight", 0))
-                        height = float(payload.get("height", 0))
-                    except (ValueError, TypeError):
-                        raise ValueError("Invalid numeric fields in children payload")
-                    growth = classify_growth(age_months, weight, height)
+                if endpoint == "/api/patients/":
+                    patient_type = payload.get("type", "adult")
+                    name = payload.get("name")
+                    if not name:
+                        raise ValueError("Patient name is required")
+
+                    classification = None
+                    risk_level = payload.get("risk_level", "normal")
+
+                    if patient_type == "child":
+                        try:
+                            age_months = int(payload.get("age_months", 0))
+                            weight = float(payload.get("weight", 0))
+                            height = float(payload.get("height", 0))
+                        except (ValueError, TypeError):
+                            raise ValueError("Invalid numeric fields in child payload")
+                        growth = classify_growth(age_months, weight, height)
+                        classification = growth["classification"]
+
+                    elif patient_type == "mother":
+                        age = payload.get("age")
+                        health_notes = payload.get("health_notes", "")
+                        if age and int(age) < 18:
+                            risk_level = "high"
+                        elif age and int(age) > 35:
+                            risk_level = "moderate"
+                        if health_notes and any(w in health_notes.lower() for w in ["anemia", "diabetes", "hypertension"]):
+                            risk_level = "high"
+
                     conn.execute(
-                        """INSERT INTO children (name, age_months, weight, height, gender, guardian_name, guardian_phone, classification, notes)
-                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                        """INSERT INTO patients (type, name, age, age_months, gender, phone, address,
+                           guardian_name, guardian_phone, weight, height, classification, due_date,
+                           last_visit, risk_level, num_children, health_notes, notes)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                         (
-                            payload.get("name"),
-                            payload.get("age_months"),
-                            payload.get("weight"),
-                            payload.get("height"),
-                            payload.get("gender", "unknown"),
-                            payload.get("guardian_name"),
-                            payload.get("guardian_phone"),
-                            growth["classification"],
-                            payload.get("notes"),
+                            patient_type, name, payload.get("age"), payload.get("age_months"),
+                            payload.get("gender", "unknown"), payload.get("phone"), payload.get("address"),
+                            payload.get("guardian_name"), payload.get("guardian_phone"),
+                            payload.get("weight"), payload.get("height"), classification,
+                            payload.get("due_date"), payload.get("last_visit"),
+                            risk_level, payload.get("num_children", 0),
+                            payload.get("health_notes"), payload.get("notes"),
                         ),
                     )
-                elif endpoint == "/api/mothers/":
-                    conn.execute(
-                        """INSERT INTO mothers (name, age, phone, address, due_date, last_visit, health_notes, risk_level, num_children)
-                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-                        (
-                            payload.get("name"),
-                            payload.get("age"),
-                            payload.get("phone"),
-                            payload.get("address"),
-                            payload.get("due_date"),
-                            payload.get("last_visit"),
-                            payload.get("health_notes"),
-                            payload.get("risk_level", "normal"),
-                            payload.get("num_children", 0),
-                        ),
-                    )
+                    patient_id = conn.execute("SELECT last_insert_rowid()").fetchone()[0]
+                    audit_entry = (f"sync_create_{patient_type}", patient_type, patient_id,
+                                   f"name={name}")
                 else:
                     raise ValueError(f"Unsupported sync endpoint: {endpoint}")
 
+            if audit_entry:
+                log_action(audit_entry[0], audit_entry[1], entity_id=audit_entry[2], details=audit_entry[3])
             results.append({"endpoint": endpoint, "status": "synced"})
         except Exception as e:
             results.append({"endpoint": item.get("endpoint", ""), "status": "error", "error": str(e)})

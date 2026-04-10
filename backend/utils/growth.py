@@ -28,6 +28,12 @@ def get_median_weight(age_months: int) -> float:
 
 
 def classify_growth(age_months: int, weight: float, height: float) -> dict:
+    if age_months < 0 or age_months > 240:
+        raise ValueError(f"age_months must be 0-240, got {age_months}")
+    if weight <= 0 or weight > 50:
+        raise ValueError(f"weight must be >0 and <=50 kg, got {weight}")
+    if height < 0 or height > 250:
+        raise ValueError(f"height must be 0-250 cm, got {height}")
     median = get_median_weight(age_months)
     ratio = weight / median if median > 0 else 1.0
 
@@ -39,7 +45,7 @@ def classify_growth(age_months: int, weight: float, height: float) -> dict:
         advice = (
             "Child is moderately underweight. Increase calorie and protein intake. "
             "Add egg, milk, dal, and banana to daily diet. "
-            "Visit Anganwadi center for supplementary nutrition. "
+            "Visit your nearest health center for supplementary nutrition. "
             "Monitor weight weekly."
         )
     else:

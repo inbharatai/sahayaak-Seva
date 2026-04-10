@@ -16,9 +16,10 @@ def test_sync_children_item_processed():
     payload = {
         "items": [
             {
-                "endpoint": "/api/children/",
+                "endpoint": "/api/patients/",
                 "method": "POST",
                 "payload": {
+                    "type": "child",
                     "name": "Offline Child",
                     "age_months": 24,
                     "weight": 10.0,

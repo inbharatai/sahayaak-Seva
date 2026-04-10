@@ -161,11 +161,7 @@ if rem_id:
     test("Complete reminder", "PUT", f"/api/notes/reminders/{rem_id}/complete")
     test("Delete reminder", "DELETE", f"/api/notes/reminders/{rem_id}")
 
-print("\n=== 11. NEWS ===")
-test("News categories", "GET", "/api/news/categories")
-test("News feed", "GET", "/api/news/feed?category=top")
-
-print("\n=== 12. CHILDREN ===")
+print("\n=== 11. CHILDREN ===")
 r = test("Create child", "POST", "/api/children/", {"name": "Arjun", "age_months": 24, "weight": 10.5, "height": 82, "gender": "male"})
 child_id = r["id"] if isinstance(r, dict) else None
 if isinstance(r, dict):
@@ -191,16 +187,7 @@ test("Nutrition advice (infant)", "POST", "/api/nutrition/advice", {"category": 
 test("Nutrition advice (pregnant)", "POST", "/api/nutrition/advice", {"category": "pregnant"})
 test("Quick guide", "GET", "/api/nutrition/quick-guide/toddler")
 
-print("\n=== 15. GOVERNMENT SCHEMES ===")
-r = test("Scheme list", "GET", "/api/schemes/list")
-if isinstance(r, dict) and "schemes" in r:
-    print(f"    Schemes: {[s['name'] for s in r['schemes'][:3]]}...")
-test("Scheme info (AI)", "POST", "/api/schemes/info", {"scheme_name": "POSHAN Abhiyaan", "query": "eligibility criteria"})
-r2 = test("Scheme detail", "GET", "/api/schemes/info/poshan")
-if isinstance(r2, dict):
-    print(f"    Description: {str(r2.get('description',''))[:100]}")
-
-print("\n=== 16. REPORTS ===")
+print("\n=== 14. REPORTS ===")
 test("List reports", "GET", "/api/reports/")
 test("Dashboard stats", "GET", "/api/reports/dashboard/stats")
 r = test("Create visit", "POST", "/api/reports/visits", {"visit_type": "home_visit", "visit_date": "2026-03-12", "notes": "Routine checkup", "worker_name": "Reetu"})

@@ -21,9 +21,9 @@ def test_init_db_creates_tables():
             ).fetchall()
             table_names = {row["name"] for row in tables}
             expected = {
-                "children", "mothers", "visits", "notes", "documents",
+                "patients", "children", "mothers", "visits", "notes", "documents",
                 "reminders", "memory", "audit_logs", "reports",
-                "offline_queue", "news_cache",
+                "offline_queue",
             }
             assert expected.issubset(table_names), f"Missing tables: {expected - table_names}"
     finally:

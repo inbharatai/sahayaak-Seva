@@ -5,7 +5,7 @@ Tests every API endpoint including AI, TTS, STT, OCR, News, Schemes, etc.
 import requests, json, io, os, wave
 from pathlib import Path
 
-BASE = "http://localhost:8001"
+BASE = "http://localhost:8005"
 PASS = "✅"
 FAIL = "❌"
 

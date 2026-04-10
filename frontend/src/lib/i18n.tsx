@@ -3,35 +3,17 @@
 import { createContext, useContext, useState, useEffect, useCallback, ReactNode } from 'react';
 import en, { type Translations } from '@/locales/en';
 import hi from '@/locales/hi';
-import ta from '@/locales/ta';
-import te from '@/locales/te';
-import kn from '@/locales/kn';
-import ml from '@/locales/ml';
-import mr from '@/locales/mr';
-import gu from '@/locales/gu';
 import bn from '@/locales/bn';
-import pa from '@/locales/pa';
-import od from '@/locales/od';
-import asm from '@/locales/asm';
 
 
-const locales: Record<string, any> = {
-  en, hi, ta, te, kn, ml, mr, gu, bn, pa, or: od, as: asm,
+const locales: Record<string, Record<string, unknown>> = {
+  en, hi, bn,
 };
 
 export const LANGUAGES = [
   { code: 'en', name: 'English', nativeName: 'English' },
   { code: 'hi', name: 'Hindi', nativeName: 'हिन्दी' },
-  { code: 'ta', name: 'Tamil', nativeName: 'தமிழ்' },
-  { code: 'te', name: 'Telugu', nativeName: 'తెలుగు' },
-  { code: 'kn', name: 'Kannada', nativeName: 'ಕನ್ನಡ' },
-  { code: 'ml', name: 'Malayalam', nativeName: 'മലയാളം' },
-  { code: 'mr', name: 'Marathi', nativeName: 'मराठी' },
-  { code: 'gu', name: 'Gujarati', nativeName: 'ગુજરાતી' },
   { code: 'bn', name: 'Bengali', nativeName: 'বাংলা' },
-  { code: 'pa', name: 'Punjabi', nativeName: 'ਪੰਜਾਬੀ' },
-  { code: 'or', name: 'Odia', nativeName: 'ଓଡ଼ିଆ' },
-  { code: 'as', name: 'Assamese', nativeName: 'অসমীয়া' },
 ];
 
 interface I18nContextType {

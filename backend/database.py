@@ -85,8 +85,8 @@ def init_db():
                 worker_name TEXT,
                 location TEXT,
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-                FOREIGN KEY (mother_id) REFERENCES mothers(id) ON DELETE SET NULL,
-                FOREIGN KEY (child_id) REFERENCES children(id) ON DELETE SET NULL
+                FOREIGN KEY (mother_id) REFERENCES patients(id) ON DELETE SET NULL,
+                FOREIGN KEY (child_id) REFERENCES patients(id) ON DELETE SET NULL
             );
 
             CREATE TABLE IF NOT EXISTS notes (
@@ -110,8 +110,8 @@ def init_db():
                 related_mother_id INTEGER,
                 related_child_id INTEGER,
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-                FOREIGN KEY (related_mother_id) REFERENCES mothers(id) ON DELETE SET NULL,
-                FOREIGN KEY (related_child_id) REFERENCES children(id) ON DELETE SET NULL
+                FOREIGN KEY (related_mother_id) REFERENCES patients(id) ON DELETE SET NULL,
+                FOREIGN KEY (related_child_id) REFERENCES patients(id) ON DELETE SET NULL
             );
 
             CREATE TABLE IF NOT EXISTS reminders (
@@ -164,12 +164,6 @@ def init_db():
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             );
 
-            CREATE TABLE IF NOT EXISTS news_cache (
-                cache_key TEXT PRIMARY KEY,
-                data TEXT NOT NULL,
-                fetched_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-            );
-
             CREATE TABLE IF NOT EXISTS tasks (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 title TEXT NOT NULL,
@@ -203,10 +197,73 @@ def init_db():
                 key TEXT PRIMARY KEY,
                 value TEXT NOT NULL
             );
+
+            CREATE TABLE IF NOT EXISTS field_survey_responses (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                response_id TEXT NOT NULL UNIQUE,
+                date_time TEXT NOT NULL,
+                rha_email TEXT,
+                rha_name TEXT,
+                branch_name TEXT,
+                geo_location TEXT,
+                village_name TEXT,
+                household_number TEXT,
+                patient_name TEXT,
+                patient_gender TEXT,
+                patient_age INTEGER,
+                patient_mobile_number TEXT,
+                present_absent TEXT,
+                under_treatment TEXT,
+                aware_of_rhcf TEXT,
+                patient_illness TEXT,
+                eye_test TEXT,
+                bp_reading TEXT,
+                sugar_test TEXT,
+                proposed_visit_date TEXT,
+                transcript TEXT,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            );
+
+            CREATE TABLE IF NOT EXISTS patients (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                type TEXT NOT NULL DEFAULT 'adult' CHECK(type IN ('child','mother','adult','elderly')),
+                name TEXT NOT NULL,
+                age INTEGER,
+                age_months INTEGER,
+                gender TEXT DEFAULT 'unknown',
+                phone TEXT,
+                address TEXT,
+                guardian_name TEXT,
+                guardian_phone TEXT,
+                weight REAL,
+                height REAL,
+                classification TEXT,
+                due_date DATE,
+                last_visit DATE,
+                risk_level TEXT DEFAULT 'normal',
+                num_children INTEGER DEFAULT 0,
+                health_notes TEXT,
+                notes TEXT,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            );
+
+            CREATE TABLE IF NOT EXISTS prescriptions (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                patient_id INTEGER REFERENCES patients(id) ON DELETE CASCADE,
+                draft_json TEXT NOT NULL,
+                screening_json TEXT,
+                verified INTEGER DEFAULT 0,
+                doctor_name TEXT,
+                doctor_registration TEXT,
+                verified_at TIMESTAMP,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            );
         """)
 
         ensure_column(conn, "documents", "stored_path", "TEXT")
         ensure_column(conn, "reminders", "notified", "INTEGER DEFAULT 0")
+        ensure_column(conn, "reminders", "calendar_event_uid", "TEXT")
 
         # Performance indexes
         conn.executescript("""
@@ -231,8 +288,33 @@ def init_db():
             CREATE INDEX IF NOT EXISTS idx_tasks_due_at ON tasks(due_at);
             CREATE INDEX IF NOT EXISTS idx_vector_memory_namespace ON vector_memory(namespace);
             CREATE INDEX IF NOT EXISTS idx_push_subscriptions_user_ref ON push_subscriptions(user_ref);
+            CREATE INDEX IF NOT EXISTS idx_field_survey_response_id ON field_survey_responses(response_id);
+            CREATE INDEX IF NOT EXISTS idx_field_survey_created_at ON field_survey_responses(created_at);
+            CREATE INDEX IF NOT EXISTS idx_patients_type ON patients(type);
+            CREATE INDEX IF NOT EXISTS idx_patients_name ON patients(name);
+            CREATE INDEX IF NOT EXISTS idx_patients_created_at ON patients(created_at);
+            CREATE INDEX IF NOT EXISTS idx_prescriptions_patient_id ON prescriptions(patient_id);
+            CREATE INDEX IF NOT EXISTS idx_prescriptions_verified ON prescriptions(verified);
         """)
 
-        # Retention: prune audit logs older than 90 days and stale news cache (>24h)
+        # Retention: prune audit logs older than 90 days
         conn.execute("DELETE FROM audit_logs WHERE created_at < datetime('now', '-90 days')")
-        conn.execute("DELETE FROM news_cache WHERE fetched_at < datetime('now', '-24 hours')")
+
+        # One-time migration: copy children -> patients (type='child')
+        existing_patients = conn.execute("SELECT COUNT(*) as cnt FROM patients").fetchone()["cnt"]
+        existing_children = conn.execute("SELECT COUNT(*) as cnt FROM children").fetchone()["cnt"]
+        if existing_patients == 0 and existing_children > 0:
+            conn.execute("""
+                INSERT INTO patients (type, name, age_months, weight, height, gender, guardian_name, guardian_phone, classification, notes, created_at, updated_at)
+                SELECT 'child', name, age_months, weight, height, gender, guardian_name, guardian_phone, classification, notes, created_at, updated_at
+                FROM children
+            """)
+        # One-time migration: copy mothers -> patients (type='mother')
+        existing_mothers = conn.execute("SELECT COUNT(*) as cnt FROM mothers").fetchone()["cnt"]
+        migrated_mothers = conn.execute("SELECT COUNT(*) as cnt FROM patients WHERE type = 'mother'").fetchone()["cnt"]
+        if migrated_mothers == 0 and existing_mothers > 0:
+            conn.execute("""
+                INSERT INTO patients (type, name, age, gender, phone, address, due_date, last_visit, risk_level, num_children, health_notes, created_at, updated_at)
+                SELECT 'mother', name, age, 'female', phone, address, due_date, last_visit, risk_level, num_children, health_notes, created_at, updated_at
+                FROM mothers
+            """)

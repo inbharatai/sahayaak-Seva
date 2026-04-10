@@ -42,9 +42,9 @@ def test_create_visit():
 
 
 def test_create_visit_with_valid_mother():
-    # Create a mother first
-    mother_res = client.post("/api/mothers/", headers=HEADERS, json={
-        "name": "Visit Mother"
+    # Create a mother patient first
+    mother_res = client.post("/api/patients/", headers=HEADERS, json={
+        "type": "mother", "name": "Visit Mother"
     })
     mother_id = mother_res.json()["id"]
     visit = {**VALID_VISIT, "mother_id": mother_id}
@@ -54,8 +54,8 @@ def test_create_visit_with_valid_mother():
 
 
 def test_create_visit_with_valid_child():
-    child_res = client.post("/api/children/", headers=HEADERS, json={
-        "name": "Visit Child", "age_months": 12, "weight": 9.0, "height": 72.0
+    child_res = client.post("/api/patients/", headers=HEADERS, json={
+        "type": "child", "name": "Visit Child", "age_months": 12, "weight": 9.0, "height": 72.0
     })
     child_id = child_res.json()["id"]
     visit = {**VALID_VISIT, "child_id": child_id}

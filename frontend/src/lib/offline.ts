@@ -1,5 +1,7 @@
 const OFFLINE_QUEUE_KEY = 'sahaayak_seva_offline_queue';
 const OFFLINE_CACHE_KEY = 'sahaayak_seva_cache';
+const MAX_QUEUE_SIZE = 200;
+const CACHE_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
 
 export interface OfflineItem {
   id: string;
@@ -15,6 +17,10 @@ export function isOnline(): boolean {
 
 export function addToOfflineQueue(endpoint: string, method: string, payload: Record<string, unknown>) {
   const queue = getOfflineQueue();
+  // Enforce queue size limit to prevent localStorage exhaustion
+  if (queue.length >= MAX_QUEUE_SIZE) {
+    queue.shift(); // drop oldest item
+  }
   queue.push({
     id: `${Date.now()}_${Math.random().toString(36).slice(2, 9)}`,
     endpoint,
@@ -22,7 +28,13 @@ export function addToOfflineQueue(endpoint: string, method: string, payload: Rec
     payload,
     timestamp: Date.now(),
   });
-  localStorage.setItem(OFFLINE_QUEUE_KEY, JSON.stringify(queue));
+  try {
+    localStorage.setItem(OFFLINE_QUEUE_KEY, JSON.stringify(queue));
+  } catch {
+    // localStorage quota exceeded — clear stale items and retry
+    const trimmed = queue.slice(-50);
+    localStorage.setItem(OFFLINE_QUEUE_KEY, JSON.stringify(trimmed));
+  }
 }
 
 export function getOfflineQueue(): OfflineItem[] {
@@ -43,7 +55,15 @@ export function cacheData(key: string, data: unknown) {
 
 export function getCachedData(key: string): unknown | null {
   const cache = getCacheStore();
-  return cache[key]?.data || null;
+  const entry = cache[key];
+  if (!entry) return null;
+  // Expire stale cache entries
+  if (Date.now() - entry.timestamp > CACHE_TTL_MS) {
+    delete cache[key];
+    localStorage.setItem(OFFLINE_CACHE_KEY, JSON.stringify(cache));
+    return null;
+  }
+  return entry.data;
 }
 
 function getCacheStore(): Record<string, { data: unknown; timestamp: number }> {

@@ -3,8 +3,8 @@
 > Claude Code reads this file automatically. Full project context, conventions, and startup commands below.
 
 ## What this is
-**SahaayakSeva** is an AI-powered field assistant for India's 1.4 million Anganwadi workers.
-- Backend: FastAPI (Python 3.12) on `:8001` — `backend/`
+**SahaayakSeva** is an AI-powered field assistant for India's 1.4 million Community Health Workers.
+- Backend: FastAPI (Python 3.12) on `:8005` — `backend/`
 - Frontend: Next.js 14 + React 18 + TypeScript on `:3006` — `frontend/`
 - Database: SQLite (raw, no ORM) — `backend/sahaayakseva.db`
 - AI: GPT-4o-mini via `utils/ai.py` for chat/reasoning. Sarvam AI via `utils/sarvam.py` for TTS/STT/translation. All calls degrade gracefully if keys are missing.
@@ -18,12 +18,12 @@ cd backend
 python -m venv ../.venv && source ../.venv/bin/activate  # or .\.venv\Scripts\Activate.ps1 on Windows
 pip install -r requirements.txt
 cp .env.example .env          # then fill OPENAI_API_KEY + SARVAM_API_KEY
-uvicorn main:app --reload --host 127.0.0.1 --port 8001
+uvicorn main:app --reload --host 127.0.0.1 --port 8005
 
 # Frontend (separate terminal)
 cd frontend
 npm install
-cp .env.local.example .env.local   # set NEXT_PUBLIC_API_URL=http://localhost:8001
+cp .env.local.example .env.local   # set NEXT_PUBLIC_API_URL=http://localhost:8005
 npm run dev
 ```
 
@@ -159,7 +159,7 @@ npm run dev
 | GET | `/api/audit-logs` | Retrieve audit logs (limit, entity_type filters) |
 | POST | `/api/sync` | Offline data sync (batched children/mothers) |
 
-Interactive docs: `http://127.0.0.1:8001/docs`
+Interactive docs: `http://127.0.0.1:8005/docs`
 
 ## Code conventions
 
@@ -196,13 +196,13 @@ Interactive docs: `http://127.0.0.1:8001/docs`
 | `backend/.env` | `SUPABASE_ANON_KEY` | Optional — leave blank for local mode |
 | `backend/.env` | `SUPABASE_SERVICE_KEY` | Optional — leave blank for local mode |
 | `backend/.env` | `DATABASE_URL` | Default: `sqlite:///./sahaayak.db` |
-| `backend/.env` | `PORT` | Default: `8000` (use 8001 for development) |
+| `backend/.env` | `PORT` | Default: `8000` (use 8005 for development) |
 | `backend/.env` | `SAHAAYAK_API_KEY` | API key for protected routes |
 | `backend/.env` | `SAHAAYAK_REQUIRE_API_KEY` | `true`/`false` — enforce API key auth |
 | `backend/.env` | `SAHAAYAK_RATE_LIMIT_WINDOW_SECONDS` | Rate limit window (default: 60) |
 | `backend/.env` | `SAHAAYAK_RATE_LIMIT_MAX_REQUESTS` | Max requests per window (default: 180) |
 | `backend/.env` | `SAHAAYAK_CORS_ORIGINS` | Comma-separated allowed origins |
-| `frontend/.env.local` | `NEXT_PUBLIC_API_URL` | Required — backend URL (default: `http://localhost:8001`) |
+| `frontend/.env.local` | `NEXT_PUBLIC_API_URL` | Required — backend URL (default: `http://localhost:8005`) |
 | `frontend/.env.local` | `NEXT_PUBLIC_API_KEY` | Must match `SAHAAYAK_API_KEY` on backend |
 | `frontend/.env.local` | `NEXT_PUBLIC_ALLOW_DEMO_MODE` | `true`/`false` — enable demo mode |
 | `frontend/.env.local` | `NEXT_PUBLIC_SUPABASE_URL` | Optional — user auth |

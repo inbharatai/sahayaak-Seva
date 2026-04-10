@@ -2,128 +2,139 @@ import os
 import json
 import tempfile
 from datetime import date
-from fastapi import APIRouter, UploadFile, File, Form, HTTPException
+from fastapi import APIRouter, UploadFile, File, Form, HTTPException, Query
 from typing import Optional
-from utils.ai import chat_completion, ai_complete, _sanitize_external, get_client, strip_markdown_for_speech
+from utils.ai import chat_completion, ai_complete, _sanitize_external, get_client, get_groq_client, extract_from_transcript
 from utils.audit import log_action
-from utils.sarvam import (
-    speech_to_text as sarvam_stt,
-    text_to_speech as sarvam_tts,
-    is_available as sarvam_available,
-    to_bcp47,
-)
+from models import ExtractRequest
 from database import get_db
 
 router = APIRouter(prefix="/api/voice", tags=["Voice"])
 
 
-# ── STT: Sarvam Saaras v3 → OpenAI Whisper fallback ─────────────────────────
+# ── Magic-byte validation for audio files ───────────────────────────────────
+# Per CLAUDE.md: "file uploads must validate MIME type via content bytes, not headers"
+
+_AUDIO_MAGIC_PATTERNS = [
+    b'\x52\x49\x46\x46',           # WAV (RIFF/WAVE)
+    b'\xFF\xFB',                    # MP3 frame sync (MPEG1 Layer3)
+    b'\xFF\xF3',                    # MP3 frame sync (MPEG2 Layer3)
+    b'\xFF\xF2',                    # MP3 frame sync variant
+    b'\xFF\xFA',                    # MP3 frame sync (CBR)
+    b'\xFF\xE3',                    # MP3 frame sync variant
+    b'\x49\x44\x33',               # MP3 with ID3v2 tag
+    b'\x1A\x45\xDF\xA3',           # WebM / Matroska (used by browsers for MediaRecorder)
+    b'\x4F\x67\x67\x53',           # OGG (Ogg Vorbis / Opus)
+    b'\x66\x4C\x61\x43',           # FLAC
+    b'\x00\x00\x00\x18\x66\x74\x79\x70',  # M4A / AAC (ISO Base Media ftyp)
+    b'\x00\x00\x00\x20\x66\x74\x79\x70',  # M4A variant
+    b'\x00\x00\x00\x1C\x66\x74\x79\x70',  # M4A variant
+    b'\x00\x00\x00\x1A\x66\x74\x79\x70',  # M4A variant
+    b'\x47',                        # MPEG-TS (starts with 0x47 sync byte)
+    b'\x4D\x54\x68\x64',           # MIDI (not audio, but sometimes mis-uploaded)
+]
+
+
+def _is_valid_audio_bytes(content: bytes) -> bool:
+    """
+    Validate audio file by checking magic bytes in the first 8 bytes.
+    Rejects non-audio files even if content-type header is spoofed.
+    """
+    if len(content) < 4:
+        return False
+    head = content[:8]
+    for pattern in _AUDIO_MAGIC_PATTERNS:
+        if head[:len(pattern)] == pattern:
+            return True
+    return False
+
+
+# ── Helper: Whisper STT (Groq primary, OpenAI fallback) ─────────────────────
+
+def _transcribe_with_whisper(content: bytes, filename: str = "audio.webm", language: str = "unknown"):
+    """
+    Transcribe audio bytes using Groq Whisper Large V3 Turbo (primary)
+    with OpenAI Whisper-1 as fallback.
+
+    Args:
+        content: Raw audio bytes
+        filename: Original filename (used for temp file extension)
+        language: ISO 639-1 language code, or "unknown" / "auto" for auto-detection
+
+    Returns:
+        (text, engine) tuple or raises.
+    """
+    suffix = os.path.splitext(filename)[1] or ".webm"
+    # Normalize language: Whisper expects None or ISO 639-1 code
+    whisper_lang = language if language and language not in ("unknown", "auto", "") else None
+
+    tmp_path = None
+    try:
+        with tempfile.NamedTemporaryFile(suffix=suffix, delete=False) as tmp:
+            tmp.write(content)
+            tmp_path = tmp.name
+
+        # --- Try Groq Whisper first (faster, free-tier) ---
+        groq = get_groq_client()
+        if groq:
+            try:
+                with open(tmp_path, "rb") as audio_file:
+                    kwargs = dict(model="whisper-large-v3-turbo", file=audio_file)
+                    if whisper_lang:
+                        kwargs["language"] = whisper_lang
+                    result = groq.audio.transcriptions.create(**kwargs)
+                text = result.text.strip()
+                if text:
+                    return text, "groq-whisper"
+            except Exception as exc:
+                import logging
+                logging.getLogger("voice").warning("Groq Whisper failed: %s", str(exc))
+
+        # --- Fallback: OpenAI Whisper ---
+        ai = get_client()
+        if ai:
+            try:
+                with open(tmp_path, "rb") as audio_file:
+                    kwargs = dict(model="whisper-1", file=audio_file)
+                    if whisper_lang:
+                        kwargs["language"] = whisper_lang
+                    result = ai.audio.transcriptions.create(**kwargs)
+                text = result.text.strip()
+                if text:
+                    return text, "openai-whisper"
+            except Exception as exc:
+                import logging
+                logging.getLogger("voice").warning("OpenAI Whisper failed: %s", str(exc))
+
+        return "", "none"
+    finally:
+        if tmp_path:
+            try:
+                os.unlink(tmp_path)
+            except OSError:
+                pass
+
+
+# ── STT: Groq Whisper (primary) + OpenAI Whisper (fallback) ─────────────────
 
 @router.post("/transcribe")
 async def transcribe_audio(file: UploadFile = File(...)):
-    """Transcribe audio using Sarvam Saaras v3 (primary) or OpenAI Whisper fallback."""
-    if not file.content_type or not file.content_type.startswith("audio/"):
-        raise HTTPException(status_code=400, detail="File must be an audio file")
-
+    """Transcribe audio using Groq Whisper Large V3 Turbo (primary) or OpenAI Whisper (fallback)."""
     content = await file.read()
+
+    # Magic-byte validation (CLAUDE.md hard rule: validate by content bytes, not headers)
+    if not _is_valid_audio_bytes(content):
+        raise HTTPException(status_code=400, detail="File must be a valid audio file")
+
     if len(content) > 25 * 1024 * 1024:
         raise HTTPException(status_code=400, detail="File too large (max 25MB)")
 
-    # 1) Try Sarvam Saaras v3 (India-first STT)
-    if sarvam_available():
-        result = sarvam_stt(
-            audio_content=content,
-            language="unknown",  # auto-detect
-            filename=file.filename or "audio.wav",
-        )
-        if result["success"] and result["text"].strip():
-            log_action("voice_transcribe", "voice", details="sarvam-saaras-v3")
-            return {"text": result["text"], "engine": "sarvam-saaras-v3"}
-        # Log Sarvam failure but continue to fallback
-        if result.get("error"):
-            import logging
-            logging.getLogger("voice").warning("Sarvam STT fallback: %s", result["error"])
+    text, engine = _transcribe_with_whisper(content, file.filename or "audio.webm")
+    if text:
+        log_action("voice_transcribe", "voice", details=engine)
+        return {"text": text, "engine": engine}
 
-    # 2) OpenAI Whisper fallback (supports 99+ languages including all Indian languages)
-    ai = get_client()
-    if ai:
-        tmp_path = None
-        try:
-            suffix = os.path.splitext(file.filename or "audio.webm")[1] or ".webm"
-            with tempfile.NamedTemporaryFile(suffix=suffix, delete=False) as tmp:
-                tmp.write(content)
-                tmp_path = tmp.name
-            with open(tmp_path, "rb") as audio_file:
-                whisper_result = ai.audio.transcriptions.create(
-                    model="whisper-1", file=audio_file
-                )
-            text = whisper_result.text.strip()
-            if text:
-                log_action("voice_transcribe", "voice", details="openai-whisper")
-                return {"text": text, "engine": "openai-whisper"}
-        except Exception as exc:
-            import logging
-            logging.getLogger("voice").warning("OpenAI Whisper STT failed: %s", str(exc))
-        finally:
-            if tmp_path:
-                try:
-                    os.unlink(tmp_path)
-                except OSError:
-                    pass
-
-    return {"text": "", "engine": "none", "error": "No STT engine available (configure SARVAM_API_KEY or OPENAI_API_KEY)"}
-
-
-# ── TTS: Sarvam Bulbul v3 → OpenAI TTS-1 fallback ───────────────────────────
-
-
-@router.post("/speak")
-async def text_to_speech(text: str, lang: str = "en"):
-    """Convert text to speech. Priority: Sarvam Bulbul v3 → OpenAI TTS-1."""
-    if not text or len(text) > 5000:
-        raise HTTPException(status_code=400, detail="Text must be 1-5000 characters")
-
-    import base64
-
-    # Strip markdown symbols so TTS engines don't narrate '#', '**', '-' etc.
-    text = strip_markdown_for_speech(text)
-    if not text:
-        raise HTTPException(status_code=400, detail="Text is empty after formatting cleanup")
-
-    # 1) Try Sarvam Bulbul v3 (India-first TTS, natural voices)
-    #    Always attempt Sarvam first for all languages — if unsupported, it errors
-    #    and we fall through to OpenAI TTS-1 seamlessly.
-    if sarvam_available():
-        result = sarvam_tts(text=text, lang=lang)
-        if result["success"] and result["audio_base64"]:
-            log_action("voice_speak", "voice", details="sarvam-bulbul-v3")
-            return {
-                "audio_base64": result["audio_base64"],
-                "format": result["format"],
-                "engine": "sarvam-bulbul-v3",
-            }
-        # Log Sarvam failure but continue to fallback
-        if result.get("error"):
-            import logging
-            logging.getLogger("voice").warning("Sarvam TTS fallback: %s", result["error"])
-
-    # 2) OpenAI TTS-1-HD fallback (multilingual — Hindi, Assamese, all 12 app languages)
-    ai = get_client()
-    if ai:
-        try:
-            response = ai.audio.speech.create(
-                model="tts-1-hd",
-                voice="nova",
-                input=text[:4096],
-            )
-            audio_b64 = base64.b64encode(response.content).decode()
-            log_action("voice_speak", "voice", details="openai-tts")
-            return {"audio_base64": audio_b64, "format": "mp3", "engine": "openai-tts"}
-        except Exception as exc:
-            import logging
-            logging.getLogger("voice").warning("OpenAI TTS failed: %s", str(exc))
-
-    return {"audio_base64": "", "format": "", "engine": "none", "error": "No TTS engine available (configure SARVAM_API_KEY or OPENAI_API_KEY)"}
+    return {"text": "", "engine": "none", "error": "No STT engine available (configure GROQ_API_KEY or OPENAI_API_KEY)"}
 
 
 # ── Voice Ask (transcribe + AI answer) ───────────────────────────────────────
@@ -149,16 +160,7 @@ async def voice_ask(file: UploadFile = File(...)):
 # ── Conversation Recording (transcribe + AI summarize + auto-save) ───────────
 
 _LANG_NAMES = {
-    "en": "English", "hi": "Hindi", "bn": "Bengali", "ta": "Tamil",
-    "te": "Telugu", "mr": "Marathi", "gu": "Gujarati", "kn": "Kannada",
-    "ml": "Malayalam", "pa": "Punjabi", "as": "Assamese", "or": "Odia",
-}
-
-# Reverse BCP-47 to 2-letter code for Sarvam detected language
-_BCP47_TO_LANG = {
-    "en-IN": "en", "hi-IN": "hi", "bn-IN": "bn", "ta-IN": "ta",
-    "te-IN": "te", "mr-IN": "mr", "gu-IN": "gu", "kn-IN": "kn",
-    "ml-IN": "ml", "pa-IN": "pa", "od-IN": "or", "as-IN": "as",
+    "en": "English", "hi": "Hindi", "bn": "Bengali",
 }
 
 
@@ -171,62 +173,26 @@ async def record_conversation(
     target_language: str = Form("en"),
 ):
     """
-    Record a field conversation: transcribe audio via Sarvam Saaras v3,
-    auto-detect language, AI-summarize with health insights, and auto-save as a report.
+    Record a field conversation: transcribe audio via OpenAI Whisper,
+    AI-summarize with health insights, and auto-save as a report.
     """
-    if not file.content_type or not file.content_type.startswith("audio/"):
-        raise HTTPException(400, "File must be an audio file")
-
     content = await file.read()
+
+    # Magic-byte validation (CLAUDE.md hard rule: validate by content bytes, not headers)
+    if not _is_valid_audio_bytes(content):
+        raise HTTPException(400, "File must be a valid audio file")
     if len(content) > 25 * 1024 * 1024:
         raise HTTPException(400, "Audio too large (max 25MB)")
 
-    # --- Step 1: Transcribe with language detection via Sarvam → OpenAI Whisper fallback ---
+    # --- Step 1: Transcribe with Groq/OpenAI Whisper ---
     transcript_text = ""
     detected_language = "unknown"
     engine = "none"
 
-    if sarvam_available():
-        result = sarvam_stt(
-            audio_content=content,
-            language="unknown",  # auto-detect
-            filename=file.filename or "audio.webm",
-        )
-        if result["success"] and result["text"].strip():
-            transcript_text = result["text"]
-            # Convert Sarvam BCP-47 detected language to 2-letter code
-            sarvam_lang = result.get("detected_language", "unknown")
-            detected_language = _BCP47_TO_LANG.get(sarvam_lang, sarvam_lang)
-            engine = "sarvam-saaras-v3"
-        elif result.get("error"):
-            import logging
-            logging.getLogger("voice").warning("Sarvam STT failed in conversation: %s", result["error"])
-
-    # Fallback to OpenAI Whisper if Sarvam unavailable or returned no text
-    if not transcript_text:
-        ai = get_client()
-        if not ai:
-            raise HTTPException(503, "No transcription service available (configure SARVAM_API_KEY or OPENAI_API_KEY)")
-        tmp_path = None
-        try:
-            suffix = os.path.splitext(file.filename or "audio.webm")[1] or ".webm"
-            with tempfile.NamedTemporaryFile(suffix=suffix, delete=False) as tmp:
-                tmp.write(content)
-                tmp_path = tmp.name
-            with open(tmp_path, "rb") as audio_file:
-                whisper_result = ai.audio.transcriptions.create(
-                    model="whisper-1", file=audio_file
-                )
-            transcript_text = whisper_result.text.strip()
-            engine = "openai-whisper"
-        except Exception as exc:
-            raise HTTPException(500, f"Transcription failed: {str(exc)}")
-        finally:
-            if tmp_path:
-                try:
-                    os.unlink(tmp_path)
-                except OSError:
-                    pass
+    text, engine = _transcribe_with_whisper(content, file.filename or "audio.webm")
+    if not text:
+        raise HTTPException(503, "No transcription service available (configure GROQ_API_KEY or OPENAI_API_KEY)")
+    transcript_text = text
 
     if not transcript_text.strip():
         return {
@@ -242,7 +208,7 @@ async def record_conversation(
     subject_name = ""
     if child_id:
         with get_db() as conn:
-            row = conn.execute("SELECT * FROM children WHERE id = ?", (child_id,)).fetchone()
+            row = conn.execute("SELECT * FROM patients WHERE id = ?", (child_id,)).fetchone()
             if row:
                 r = dict(row)
                 subject_name = r.get("name", "")
@@ -253,7 +219,7 @@ async def record_conversation(
                 )
     elif mother_id:
         with get_db() as conn:
-            row = conn.execute("SELECT * FROM mothers WHERE id = ?", (mother_id,)).fetchone()
+            row = conn.execute("SELECT * FROM patients WHERE id = ?", (mother_id,)).fetchone()
             if row:
                 r = dict(row)
                 subject_name = r.get("name", "")
@@ -282,7 +248,7 @@ async def record_conversation(
     summary = ai_complete(
         summary_prompt,
         system=(
-            "You are a healthcare documentation assistant for Anganwadi workers in India. "
+            "You are a healthcare documentation assistant for Community Health Workers in India. "
             "Summarize field conversations accurately, highlighting health-relevant information. "
             "Be concise, professional, and culturally sensitive."
         ),
@@ -332,3 +298,121 @@ async def record_conversation(
         "report_id": report_id,
         "engine": engine,
     }
+
+
+# ── Long-form Transcription (Groq/OpenAI Whisper) ────────────────────────────
+
+@router.post("/transcribe-long")
+async def transcribe_long_audio(
+    file: UploadFile = File(...),
+    language: str = Form("unknown"),
+    with_diarization: bool = Form(False),
+    num_speakers: int = Form(2),
+    mode: str = Form("transcribe"),
+):
+    """
+    Transcribe longer audio using Groq Whisper Large V3 Turbo (primary)
+    or OpenAI Whisper (fallback). Max 25MB / ~15-20 min.
+    Supports AI-assisted speaker diarization when with_diarization=True.
+    """
+    content = await file.read()
+
+    # Magic-byte validation (CLAUDE.md hard rule: validate by content bytes, not headers)
+    if not _is_valid_audio_bytes(content):
+        raise HTTPException(400, "File must be a valid audio file")
+    if len(content) > 25 * 1024 * 1024:
+        raise HTTPException(400, "File too large (max 25MB)")
+
+    text, engine = _transcribe_with_whisper(content, file.filename or "audio.wav", language=language)
+    if not text:
+        raise HTTPException(503, "No transcription service available. Configure GROQ_API_KEY or OPENAI_API_KEY.")
+
+    segments = []
+
+    # AI-assisted speaker diarization: use GPT to infer speaker turns from transcript content
+    if with_diarization and text.strip():
+        n = max(2, min(int(num_speakers), 5))  # clamp to 2-5 speakers
+        safe_text = _sanitize_external(text, max_chars=12000)
+        diarize_prompt = (
+            f"The following is a transcription of a {n}-person conversation.\n"
+            "Infer speaker turns based on content (questions vs. answers, different viewpoints, etc.).\n"
+            f"Label speakers as Speaker 1 through Speaker {n}.\n"
+            "Return a JSON array of segment objects — no markdown, no commentary:\n"
+            '[{"speaker": "Speaker 1", "text": "...", "start": null, "end": null}]\n'
+            "Keep each segment to 1-4 sentences. Preserve all text — do not paraphrase.\n\n"
+            f"Transcript:\n{safe_text}"
+        )
+        raw = ai_complete(
+            diarize_prompt,
+            system="You are a speaker diarization assistant. Output only a valid JSON array.",
+            temperature=0.1,
+            max_tokens=4000,
+        )
+        if raw:
+            import re as _re
+            cleaned = _re.sub(r"^```(?:json)?\s*", "", raw, flags=_re.MULTILINE)
+            cleaned = _re.sub(r"\s*```$", "", cleaned, flags=_re.MULTILINE).strip()
+            try:
+                parsed = json.loads(cleaned)
+                if isinstance(parsed, list):
+                    segments = [
+                        {
+                            "speaker": s.get("speaker", "Speaker 1"),
+                            "text": s.get("text", ""),
+                            "start": s.get("start"),
+                            "end": s.get("end"),
+                        }
+                        for s in parsed
+                        if isinstance(s, dict) and s.get("text", "").strip()
+                    ]
+            except (json.JSONDecodeError, ValueError):
+                pass  # diarization failed — return plain transcript
+
+    log_action("voice_transcribe_long", "voice", details=f"{engine},diarize={with_diarization}")
+    return {
+        "job_id": "",
+        "transcript": text,
+        "segments": segments,
+        "detected_language": language,
+        "engine": engine,
+        "status": "completed",
+    }
+
+
+# ── Structured Extraction from Transcript ────────────────────────────────────
+
+@router.post("/extract")
+async def extract_from_voice_transcript(request: ExtractRequest):
+    """
+    Extract structured data from a conversation transcript.
+
+    Modes:
+      - survey: field survey Q&A, findings, follow-ups
+      - feedback: patient sentiment, complaints, suggestions
+      - prescription: medication draft, diagnosis, investigations (DRAFT only)
+      - patient_form: patient field visit form with Bengali/Hindi normalization
+
+    All outputs are editable — the frontend presents them for review before save.
+    """
+    sanitized_transcript = _sanitize_external(request.transcript, max_chars=15000)
+    sanitized_context = _sanitize_external(request.context, max_chars=2000) if request.context else ""
+
+    result = extract_from_transcript(
+        transcript=sanitized_transcript,
+        mode=request.mode,
+        context=sanitized_context,
+    )
+
+    if not result["success"]:
+        raise HTTPException(500, result.get("error", "Extraction failed"))
+
+    log_action("voice_extract", "voice", details=f"mode={request.mode}")
+
+    return {
+        "extracted_data": result["extracted_data"],
+        "workflow_type": result["workflow_type"],
+        "confidence": result["confidence"],
+        "editable": True,
+    }
+
+

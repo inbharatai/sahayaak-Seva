@@ -62,15 +62,6 @@ def supported_languages():
         "languages": [
             {"code": "en", "name": "English"},
             {"code": "hi", "name": "Hindi"},
-            {"code": "ta", "name": "Tamil"},
-            {"code": "te", "name": "Telugu"},
-            {"code": "kn", "name": "Kannada"},
-            {"code": "ml", "name": "Malayalam"},
-            {"code": "mr", "name": "Marathi"},
-            {"code": "gu", "name": "Gujarati"},
             {"code": "bn", "name": "Bengali"},
-            {"code": "pa", "name": "Punjabi"},
-            {"code": "or", "name": "Odia"},
-            {"code": "as", "name": "Assamese"},
         ]
     }

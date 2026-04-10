@@ -177,14 +177,14 @@ def _analyze_pdf_text_with_ai(text: str, category: str) -> str | None:
         '  "confidence": "High",\n'
         '  "relevant_schemes": [],\n'
         '  "readable_text": "<exact extracted text formatted cleanly>",\n'
-        '  "action_for_worker": "<recommended next step for Anganwadi worker>",\n'
+        '  "action_for_worker": "<recommended next step for Community Health Worker>",\n'
         '  "summary": "<2-3 sentence plain-language summary>"\n'
         "}\n\n"
         f"Document text:\n{safe_text}"
     )
     try:
         resp = _with_retry(lambda: ai.chat.completions.create(
-            model="gpt-4o",
+            model="gpt-4.1-nano",
             messages=[
                 {"role": "system", "content": VISION_SYSTEM},
                 {"role": "user", "content": prompt},
@@ -237,61 +237,69 @@ async def scan_document(
     is_pdf = effective_mime == "application/pdf"
     ai_analysis_json: str | None = None
 
-    # ── OCR + ANALYSIS (GPT-4o Vision as primary engine, no Tesseract) ────────
-    if is_pdf:
-        # Path 1: text-based PDF — pypdf extraction then GPT-4o analysis
-        pdf_text = _extract_pdf_text(content)
-        if pdf_text.strip():
-            extracted_text = _sanitize_external(pdf_text, max_chars=8000)
-            ai_analysis_json = _analyze_pdf_text_with_ai(extracted_text, category)
+    try:
+        # ── OCR + ANALYSIS (GPT-4o Vision as primary engine, no Tesseract) ────────
+        if is_pdf:
+            # Path 1: text-based PDF — pypdf extraction then GPT-4o analysis
+            pdf_text = _extract_pdf_text(content)
+            if pdf_text.strip():
+                extracted_text = _sanitize_external(pdf_text, max_chars=8000)
+                ai_analysis_json = _analyze_pdf_text_with_ai(extracted_text, category)
+            else:
+                # Path 2: scanned/image PDF — render first page and run GPT-4o Vision
+                page_image = _extract_pdf_first_page_as_image(content)
+                if page_image:
+                    vision_result = analyze_image_with_vision(page_image, "image/jpeg", category)
+                    if vision_result.get("success") and vision_result.get("analysis"):
+                        ai_analysis_json = json.dumps(vision_result["analysis"], ensure_ascii=False)
+                        if isinstance(vision_result["analysis"], dict):
+                            raw_text = vision_result["analysis"].get("readable_text", "") or ""
+                            extracted_text = _sanitize_external(raw_text, max_chars=8000)
         else:
-            # Path 2: scanned/image PDF — render first page and run GPT-4o Vision
-            page_image = _extract_pdf_first_page_as_image(content)
-            if page_image:
-                vision_result = analyze_image_with_vision(page_image, "image/jpeg", category)
-                if vision_result.get("success") and vision_result.get("analysis"):
-                    ai_analysis_json = json.dumps(vision_result["analysis"], ensure_ascii=False)
-                    if isinstance(vision_result["analysis"], dict):
-                        raw_text = vision_result["analysis"].get("readable_text", "") or ""
-                        extracted_text = _sanitize_external(raw_text, max_chars=8000)
-    else:
-        # Image — GPT-4o Vision is the sole OCR + analysis engine
-        vision_result = analyze_image_with_vision(
-            image_bytes=content,
-            mime_type=effective_mime,
-            category=category,
-        )
-        if vision_result.get("success") and vision_result.get("analysis"):
-            # Auto-detect: if user said "general", check if we can use a specialised prompt
-            if category == "general" and isinstance(vision_result["analysis"], dict):
-                detected = _auto_detect_category(vision_result["analysis"])
-                if detected != "general":
-                    category = detected
-                    # Re-run with the specialised prompt for richer field extraction
-                    specialised = analyze_image_with_vision(
-                        image_bytes=content, mime_type=effective_mime, category=detected,
-                    )
-                    if specialised.get("success") and specialised.get("analysis"):
-                        vision_result = specialised
-            ai_analysis_json = json.dumps(vision_result["analysis"], ensure_ascii=False)
-            if isinstance(vision_result["analysis"], dict):
-                raw_text = vision_result["analysis"].get("readable_text", "") or ""
+            # Image — GPT-4o Vision is the sole OCR + analysis engine
+            vision_result = analyze_image_with_vision(
+                image_bytes=content,
+                mime_type=effective_mime,
+                category=category,
+            )
+            if vision_result.get("success") and vision_result.get("analysis"):
+                # Auto-detect: if user said "general", check if we can use a specialised prompt
+                if category == "general" and isinstance(vision_result["analysis"], dict):
+                    detected = _auto_detect_category(vision_result["analysis"])
+                    if detected != "general":
+                        category = detected
+                        # Re-run with the specialised prompt for richer field extraction
+                        specialised = analyze_image_with_vision(
+                            image_bytes=content, mime_type=effective_mime, category=detected,
+                        )
+                        if specialised.get("success") and specialised.get("analysis"):
+                            vision_result = specialised
+                ai_analysis_json = json.dumps(vision_result["analysis"], ensure_ascii=False)
+                if isinstance(vision_result["analysis"], dict):
+                    raw_text = vision_result["analysis"].get("readable_text", "") or ""
+                    extracted_text = _sanitize_external(raw_text, max_chars=8000)
+            elif vision_result.get("raw"):
+                raw_text = vision_result["raw"]
                 extracted_text = _sanitize_external(raw_text, max_chars=8000)
-        elif vision_result.get("raw"):
-            raw_text = vision_result["raw"]
-            extracted_text = _sanitize_external(raw_text, max_chars=8000)
-            ai_analysis_json = json.dumps({"raw_text": extracted_text}, ensure_ascii=False)
+                ai_analysis_json = json.dumps({"raw_text": extracted_text}, ensure_ascii=False)
 
-    # Save document record (ensure ai_analysis column exists)
-    with get_db() as conn:
-        from database import ensure_column
-        ensure_column(conn, "documents", "ai_analysis", "TEXT")
-        cursor = conn.execute(
-            "INSERT INTO documents (filename, file_type, extracted_text, category, stored_path, related_mother_id, related_child_id, ai_analysis) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-            (safe_name, effective_mime, extracted_text, category, stored_path, related_mother_id, related_child_id, ai_analysis_json)
-        )
-        doc_id = cursor.lastrowid
-        row = conn.execute("SELECT * FROM documents WHERE id = ?", (doc_id,)).fetchone()
+        # Save document record (ensure ai_analysis column exists)
+        with get_db() as conn:
+            from database import ensure_column
+            ensure_column(conn, "documents", "ai_analysis", "TEXT")
+            cursor = conn.execute(
+                "INSERT INTO documents (filename, file_type, extracted_text, category, stored_path, related_mother_id, related_child_id, ai_analysis) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                (safe_name, effective_mime, extracted_text, category, stored_path, related_mother_id, related_child_id, ai_analysis_json)
+            )
+            doc_id = cursor.lastrowid
+            row = conn.execute("SELECT * FROM documents WHERE id = ?", (doc_id,)).fetchone()
+    except Exception:
+        # Ensure no orphaned file is left on disk if the DB insert or analysis fails
+        try:
+            os.remove(stored_path)
+        except OSError:
+            pass
+        raise
 
     log_action("ocr_scan", "document", entity_id=doc_id, details=safe_name)
 

@@ -1,14 +1,16 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { useTranslation } from '@/lib/i18n';
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8001';
+const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8005';
 const MAX_ATTEMPTS = 30;
 const POLL_INTERVAL_MS = 3000;
 
 export default function BackendWakeUp({ children }: { children: React.ReactNode }) {
   const [ready, setReady] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const { t } = useTranslation();
 
   useEffect(() => {
     let cancelled = false;
@@ -42,13 +44,13 @@ export default function BackendWakeUp({ children }: { children: React.ReactNode 
     <div className="min-h-screen flex items-center justify-center bg-gray-50 p-4">
       <div className="max-w-sm rounded-xl border bg-white p-6 text-center shadow-sm">
         <div className="animate-spin w-10 h-10 border-4 border-seva-500 border-t-transparent rounded-full mx-auto" />
-        <h2 className="mt-4 text-lg font-semibold text-gray-900">Starting up...</h2>
+        <h2 className="mt-4 text-lg font-semibold text-gray-900">{t('common.starting_up')}</h2>
         <p className="mt-2 text-sm text-gray-500">
-          Waking up the server. This may take up to 30 seconds on first visit.
+          {t('common.waking_server')}
         </p>
         {attempt > 2 && (
           <p className="mt-2 text-xs text-gray-400">
-            Still connecting... ({attempt}/{MAX_ATTEMPTS})
+            {t('common.still_connecting')} ({attempt}/{MAX_ATTEMPTS})
           </p>
         )}
       </div>

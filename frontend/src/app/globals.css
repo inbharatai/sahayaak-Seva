@@ -339,3 +339,11 @@ button, a, label, [role="button"] {
     text-decoration-thickness: 2px;
   }
 }
+
+/* Print styles for prescription (C2) */
+@media print {
+  body { background: white !important; }
+  header, nav, aside, .sidebar-mobile, .print\\:hidden { display: none !important; }
+  .max-w-4xl { max-width: 100% !important; margin: 0 !important; padding: 0 !important; }
+  .rounded-xl { border-radius: 0 !important; box-shadow: none !important; }
+}

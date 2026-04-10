@@ -5,7 +5,7 @@ import { scannerAPI } from '@/lib/api';
 import { useTranslation } from '@/lib/i18n';
 import { buildDocumentShareText, shareFiles, shareText, shareToWhatsApp } from '@/lib/share';
 import { exportTextToPdf } from '@/lib/pdf';
-import SpeakButton from '@/components/SpeakButton';
+import { validateUploadFile } from '@/lib/media';
 
 import type { Document } from '@/lib/types';
 
@@ -28,7 +28,18 @@ function formatAiValue(value: AIAnalysisValue): string {
   return JSON.stringify(value, null, 2);
 }
 
-function AIAnalysisPanel({ analysis, t }: { analysis: AIAnalysisValue | null; t: (key: string) => string }) {
+function AIAnalysisPanel({
+  analysis,
+  t,
+  onFieldsEdited,
+}: {
+  analysis: AIAnalysisValue | null;
+  t: (key: string) => string;
+  onFieldsEdited?: (editedFields: Record<string, string>) => void;
+}) {
+  const [edits, setEdits] = useState<Record<string, string>>({});
+  const [editing, setEditing] = useState(false);
+
   if (!analysis) return null;
 
   if (typeof analysis === 'string') {
@@ -53,7 +64,6 @@ function AIAnalysisPanel({ analysis, t }: { analysis: AIAnalysisValue | null; t:
   const documentType = formatAiValue(objectAnalysis.document_type ?? null);
   const confidence = formatAiValue(objectAnalysis.confidence ?? null);
   const action = objectAnalysis.action_for_worker;
-  const schemes = objectAnalysis.relevant_schemes ?? objectAnalysis.scheme_eligibility ?? objectAnalysis.scheme_benefits ?? objectAnalysis.scheme_linkages;
   const flags = objectAnalysis.flags;
   const summary = objectAnalysis.summary;
   const rawText = objectAnalysis.readable_text ?? objectAnalysis.raw_text;
@@ -61,10 +71,6 @@ function AIAnalysisPanel({ analysis, t }: { analysis: AIAnalysisValue | null; t:
     'document_type',
     'confidence',
     'action_for_worker',
-    'relevant_schemes',
-    'scheme_eligibility',
-    'scheme_benefits',
-    'scheme_linkages',
     'flags',
     'summary',
     'readable_text',
@@ -72,35 +78,101 @@ function AIAnalysisPanel({ analysis, t }: { analysis: AIAnalysisValue | null; t:
   ]);
   const keyFields = Object.entries(objectAnalysis).filter(([key, value]) => !specialKeys.has(key) && value !== null && value !== '');
 
+  const handleFieldChange = (key: string, val: string) => {
+    setEdits((prev) => ({ ...prev, [key]: val }));
+  };
+
+  const getFieldValue = (key: string, original: AIAnalysisValue) =>
+    key in edits ? edits[key] : formatAiValue(original);
+
+  const hasEdits = Object.keys(edits).length > 0;
+
+  const handleSaveEdits = () => {
+    setEditing(false);
+    onFieldsEdited?.(edits);
+  };
+
   return (
     <div className="space-y-3 rounded-xl border bg-white p-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="rounded-full bg-seva-50 px-3 py-1 text-xs font-semibold text-seva-800">
-          {t('scanner.ai_doc_type')}: {documentType}
-        </span>
-        <span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-800">
-          {t('scanner.ai_confidence')}: {confidence}
-        </span>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="rounded-full bg-seva-50 px-3 py-1 text-xs font-semibold text-seva-800">
+            {t('scanner.ai_doc_type')}: {documentType}
+          </span>
+          <span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-800">
+            {t('scanner.ai_confidence')}: {confidence}
+          </span>
+        </div>
+        {keyFields.length > 0 && (
+          <button
+            onClick={() => setEditing(!editing)}
+            className={`px-3 py-1 rounded-lg text-xs font-medium transition-colors ${
+              editing
+                ? 'bg-gray-200 text-gray-700 hover:bg-gray-300'
+                : 'bg-seva-100 text-seva-700 hover:bg-seva-200'
+            }`}
+          >
+            {editing ? t('scanner.done_editing') : t('scanner.edit_fields')}
+          </button>
+        )}
       </div>
 
       {summary && (
         <div className="rounded-lg bg-slate-50 p-3">
           <h4 className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-600">{t('scanner.ai_summary')}</h4>
-          <p className="text-sm text-slate-800">{formatAiValue(summary)}</p>
+          {editing ? (
+            <textarea
+              className="w-full text-sm text-slate-800 bg-white border rounded p-2 font-sans resize-y"
+              rows={2}
+              value={getFieldValue('summary', summary)}
+              onChange={(e) => handleFieldChange('summary', e.target.value)}
+            />
+          ) : (
+            <p className="text-sm text-slate-800">{getFieldValue('summary', summary)}</p>
+          )}
         </div>
       )}
 
       {keyFields.length > 0 && (
         <div className="space-y-2">
-          <h4 className="text-sm font-semibold text-gray-900">{t('scanner.ai_key_fields')}</h4>
+          <h4 className="text-sm font-semibold text-gray-900">
+            {t('scanner.ai_key_fields')}
+            {hasEdits && <span className="ml-2 text-xs text-amber-600 font-normal">({t('scanner.edited')})</span>}
+          </h4>
           <div className="grid gap-3 md:grid-cols-2">
             {keyFields.map(([key, value]) => (
-              <div key={key} className="rounded-lg border bg-gray-50 p-3">
+              <div key={key} className={`rounded-lg border p-3 ${key in edits ? 'bg-amber-50 border-amber-200' : 'bg-gray-50'}`}>
                 <div className="text-xs font-semibold uppercase tracking-wide text-gray-500">{key.replace(/_/g, ' ')}</div>
-                <pre className="mt-1 whitespace-pre-wrap text-sm text-gray-800 font-sans">{formatAiValue(value)}</pre>
+                {editing ? (
+                  <textarea
+                    className="mt-1 w-full text-sm text-gray-800 bg-white border rounded p-2 font-sans resize-y"
+                    rows={Math.min(4, Math.max(1, formatAiValue(value).split('\n').length))}
+                    value={getFieldValue(key, value)}
+                    onChange={(e) => handleFieldChange(key, e.target.value)}
+                  />
+                ) : (
+                  <pre className="mt-1 whitespace-pre-wrap text-sm text-gray-800 font-sans">{getFieldValue(key, value)}</pre>
+                )}
               </div>
             ))}
           </div>
+        </div>
+      )}
+
+      {hasEdits && (
+        <div className="flex items-center gap-2">
+          <button
+            onClick={handleSaveEdits}
+            className="px-4 py-2 bg-seva-600 text-white rounded-lg text-sm font-medium hover:bg-seva-700"
+          >
+            {t('scanner.save_corrections')}
+          </button>
+          <button
+            onClick={() => { setEdits({}); setEditing(false); }}
+            className="px-4 py-2 bg-gray-100 text-gray-600 rounded-lg text-sm font-medium hover:bg-gray-200"
+          >
+            {t('scanner.discard_edits')}
+          </button>
         </div>
       )}
 
@@ -108,13 +180,6 @@ function AIAnalysisPanel({ analysis, t }: { analysis: AIAnalysisValue | null; t:
         <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-3">
           <h4 className="mb-1 text-sm font-semibold text-emerald-900">{t('scanner.ai_action')}</h4>
           <p className="text-sm text-emerald-900">{formatAiValue(action)}</p>
-        </div>
-      )}
-
-      {schemes && (
-        <div className="space-y-2">
-          <h4 className="text-sm font-semibold text-gray-900">{t('scanner.ai_schemes')}</h4>
-          <pre className="rounded-lg bg-indigo-50 p-3 whitespace-pre-wrap text-sm text-indigo-900 font-sans">{formatAiValue(schemes)}</pre>
         </div>
       )}
 
@@ -180,13 +245,19 @@ export default function ScannerPage() {
   async function handleFileUpload(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
+    const validationError = validateUploadFile(file, ['image/', 'application/pdf']);
+    if (validationError) {
+      alert(validationError);
+      if (fileInputRef.current) fileInputRef.current.value = '';
+      return;
+    }
     setScanning(true);
     try {
       const result = await scannerAPI.scan(file, category);
       openDocument(result);
       await loadDocuments();
     } catch (err: unknown) {
-      alert('Scan failed: ' + (err instanceof Error ? err.message : 'Unknown error'));
+      alert(t('errors.scan_failed') + ': ' + (err instanceof Error ? err.message : t('errors.unknown_error')));
     } finally {
       setScanning(false);
       if (fileInputRef.current) fileInputRef.current.value = '';
@@ -315,11 +386,11 @@ export default function ScannerPage() {
     }
   }
 
-  function exportDocumentPdf(doc: Document) {
-    exportTextToPdf(doc.filename, doc.filename, [
+  async function exportDocumentPdf(doc: Document) {
+    await exportTextToPdf(doc.filename, doc.filename, [
       { heading: 'Category', body: doc.category || 'general' },
       { heading: 'Extracted Text', body: doc.extracted_text || 'No extracted text available.' },
-    ]);
+    ], locale);
   }
 
   return (
@@ -425,7 +496,13 @@ export default function ScannerPage() {
             </div>
           )}
           {aiAnalysis ? (
-            <AIAnalysisPanel analysis={aiAnalysis} t={t} />
+            <AIAnalysisPanel
+              analysis={aiAnalysis}
+              t={t}
+              onFieldsEdited={(editedFields) => {
+                console.log('Edited fields:', editedFields);
+              }}
+            />
           ) : (
             <div className="rounded-xl border border-dashed border-gray-300 bg-gray-50 p-4 text-sm text-gray-500">
               {t('scanner.ai_unavailable')}
@@ -435,7 +512,6 @@ export default function ScannerPage() {
             <div className="flex items-center justify-between mb-2">
               <h3 className="text-sm font-medium text-gray-700">{t('scanner.extracted_text')}:</h3>
               <div className="flex gap-1">
-                <SpeakButton text={selectedDoc.extracted_text || ''} lang={locale} />
                 <button onClick={() => handleAiAssist('rewrite')} disabled={aiAssistLoading || !selectedDoc.extracted_text}
                   className="px-2 py-1 text-xs bg-blue-100 text-blue-700 rounded hover:bg-blue-200 disabled:opacity-50">Rewrite</button>
                 <button onClick={() => handleAiAssist('correct')} disabled={aiAssistLoading || !selectedDoc.extracted_text}
@@ -449,7 +525,6 @@ export default function ScannerPage() {
             <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
               <div className="flex items-center justify-between mb-2">
                 <h3 className="text-sm font-semibold text-blue-800">AI Result</h3>
-                <SpeakButton text={aiAssistResult} lang={locale} />
               </div>
               <pre className="text-sm text-blue-900 whitespace-pre-wrap font-sans">{aiAssistResult}</pre>
             </div>

@@ -6,7 +6,9 @@ import {
   ArrowRight,
   AudioLines,
   BadgeCheck,
+  Bell,
   BellRing,
+  CalendarCheck,
   FileScan,
   Globe,
   HeartHandshake,
@@ -20,7 +22,6 @@ import {
   Star,
   Stethoscope,
   Users,
-  Volume2,
   Zap,
 } from 'lucide-react';
 import { useTranslation } from '@/lib/i18n';
@@ -40,7 +41,6 @@ const bodyFont = Manrope({
 
 const trustStats = [
   { valueKey: 'trust_languages_value', labelKey: 'trust_languages_label' },
-  { valueKey: 'trust_schemes_value', labelKey: 'trust_schemes_label' },
   { valueKey: 'trust_mobile_value', labelKey: 'trust_mobile_label' },
   { valueKey: 'trust_workflows_value', labelKey: 'trust_workflows_label' },
 ];
@@ -88,7 +88,7 @@ const featureCards = [
   {
     titleKey: 'feature_scheme_title',
     descKey: 'feature_scheme_desc',
-    icon: MapPinned,
+    icon: Zap,
     accent: 'from-[#ede9fe] via-white to-[#f5f3ff]',
     ring: 'ring-[#4338ca]/20',
     iconColor: 'text-[#3730a3]',
@@ -100,6 +100,22 @@ const featureCards = [
     accent: 'from-[#fce7f3] via-white to-[#fdf2f8]',
     ring: 'ring-[#db2777]/20',
     iconColor: 'text-[#be185d]',
+  },
+  {
+    titleKey: 'feature_calendar_title',
+    descKey: 'feature_calendar_desc',
+    icon: CalendarCheck,
+    accent: 'from-[#e0f2fe] via-white to-[#f0f9ff]',
+    ring: 'ring-[#0284c7]/20',
+    iconColor: 'text-[#0369a1]',
+  },
+  {
+    titleKey: 'feature_notify_title',
+    descKey: 'feature_notify_desc',
+    icon: Bell,
+    accent: 'from-[#fef9c3] via-white to-[#fefce8]',
+    ring: 'ring-[#ca8a04]/20',
+    iconColor: 'text-[#a16207]',
   },
   {
     titleKey: 'feature_field_title',
@@ -151,12 +167,7 @@ export default function Home() {
         <header className="mb-8 rounded-full border border-white/70 bg-white/75 px-4 py-3 shadow-[0_16px_60px_rgba(15,23,42,0.08)] backdrop-blur md:mb-14 md:px-6 animate-fade-in-down">
           <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
             <div className="flex items-center gap-3">
-              <svg width="44" height="44" viewBox="0 0 44 44" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="Sahaayak Seva" className="shrink-0">
-                <rect width="44" height="44" rx="12" fill="#0F0E0B"/>
-                <rect x="9" y="27" width="6" height="9" rx="2" fill="#FF9933"/>
-                <rect x="19" y="18" width="6" height="18" rx="2" fill="#E8E8E8"/>
-                <rect x="29" y="9" width="6" height="27" rx="2" fill="#22C55E"/>
-              </svg>
+              <img src="/icons/logo-192.png" alt="RHCF Seva" width={44} height={44} className="rounded-lg shrink-0" />
               <div>
                 <div className="text-xs font-semibold uppercase tracking-[0.28em] text-[#ea580c]">{t('landing.brand_kicker')}</div>
                 <div className={`${headingFont.className} text-xl font-bold text-slate-900`}>{t('landing.hero_title')}</div>
@@ -267,6 +278,137 @@ export default function Home() {
           </div>
         </section>
 
+        {/* ─── Voice-to-Form Showcase ─── */}
+        <section className="mt-16 relative">
+          <div className="rounded-[2.25rem] border border-emerald-200/60 bg-[linear-gradient(135deg,#f0fdf4_0%,#ffffff_40%,#eff6ff_100%)] p-8 shadow-[0_24px_70px_rgba(22,163,74,0.08)] overflow-hidden">
+            <div className="absolute -right-12 -top-12 h-40 w-40 rounded-full bg-emerald-200/30 blur-3xl" />
+            <div className="absolute -left-8 bottom-0 h-32 w-32 rounded-full bg-blue-200/20 blur-3xl" />
+
+            <div className="relative grid gap-8 lg:grid-cols-2 lg:items-center">
+              <div>
+                <div className="inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-white px-4 py-2 text-xs font-bold uppercase tracking-[0.22em] text-emerald-700 shadow-sm mb-4">
+                  <Mic className="h-4 w-4" />
+                  {t('common.new')}
+                </div>
+                <h2 className={`${headingFont.className} text-3xl font-semibold tracking-tight text-slate-950 sm:text-4xl`}>
+                  {t('landing.voiceform_title')}
+                </h2>
+                <p className="mt-4 text-base leading-7 text-slate-600 sm:text-lg">
+                  {t('landing.voiceform_desc')}
+                </p>
+                <div className="mt-6 flex flex-wrap gap-2">
+                  <span className="rounded-full bg-emerald-50 border border-emerald-200 px-3 py-1.5 text-xs font-semibold text-emerald-700">{t('landing.voiceform_chip_1')}</span>
+                  <span className="rounded-full bg-blue-50 border border-blue-200 px-3 py-1.5 text-xs font-semibold text-blue-700">{t('landing.voiceform_chip_2')}</span>
+                  <span className="rounded-full bg-amber-50 border border-amber-200 px-3 py-1.5 text-xs font-semibold text-amber-700">{t('landing.voiceform_chip_3')}</span>
+                  <span className="rounded-full bg-purple-50 border border-purple-200 px-3 py-1.5 text-xs font-semibold text-purple-700">{t('landing.voiceform_chip_4')}</span>
+                </div>
+              </div>
+
+              {/* Mini voice-form mockup */}
+              <div className="relative mx-auto w-full max-w-sm">
+                <div className="rounded-2xl border border-slate-200/80 bg-white shadow-[0_20px_60px_rgba(15,23,42,0.12)] overflow-hidden">
+                  <div className="bg-slate-950 px-4 py-3 flex items-center gap-2">
+                    <Mic className="h-4 w-4 text-emerald-400" />
+                    <span className="text-sm font-semibold text-white">{t('landing.voiceform_mock_header')}</span>
+                    <span className="ml-auto h-2 w-2 rounded-full bg-red-500 animate-pulse" />
+                  </div>
+                  <div className="p-3 space-y-2">
+                    <div className="rounded-xl bg-red-50 border border-red-100 p-3">
+                      <div className="flex items-center gap-2">
+                        <div className="h-3 w-3 rounded-full bg-red-500 animate-pulse" />
+                        <span className="text-xs font-semibold text-red-700">{t('landing.voiceform_mock_recording')}</span>
+                      </div>
+                      <p className="mt-1.5 text-[11px] text-slate-600 italic">&ldquo;{t('landing.voiceform_mock_transcript')}&rdquo;</p>
+                    </div>
+                    <div className="rounded-xl bg-emerald-50 border border-emerald-100 p-3 space-y-1.5">
+                      <div className="flex items-center gap-1.5 mb-1">
+                        <Sparkles className="h-3 w-3 text-emerald-600" />
+                        <span className="text-[10px] font-bold text-emerald-700 uppercase tracking-wider">{t('landing.voiceform_mock_filled')}</span>
+                      </div>
+                      <div className="grid grid-cols-2 gap-1.5 text-[11px]">
+                        <div className="rounded-lg bg-white px-2 py-1.5 border border-emerald-200"><span className="text-slate-400">Name:</span> <span className="font-semibold text-slate-900">Rahim Sheikh</span></div>
+                        <div className="rounded-lg bg-white px-2 py-1.5 border border-emerald-200"><span className="text-slate-400">Age:</span> <span className="font-semibold text-slate-900">45</span></div>
+                        <div className="rounded-lg bg-white px-2 py-1.5 border border-emerald-200"><span className="text-slate-400">Gender:</span> <span className="font-semibold text-slate-900">Male</span></div>
+                        <div className="rounded-lg bg-white px-2 py-1.5 border border-emerald-200"><span className="text-slate-400">BP:</span> <span className="font-semibold text-slate-900">130/85</span></div>
+                      </div>
+                    </div>
+                    <div className="rounded-xl bg-blue-50 p-3 flex items-center gap-2">
+                      <MapPinned className="h-4 w-4 text-blue-600 shrink-0" />
+                      <span className="text-xs font-medium text-blue-700">{t('landing.voiceform_mock_gps')}</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* ─── Calendar + Notifications Showcase ─── */}
+        <section className="mt-16 relative">
+          <div className="rounded-[2.25rem] border border-sky-200/60 bg-[linear-gradient(135deg,#f0f9ff_0%,#ffffff_40%,#fefce8_100%)] p-8 shadow-[0_24px_70px_rgba(2,132,199,0.08)] overflow-hidden">
+            <div className="absolute -right-12 -top-12 h-40 w-40 rounded-full bg-sky-200/30 blur-3xl" />
+            <div className="absolute -left-8 bottom-0 h-32 w-32 rounded-full bg-amber-200/20 blur-3xl" />
+
+            <div className="relative grid gap-8 lg:grid-cols-2 lg:items-center">
+              <div>
+                <div className="inline-flex items-center gap-2 rounded-full border border-sky-200 bg-white px-4 py-2 text-xs font-bold uppercase tracking-[0.22em] text-[#0369a1] shadow-sm mb-4">
+                  <CalendarCheck className="h-4 w-4" />
+                  {t('common.new')}
+                </div>
+                <h2 className={`${headingFont.className} text-3xl font-semibold tracking-tight text-slate-950 sm:text-4xl`}>
+                  {t('landing.calendar_title')}
+                </h2>
+                <p className="mt-4 text-base leading-7 text-slate-600 sm:text-lg">
+                  {t('landing.calendar_desc')}
+                </p>
+                <div className="mt-6 flex flex-wrap gap-2">
+                  <span className="rounded-full bg-sky-50 border border-sky-200 px-3 py-1.5 text-xs font-semibold text-sky-700">{t('landing.calendar_chip_1')}</span>
+                  <span className="rounded-full bg-amber-50 border border-amber-200 px-3 py-1.5 text-xs font-semibold text-amber-700">{t('landing.calendar_chip_2')}</span>
+                  <span className="rounded-full bg-emerald-50 border border-emerald-200 px-3 py-1.5 text-xs font-semibold text-emerald-700">{t('landing.calendar_chip_3')}</span>
+                  <span className="rounded-full bg-purple-50 border border-purple-200 px-3 py-1.5 text-xs font-semibold text-purple-700">{t('landing.calendar_chip_4')}</span>
+                </div>
+              </div>
+
+              {/* Mini calendar + notification UI mockup */}
+              <div className="relative mx-auto w-full max-w-sm">
+                <div className="rounded-2xl border border-slate-200/80 bg-white shadow-[0_20px_60px_rgba(15,23,42,0.12)] overflow-hidden">
+                  <div className="bg-slate-950 px-4 py-3 flex items-center gap-2">
+                    <CalendarCheck className="h-4 w-4 text-sky-400" />
+                    <span className="text-sm font-semibold text-white">{t('landing.calendar_mock_header')}</span>
+                    <span className="ml-auto h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
+                  </div>
+                  <div className="p-3 space-y-2">
+                    <div className="rounded-xl bg-sky-50 p-3">
+                      <div className="flex items-center gap-2">
+                        <div className="h-8 w-8 rounded-full bg-sky-100 flex items-center justify-center">
+                          <CalendarCheck className="h-4 w-4 text-sky-700" />
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <div className="text-xs font-semibold text-slate-900 truncate">{t('landing.calendar_mock_gcal')}</div>
+                          <div className="text-[10px] text-slate-500 truncate">{t('landing.calendar_mock_gcal_desc')}</div>
+                        </div>
+                      </div>
+                    </div>
+                    <div className="rounded-xl bg-amber-50 border border-amber-100 p-3">
+                      <div className="flex items-center gap-1.5 mb-1.5">
+                        <Mail className="h-3 w-3 text-amber-600" />
+                        <span className="text-[10px] font-bold text-amber-700 uppercase tracking-wider">{t('landing.calendar_mock_email_label')}</span>
+                      </div>
+                      <div className="text-xs text-amber-800 leading-relaxed">
+                        &ldquo;{t('landing.calendar_mock_email_body')}&rdquo;
+                      </div>
+                    </div>
+                    <div className="rounded-xl bg-emerald-50 p-3 flex items-center gap-2">
+                      <Bell className="h-4 w-4 text-emerald-600 shrink-0" />
+                      <span className="text-xs font-medium text-emerald-700">{t('landing.calendar_mock_push')}</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
         {/* ─── Gmail + AI Email Showcase ─── */}
         <section ref={emailRef} className="mt-16 relative">
           <div className={`rounded-[2.25rem] border border-pink-200/60 bg-[linear-gradient(135deg,#fdf2f8_0%,#ffffff_40%,#eff6ff_100%)] p-8 shadow-[0_24px_70px_rgba(219,39,119,0.08)] overflow-hidden ${emailInView ? 'animate-fade-in-up' : 'opacity-0'}`}>
@@ -298,7 +440,7 @@ export default function Home() {
                 <div className="rounded-2xl border border-slate-200/80 bg-white shadow-[0_20px_60px_rgba(15,23,42,0.12)] overflow-hidden">
                   <div className="bg-slate-950 px-4 py-3 flex items-center gap-2">
                     <Mail className="h-4 w-4 text-pink-400" />
-                    <span className="text-sm font-semibold text-white">SahaayakSeva Mail</span>
+                    <span className="text-sm font-semibold text-white">{t('landing.email_mock_header')}</span>
                     <span className="ml-auto h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
                   </div>
                   <div className="p-3 space-y-2">
@@ -306,23 +448,23 @@ export default function Home() {
                       <div className="flex items-center gap-2">
                         <div className="h-8 w-8 rounded-full bg-orange-100 flex items-center justify-center text-xs font-bold text-orange-700">DO</div>
                         <div className="flex-1 min-w-0">
-                          <div className="text-xs font-semibold text-slate-900 truncate">District Officer</div>
-                          <div className="text-[10px] text-slate-500 truncate">Re: Vaccination drive schedule</div>
+                          <div className="text-xs font-semibold text-slate-900 truncate">{t('landing.email_mock_sender')}</div>
+                          <div className="text-[10px] text-slate-500 truncate">{t('landing.email_mock_subject')}</div>
                         </div>
                       </div>
                     </div>
                     <div className="rounded-xl bg-purple-50 border border-purple-100 p-3">
                       <div className="flex items-center gap-1.5 mb-1.5">
                         <Sparkles className="h-3 w-3 text-purple-600" />
-                        <span className="text-[10px] font-bold text-purple-700 uppercase tracking-wider">AI Compose</span>
+                        <span className="text-[10px] font-bold text-purple-700 uppercase tracking-wider">{t('landing.email_mock_ai_label')}</span>
                       </div>
                       <div className="text-xs text-purple-800 leading-relaxed">
-                        &ldquo;Write reply about next week&apos;s camp...&rdquo;
+                        &ldquo;{t('landing.email_mock_ai_prompt')}&rdquo;
                       </div>
                     </div>
                     <div className="rounded-xl bg-emerald-50 p-3 flex items-center gap-2">
                       <BadgeCheck className="h-4 w-4 text-emerald-600 shrink-0" />
-                      <span className="text-xs font-medium text-emerald-700">Email sent in Hindi</span>
+                      <span className="text-xs font-medium text-emerald-700">{t('landing.email_mock_sent')}</span>
                     </div>
                   </div>
                 </div>
@@ -348,7 +490,7 @@ export default function Home() {
           </div>
         </section>
 
-        {/* ─── Powered by Sarvam AI — India-first Speech & Language ─── */}
+        {/* ─── AI Speech & Language Section ─── */}
         <section ref={techRef} className="mt-16 relative">
           <div className={`rounded-[2.25rem] overflow-hidden border border-slate-200/80 shadow-[0_30px_90px_rgba(15,23,42,0.10)] ${techInView ? 'animate-fade-in-up' : 'opacity-0'}`}>
             {/* Header gradient bar */}
@@ -371,24 +513,13 @@ export default function Home() {
                   </h2>
                   <p className="mt-3 max-w-2xl text-base leading-7 text-white/70 sm:text-lg">{t('landing.tech_desc')}</p>
                 </div>
-                {/* Sarvam AI Logo/Badge */}
-                <div className="shrink-0 flex flex-col items-center gap-2">
-                  <div className="flex items-center gap-3 rounded-2xl bg-white/10 border border-white/20 px-5 py-4 backdrop-blur-xl">
-                    <div className="flex flex-col items-center">
-                      <div className="flex items-baseline gap-0.5">
-                        <span className="text-2xl font-extrabold text-white tracking-tight">sarvam</span>
-                        <span className="text-2xl font-extrabold text-[#FF9933] tracking-tight">.ai</span>
-                      </div>
-                      <span className="text-[10px] font-medium text-white/50 uppercase tracking-[0.2em] mt-0.5">{t('landing.tech_partner_label')}</span>
-                    </div>
-                  </div>
-                </div>
+
               </div>
             </div>
 
             {/* Capability cards */}
             <div className="bg-gradient-to-b from-white to-[#fffaf3] p-6 sm:p-8">
-              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              <div className="grid gap-4 sm:grid-cols-2">
                 {/* STT Card */}
                 <div className={`group rounded-[1.75rem] border border-blue-100 bg-gradient-to-br from-blue-50 via-white to-indigo-50/50 p-6 shadow-sm transition duration-300 hover:-translate-y-1 hover:shadow-lg ${techInView ? 'stagger-item in-view' : 'stagger-item'}`} style={{ animationDelay: techInView ? '0.1s' : '0s' }}>
                   <div className="mb-4 inline-flex rounded-2xl bg-blue-100 p-3">
@@ -396,31 +527,17 @@ export default function Home() {
                   </div>
                   <div className="flex items-center gap-2 mb-2">
                     <h3 className="text-lg font-extrabold tracking-tight text-slate-950">{t('landing.tech_stt_title')}</h3>
-                    <span className="rounded-full bg-blue-100 px-2 py-0.5 text-[10px] font-bold text-blue-700">Saaras v3</span>
                   </div>
                   <p className="text-sm leading-6 text-slate-600">{t('landing.tech_stt_desc')}</p>
                 </div>
 
-                {/* TTS Card */}
-                <div className={`group rounded-[1.75rem] border border-emerald-100 bg-gradient-to-br from-emerald-50 via-white to-teal-50/50 p-6 shadow-sm transition duration-300 hover:-translate-y-1 hover:shadow-lg ${techInView ? 'stagger-item in-view' : 'stagger-item'}`} style={{ animationDelay: techInView ? '0.2s' : '0s' }}>
-                  <div className="mb-4 inline-flex rounded-2xl bg-emerald-100 p-3">
-                    <Volume2 className="h-6 w-6 text-emerald-700" />
-                  </div>
-                  <div className="flex items-center gap-2 mb-2">
-                    <h3 className="text-lg font-extrabold tracking-tight text-slate-950">{t('landing.tech_tts_title')}</h3>
-                    <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-700">Bulbul v3</span>
-                  </div>
-                  <p className="text-sm leading-6 text-slate-600">{t('landing.tech_tts_desc')}</p>
-                </div>
-
                 {/* Translation Card */}
-                <div className={`group rounded-[1.75rem] border border-purple-100 bg-gradient-to-br from-purple-50 via-white to-violet-50/50 p-6 shadow-sm transition duration-300 hover:-translate-y-1 hover:shadow-lg sm:col-span-2 lg:col-span-1 ${techInView ? 'stagger-item in-view' : 'stagger-item'}`} style={{ animationDelay: techInView ? '0.3s' : '0s' }}>
+                <div className={`group rounded-[1.75rem] border border-purple-100 bg-gradient-to-br from-purple-50 via-white to-violet-50/50 p-6 shadow-sm transition duration-300 hover:-translate-y-1 hover:shadow-lg ${techInView ? 'stagger-item in-view' : 'stagger-item'}`} style={{ animationDelay: techInView ? '0.2s' : '0s' }}>
                   <div className="mb-4 inline-flex rounded-2xl bg-purple-100 p-3">
                     <Globe className="h-6 w-6 text-purple-700" />
                   </div>
                   <div className="flex items-center gap-2 mb-2">
                     <h3 className="text-lg font-extrabold tracking-tight text-slate-950">{t('landing.tech_translate_title')}</h3>
-                    <span className="rounded-full bg-purple-100 px-2 py-0.5 text-[10px] font-bold text-purple-700">Mayura v1</span>
                   </div>
                   <p className="text-sm leading-6 text-slate-600">{t('landing.tech_translate_desc')}</p>
                 </div>
@@ -434,7 +551,7 @@ export default function Home() {
                     <span className="text-xs font-bold uppercase tracking-[0.18em] text-slate-500">{t('landing.tech_languages_label')}</span>
                   </div>
                   <div className="flex flex-wrap gap-1.5">
-                    {['Hindi', 'Bengali', 'Tamil', 'Telugu', 'Marathi', 'Gujarati', 'Kannada', 'Malayalam', 'Punjabi', 'Odia', 'English'].map((lang) => (
+                    {['Hindi', 'Bengali', 'English'].map((lang) => (
                       <span key={lang} className="rounded-full bg-white border border-slate-200 px-2.5 py-1 text-[11px] font-semibold text-slate-700">{lang}</span>
                     ))}
                   </div>
@@ -573,7 +690,6 @@ export default function Home() {
             <div className="text-xs font-medium text-slate-500 sm:text-sm">{t('landing.footer')}</div>
             <div className="flex items-center gap-2 text-[11px] text-slate-400">
               <span>{t('landing.footer_speech')}</span>
-              <span className="font-bold text-slate-500">sarvam.ai</span>
             </div>
           </div>
         </footer>

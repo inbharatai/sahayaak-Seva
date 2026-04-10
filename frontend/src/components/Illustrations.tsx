@@ -28,7 +28,7 @@ export function DeviceMockup() {
           <rect x="60" y="70" width="300" height="80" rx="16" fill="#fff7ed" />
           <circle cx="90" cy="110" r="14" fill="#ff9933" opacity="0.3" />
           <text x="110" y="115" fontSize="18" fontWeight="600" fill="#1f2937" fontFamily="system-ui, sans-serif">
-            Sahaayak Seva
+            RHCF Seva
           </text>
 
           <g>
@@ -42,10 +42,10 @@ export function DeviceMockup() {
 
             <rect x="220" y="180" width="150" height="100" rx="12" fill="#dcfce7" />
             <text x="235" y="215" fontSize="20" fontWeight="700" fill="#166534" fontFamily="system-ui, sans-serif">
-              Scheme
+              Alerts
             </text>
             <text x="235" y="245" fontSize="13" fontWeight="500" fill="#3f6319" fontFamily="system-ui, sans-serif">
-              PMMVY eligibility
+              2 tasks due now
             </text>
           </g>
 

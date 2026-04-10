@@ -44,7 +44,7 @@
     <text x="400" y="118" text-anchor="middle" font-family="Noto Sans Devanagari, Segoe UI, sans-serif" font-size="26" fill="#d1fae5">सहायक सेवा</text>
 
     <!-- Tagline -->
-    <text x="400" y="160" text-anchor="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="14" fill="#a7f3d0" letter-spacing="3">AI-POWERED FIELD ASSISTANT FOR ANGANWADI WORKERS</text>
+    <text x="400" y="160" text-anchor="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="14" fill="#a7f3d0" letter-spacing="3">AI-POWERED FIELD ASSISTANT FOR COMMUNITY HEALTH WORKERS</text>
 
     <!-- Thin decorative line -->
     <rect x="300" y="170" width="200" height="1.5" rx="1" fill="white" opacity="0.2"/>

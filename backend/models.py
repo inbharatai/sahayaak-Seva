@@ -205,13 +205,6 @@ class NutritionRequest(BaseModel):
     language: Optional[str] = "en"
 
 
-# --- Schemes ---
-class SchemeQuery(BaseModel):
-    scheme_name: Optional[str] = Field(None, max_length=200)
-    query: Optional[str] = Field(None, max_length=500)
-    state: Optional[str] = Field(None, max_length=100)
-
-
 # --- Growth ---
 class GrowthInput(BaseModel):
     age_months: int = Field(..., ge=0, le=72)
@@ -226,6 +219,14 @@ class TaskCreate(BaseModel):
     description: Optional[str] = Field("", max_length=5000)
     due_at: datetime
     priority: Literal["low", "medium", "high"] = "medium"
+
+
+class TaskUpdate(BaseModel):
+    title: Optional[str] = Field(None, min_length=1, max_length=300)
+    description: Optional[str] = Field(None, max_length=5000)
+    due_at: Optional[datetime] = None
+    priority: Optional[Literal["low", "medium", "high"]] = None
+    status: Optional[Literal["active", "completed"]] = None
 
 
 class TaskResponse(BaseModel):
@@ -285,3 +286,154 @@ class BatchTranslationRequest(BaseModel):
 class PushSubscription(BaseModel):
     user_ref: str = Field(..., min_length=1, max_length=200)
     subscription: dict
+
+
+# --- Google Calendar ---
+class CalendarCredentials(BaseModel):
+    email: str = Field(..., min_length=5, max_length=200)
+    app_password: str = Field(..., min_length=1, max_length=200)
+
+
+# --- Long-form Transcription (Groq/OpenAI Whisper) ---
+class TranscribeLongResponse(BaseModel):
+    job_id: str
+    transcript: str
+    segments: Optional[List[dict]] = None  # [{speaker, text, start, end}]
+    detected_language: Optional[str] = None
+    engine: str = "groq-whisper"
+    status: str = "completed"
+    error: Optional[str] = None
+
+
+# --- Structured Extraction from Transcript ---
+class ExtractRequest(BaseModel):
+    transcript: str = Field(..., min_length=1, max_length=50000)
+    mode: Literal["survey", "feedback", "prescription", "patient_form"] = Field(...)
+    context: Optional[str] = Field(None, max_length=5000)
+
+
+class ExtractResponse(BaseModel):
+    extracted_data: dict
+    workflow_type: str
+    confidence: Optional[str] = "medium"
+    editable: bool = True
+
+
+# --- Field Survey Responses ---
+class FieldSurveyCreate(BaseModel):
+    response_id: str = Field(..., min_length=1, max_length=100)
+    date_time: str = Field(..., min_length=1)
+    rha_email: Optional[str] = Field(None, max_length=200)
+    rha_name: Optional[str] = Field(None, max_length=200)
+    branch_name: Optional[str] = Field(None, max_length=200)
+    geo_location: Optional[str] = Field(None, max_length=100)
+    village_name: Optional[str] = Field(None, max_length=200)
+    household_number: Optional[str] = Field(None, max_length=50)
+    patient_name: Optional[str] = Field(None, max_length=200)
+    patient_gender: Optional[Literal["Male", "Female", "Other"]] = None
+    patient_age: Optional[int] = Field(None, ge=0, le=150)
+    patient_mobile_number: Optional[str] = Field(None, max_length=15)
+    present_absent: Optional[Literal["Present", "Absent"]] = None
+    under_treatment: Optional[Literal["RHCF", "Others", "No"]] = None
+    aware_of_rhcf: Optional[Literal["Y", "N"]] = None
+    patient_illness: Optional[str] = Field(None, max_length=2000)
+    eye_test: Optional[Literal["Y", "N"]] = None
+    bp_reading: Optional[str] = Field(None, max_length=20)
+    sugar_test: Optional[str] = Field(None, max_length=20)
+    proposed_visit_date: Optional[str] = Field(None, max_length=20)
+    transcript: Optional[str] = Field(None, max_length=50000)
+
+
+class FieldSurveyResponse(BaseModel):
+    id: int
+    response_id: str
+    date_time: str
+    rha_email: Optional[str] = None
+    rha_name: Optional[str] = None
+    branch_name: Optional[str] = None
+    geo_location: Optional[str] = None
+    village_name: Optional[str] = None
+    household_number: Optional[str] = None
+    patient_name: Optional[str] = None
+    patient_gender: Optional[str] = None
+    patient_age: Optional[int] = None
+    patient_mobile_number: Optional[str] = None
+    present_absent: Optional[str] = None
+    under_treatment: Optional[str] = None
+    aware_of_rhcf: Optional[str] = None
+    patient_illness: Optional[str] = None
+    eye_test: Optional[str] = None
+    bp_reading: Optional[str] = None
+    sugar_test: Optional[str] = None
+    proposed_visit_date: Optional[str] = None
+    transcript: Optional[str] = None
+    created_at: Optional[str] = None
+
+
+# --- Patients (unified beneficiaries) ---
+class PatientCreate(BaseModel):
+    type: Literal["child", "mother", "adult", "elderly"] = "adult"
+    name: str = Field(..., min_length=1, max_length=200)
+    age: Optional[int] = Field(None, ge=0, le=150)
+    age_months: Optional[int] = Field(None, ge=0, le=72)
+    gender: Optional[str] = Field("unknown", max_length=20)
+    phone: Optional[str] = Field(None, max_length=15)
+    address: Optional[str] = Field(None, max_length=500)
+    guardian_name: Optional[str] = Field(None, max_length=200)
+    guardian_phone: Optional[str] = Field(None, max_length=15)
+    weight: Optional[float] = Field(None, gt=0, le=200)
+    height: Optional[float] = Field(None, gt=0, le=250)
+    due_date: Optional[date] = None
+    last_visit: Optional[date] = None
+    risk_level: Optional[str] = Field("normal", pattern="^(normal|moderate|high|critical)$")
+    num_children: Optional[int] = Field(0, ge=0, le=20)
+    health_notes: Optional[str] = Field(None, max_length=5000)
+    notes: Optional[str] = Field(None, max_length=5000)
+
+
+class PatientResponse(BaseModel):
+    id: int
+    type: str
+    name: str
+    age: Optional[int]
+    age_months: Optional[int]
+    gender: Optional[str]
+    phone: Optional[str]
+    address: Optional[str]
+    guardian_name: Optional[str]
+    guardian_phone: Optional[str]
+    weight: Optional[float]
+    height: Optional[float]
+    classification: Optional[str]
+    due_date: Optional[str]
+    last_visit: Optional[str]
+    risk_level: Optional[str]
+    num_children: Optional[int]
+    health_notes: Optional[str]
+    notes: Optional[str]
+    created_at: Optional[str]
+    updated_at: Optional[str]
+
+
+# --- Prescriptions ---
+class PrescriptionCreate(BaseModel):
+    patient_id: int
+    draft_json: str = Field(..., min_length=2, max_length=100000)
+    screening_json: Optional[str] = Field(None, max_length=100000)
+
+
+class PrescriptionVerify(BaseModel):
+    doctor_name: str = Field(..., min_length=1, max_length=200)
+    doctor_registration: str = Field(..., min_length=1, max_length=100)
+
+
+class PrescriptionResponse(BaseModel):
+    id: int
+    patient_id: Optional[int]
+    draft_json: str
+    screening_json: Optional[str]
+    verified: int
+    doctor_name: Optional[str]
+    doctor_registration: Optional[str]
+    verified_at: Optional[str]
+    created_at: Optional[str]

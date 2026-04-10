@@ -3,8 +3,9 @@ import os
 import sys
 
 # ── Environment (must be set before importing main) ──────────────────────
-os.environ.setdefault("SAHAAYAK_REQUIRE_API_KEY", "true")
-os.environ.setdefault("SAHAAYAK_API_KEY", "test-secret")
+os.environ["SAHAAYAK_REQUIRE_API_KEY"] = "true"
+os.environ["SAHAAYAK_API_KEY"] = "test-secret"
+os.environ["SAHAAYAK_RATE_LIMIT_MAX_REQUESTS"] = "5000"
 
 # Ensure the backend directory is on sys.path
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))

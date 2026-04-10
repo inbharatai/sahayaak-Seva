@@ -4,7 +4,6 @@ import { useState, useEffect, useRef } from 'react';
 import { useTranslation } from '@/lib/i18n';
 import { emailAPI, voiceAPI } from '@/lib/api';
 import type { EmailItem, EmailFull } from '@/lib/types';
-import SpeakButton from '@/components/SpeakButton';
 
 type View = 'inbox' | 'read' | 'compose';
 
@@ -75,7 +74,7 @@ export default function EmailPage() {
       setConfigured(true);
       fetchInbox(days);
     } catch (err: unknown) {
-      setConfigError(err instanceof Error ? err.message : 'Connection failed');
+      setConfigError(err instanceof Error ? err.message : t('errors.connection_failed'));
     }
     setSaving(false);
   };
@@ -93,7 +92,7 @@ export default function EmailPage() {
     try {
       const r = await emailAPI.getSummary(days, locale);
       setSummary(r.summary);
-    } catch { setSummary('Failed to generate summary.'); }
+    } catch { setSummary(t('errors.summary_failed')); }
     setSummarizing(false);
   };
 
@@ -292,7 +291,6 @@ export default function EmailPage() {
                 </div>
                 <div className="flex items-center gap-2">
                   <span>{openEmail.date}</span>
-                  <SpeakButton text={`${openEmail.subject}. ${openEmail.body}`} lang={locale} />
                 </div>
               </div>
               <hr />
@@ -430,7 +428,6 @@ export default function EmailPage() {
             <div className="bg-blue-50 border border-blue-200 rounded-xl p-4">
               <div className="flex justify-between items-start">
                 <h3 className="font-semibold text-blue-900 text-sm">{t('email.summarize')}</h3>
-                <SpeakButton text={summary} lang={locale} />
               </div>
               <p className="text-sm text-blue-800 mt-2 whitespace-pre-wrap">{summary}</p>
             </div>
@@ -452,7 +449,6 @@ export default function EmailPage() {
                       <p className="text-xs text-gray-400">{em.date}</p>
                       {em.preview && <p className="text-sm text-gray-600 mt-2 line-clamp-2">{em.preview}</p>}
                     </div>
-                    <SpeakButton text={`${em.subject}. From ${em.from_addr}. ${em.preview}`} lang={locale} />
                   </div>
                 </div>
               ))}

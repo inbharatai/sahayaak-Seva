@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from fastapi import APIRouter, HTTPException, UploadFile, File, Form
 from fastapi import Query
 from models import ChildCreate, ChildResponse, GrowthInput
@@ -26,7 +26,7 @@ def list_children(
 @router.post("/", response_model=ChildResponse)
 def create_child(child: ChildCreate):
     growth = classify_growth(child.age_months, child.weight, child.height)
-    today = datetime.utcnow().strftime("%Y-%m-%d")
+    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
 
     with get_db() as conn:
         cursor = conn.execute(
@@ -44,7 +44,7 @@ def create_child(child: ChildCreate):
         )
 
         # Auto-create follow-up reminder (7 days from now)
-        followup_due = (datetime.utcnow() + timedelta(days=7)).isoformat()
+        followup_due = (datetime.now(timezone.utc) + timedelta(days=7)).isoformat()
         conn.execute(
             "INSERT INTO reminders (title, description, due_date, category) VALUES (?, ?, ?, ?)",
             (
@@ -57,7 +57,7 @@ def create_child(child: ChildCreate):
 
         # If severe/moderate underweight, add urgent checkup reminder
         if growth["classification"] in ("severe_underweight", "moderate_underweight"):
-            urgent_due = (datetime.utcnow() + timedelta(days=2)).isoformat()
+            urgent_due = (datetime.now(timezone.utc) + timedelta(days=2)).isoformat()
             conn.execute(
                 "INSERT INTO reminders (title, description, due_date, category) VALUES (?, ?, ?, ?)",
                 (
@@ -111,6 +111,9 @@ def delete_child(child_id: int):
         existing = conn.execute("SELECT id FROM children WHERE id = ?", (child_id,)).fetchone()
         if not existing:
             raise HTTPException(status_code=404, detail="Child not found")
+        # Delete dependent records to avoid FK constraint failures
+        conn.execute("DELETE FROM visits WHERE child_id = ?", (child_id,))
+        conn.execute("DELETE FROM reminders WHERE title LIKE ?", (f"%child #{child_id}%",))
         conn.execute("DELETE FROM children WHERE id = ?", (child_id,))
     log_action("delete_child", "child", entity_id=child_id)
     return {"status": "deleted"}
@@ -183,7 +186,7 @@ async def visual_screen_child(
     summary = analysis.get("summary") or result.get("raw") or "No summary generated"
 
     # Save screening output under child record and global notes.
-    timestamp = datetime.utcnow().strftime("%Y-%m-%d %H:%M")
+    timestamp = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M")
     screening_note = f"[AI Screening {timestamp}] Risk: {risk}. {summary}"
     with get_db() as conn:
         existing_notes = child_data.get("notes") or ""
@@ -210,7 +213,7 @@ async def visual_screen_child(
                 (reminder_title,),
             ).fetchone()
             if not existing_reminder:
-                due = (datetime.utcnow() + timedelta(minutes=15)).isoformat()
+                due = (datetime.now(timezone.utc) + timedelta(minutes=15)).isoformat()
                 conn.execute(
                     "INSERT INTO reminders (title, description, due_date, category) VALUES (?, ?, ?, ?)",
                     (

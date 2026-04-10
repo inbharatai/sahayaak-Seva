@@ -16,7 +16,7 @@ export default function NotificationProvider() {
           for (const alert of data.alerts) {
             new Notification(alert.title, {
               body: alert.description || `${alert.type} due: ${alert.due}`,
-              icon: '/icon-192.png',
+              icon: '/icons/logo-192.png',
               tag: `${alert.type}-${alert.id}`,
             });
           }

@@ -5,9 +5,63 @@ from models import NoteCreate, NoteResponse, ReminderCreate, ReminderResponse
 from database import get_db
 from utils.audit import log_action
 from datetime import datetime, timedelta, timezone
+import json
+import logging
 import re
 
 router = APIRouter(prefix="/api/notes", tags=["Notes & Reminders"])
+logger = logging.getLogger("sahaayak.notes")
+
+
+def _load_app_config(key: str) -> dict | None:
+    """Load a JSON value from the app_config table."""
+    try:
+        with get_db() as conn:
+            row = conn.execute("SELECT value FROM app_config WHERE key = ?", (key,)).fetchone()
+        if row:
+            return json.loads(row["value"])
+    except Exception:
+        pass
+    return None
+
+
+def _notify_reminder_created(reminder_id: int, title: str, description: str | None, due_date: datetime):
+    """Send email confirmation and push reminder to Google Calendar on creation."""
+    # 1. Email confirmation
+    try:
+        email_creds = _load_app_config("email_credentials")
+        if email_creds:
+            from utils.email_reader import send_email
+            send_email(
+                email_creds["email"],
+                email_creds["app_password"],
+                email_creds["email"],
+                f"✅ Reminder Set: {title}",
+                f"A new reminder has been created.\n\nTitle: {title}\nDetails: {description or 'N/A'}\nDue: {due_date.isoformat()}\n\n— RHCF Seva",
+            )
+    except Exception as e:
+        logger.warning("Reminder creation email failed for id=%s: %s", reminder_id, e)
+
+    # 2. Google Calendar sync
+    try:
+        cal_creds = _load_app_config("calendar_credentials")
+        if cal_creds:
+            from utils.calendar import create_event
+            uid = create_event(
+                cal_creds["email"],
+                cal_creds["app_password"],
+                title,
+                description or "",
+                due_date,
+            )
+            if uid:
+                with get_db() as conn:
+                    conn.execute(
+                        "UPDATE reminders SET calendar_event_uid = ? WHERE id = ?",
+                        (uid, reminder_id),
+                    )
+    except Exception as e:
+        logger.warning("Reminder calendar sync failed for id=%s: %s", reminder_id, e)
 
 
 # --- Notes ---
@@ -108,6 +162,10 @@ def create_reminder(reminder: ReminderCreate):
         row = conn.execute("SELECT * FROM reminders WHERE id = ?", (reminder_id,)).fetchone()
 
     log_action("create_reminder", "reminder", entity_id=reminder_id, details=reminder.title)
+
+    # Fire-and-forget: email confirmation + calendar sync
+    _notify_reminder_created(reminder_id, reminder.title, reminder.description, reminder.due_date)
+
     return dict(row)
 
 

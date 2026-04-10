@@ -24,8 +24,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
         <meta name="theme-color" content="#388e3c" />
         <link rel="manifest" href="/manifest.json" />
-        <title>Sahaayak Seva</title>
-        <meta name="description" content="AI-powered platform for Anganwadi workers" />
+        <link rel="icon" href="/favicon.ico" sizes="48x48" />
+        <link rel="icon" href="/icons/logo-192.png" type="image/png" sizes="192x192" />
+        <link rel="apple-touch-icon" href="/icons/logo-180.png" />
+        <title>RHCF Seva</title>
+        <meta name="description" content="AI-powered platform for Community Health Workers" />
       </head>
       <body className="bg-gray-50 min-h-screen">
         <a href="#main-content" className="sr-only focus:not-sr-only focus:absolute focus:z-[100] focus:top-2 focus:left-2 focus:px-4 focus:py-2 focus:bg-seva-600 focus:text-white focus:rounded-lg focus:text-sm focus:font-medium">

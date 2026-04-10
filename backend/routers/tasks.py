@@ -1,6 +1,6 @@
 from fastapi import APIRouter, HTTPException
 from database import get_db
-from models import TaskCreate
+from models import TaskCreate, TaskUpdate
 from utils.audit import log_action
 from fastapi.responses import Response
 
@@ -31,25 +31,26 @@ def create_task(req: TaskCreate):
             (req.title, req.description or "", req.due_at.isoformat(), req.priority),
         )
         task_id = cur.lastrowid
-        log_action("create", "task", task_id, f"title={req.title}")
         row = conn.execute("SELECT * FROM tasks WHERE id = ?", (task_id,)).fetchone()
+    log_action("create", "task", task_id, f"title={req.title}")
     return dict(row)
 
 
 @router.put("/{task_id}")
-def update_task(task_id: int, req: dict):
-    allowed = {"title", "description", "due_at", "priority", "status"}
-    fields = {k: v for k, v in req.items() if k in allowed and v is not None}
+def update_task(task_id: int, req: TaskUpdate):
+    fields = {k: v for k, v in req.model_dump(exclude_none=True).items()}
     if not fields:
         raise HTTPException(400, "No valid fields to update")
+    if "due_at" in fields and fields["due_at"] is not None:
+        fields["due_at"] = fields["due_at"].isoformat()
     sets = ", ".join(f"{k} = ?" for k in fields)
     vals = list(fields.values()) + [task_id]
     with get_db() as conn:
         conn.execute(f"UPDATE tasks SET {sets}, updated_at = CURRENT_TIMESTAMP WHERE id = ?", vals)
-        log_action("update", "task", task_id)
         row = conn.execute("SELECT * FROM tasks WHERE id = ?", (task_id,)).fetchone()
     if not row:
         raise HTTPException(404, "Task not found")
+    log_action("update", "task", task_id)
     return dict(row)
 
 
@@ -62,8 +63,8 @@ def complete_task(task_id: int):
         )
         if cur.rowcount == 0:
             raise HTTPException(404, "Task not found")
-        log_action("complete", "task", task_id)
         row = conn.execute("SELECT * FROM tasks WHERE id = ?", (task_id,)).fetchone()
+    log_action("complete", "task", task_id)
     return dict(row)
 
 
@@ -73,7 +74,7 @@ def delete_task(task_id: int):
         cur = conn.execute("DELETE FROM tasks WHERE id = ?", (task_id,))
         if cur.rowcount == 0:
             raise HTTPException(404, "Task not found")
-        log_action("delete", "task", task_id)
+    log_action("delete", "task", task_id)
     return {"status": "deleted"}
 
 

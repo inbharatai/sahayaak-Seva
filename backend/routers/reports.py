@@ -1,4 +1,5 @@
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, date as date_type
+from collections import OrderedDict
 from typing import Optional
 from fastapi import APIRouter, HTTPException
 from fastapi import Query
@@ -6,8 +7,14 @@ from pydantic import BaseModel, Field
 from models import ReportCreate, ReportResponse, VisitCreate, VisitResponse
 from database import get_db
 from utils.audit import log_action
+from utils.ai import ai_complete, _sanitize_external
 
 router = APIRouter(prefix="/api/reports", tags=["Reports"])
+
+# Capped LRU cache for daily AI summaries — max 14 entries (2 weeks).
+# Uses OrderedDict so the oldest entry is always evicted first.
+_SUMMARY_CACHE_MAX = 14
+_daily_summary_cache: OrderedDict = OrderedDict()
 
 
 # --- Visits ---
@@ -28,12 +35,12 @@ def list_visits(
 def create_visit(visit: VisitCreate):
     with get_db() as conn:
         if visit.mother_id is not None:
-            mother_exists = conn.execute("SELECT 1 FROM mothers WHERE id = ?", (visit.mother_id,)).fetchone()
+            mother_exists = conn.execute("SELECT 1 FROM patients WHERE id = ?", (visit.mother_id,)).fetchone()
             if not mother_exists:
                 raise HTTPException(status_code=400, detail=f"mother_id {visit.mother_id} does not exist")
 
         if visit.child_id is not None:
-            child_exists = conn.execute("SELECT 1 FROM children WHERE id = ?", (visit.child_id,)).fetchone()
+            child_exists = conn.execute("SELECT 1 FROM patients WHERE id = ?", (visit.child_id,)).fetchone()
             if not child_exists:
                 raise HTTPException(status_code=400, detail=f"child_id {visit.child_id} does not exist")
 
@@ -46,7 +53,7 @@ def create_visit(visit: VisitCreate):
         # Update mother's last_visit if applicable
         if visit.mother_id:
             conn.execute(
-                "UPDATE mothers SET last_visit = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
+                "UPDATE patients SET last_visit = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
                 (str(visit.visit_date), visit.mother_id)
             )
 
@@ -85,12 +92,12 @@ def schedule_visit(req: ScheduleVisitRequest):
     with get_db() as conn:
         subject_name = ""
         if req.child_id:
-            row = conn.execute("SELECT name FROM children WHERE id = ?", (req.child_id,)).fetchone()
+            row = conn.execute("SELECT name FROM patients WHERE id = ?", (req.child_id,)).fetchone()
             if not row:
                 raise HTTPException(400, f"child_id {req.child_id} does not exist")
             subject_name = row["name"]
         if req.mother_id:
-            row = conn.execute("SELECT name FROM mothers WHERE id = ?", (req.mother_id,)).fetchone()
+            row = conn.execute("SELECT name FROM patients WHERE id = ?", (req.mother_id,)).fetchone()
             if not row:
                 raise HTTPException(400, f"mother_id {req.mother_id} does not exist")
             subject_name = subject_name or row["name"]
@@ -106,7 +113,7 @@ def schedule_visit(req: ScheduleVisitRequest):
         # Update mother's last_visit
         if req.mother_id:
             conn.execute(
-                "UPDATE mothers SET last_visit = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
+                "UPDATE patients SET last_visit = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
                 (req.visit_date, req.mother_id),
             )
 
@@ -136,6 +143,38 @@ def schedule_visit(req: ScheduleVisitRequest):
         visit_row = conn.execute("SELECT * FROM visits WHERE id = ?", (visit_id,)).fetchone()
 
     log_action("schedule_visit", "visit", entity_id=visit_id, details=f"{req.visit_type} - {subject_name}")
+
+    # Auto-push to Google Calendar if credentials are configured (non-blocking)
+    try:
+        import json as _json
+        with get_db() as conn:
+            cal_row = conn.execute(
+                "SELECT value FROM app_config WHERE key = 'calendar_credentials'"
+            ).fetchone()
+        if cal_row:
+            creds = _json.loads(cal_row["value"])
+            from utils.calendar import create_event
+            visit_label_cal = req.visit_type.replace("_", " ").title()
+            event_title = f"Visit: {visit_label_cal}" + (f" — {subject_name}" if subject_name else "")
+            event_desc = req.notes or f"{visit_label_cal} scheduled on {req.visit_date}"
+            try:
+                # Honour any time component in visit_date (ISO datetime) or default to 09:00
+                event_dt = datetime.fromisoformat(req.visit_date)
+            except ValueError:
+                try:
+                    from datetime import date as _date_cls
+                    event_dt = datetime.combine(
+                        _date_cls.fromisoformat(req.visit_date),
+                        datetime.min.time().replace(hour=9),
+                    )
+                except Exception:
+                    event_dt = datetime.utcnow()
+            create_event(creds["email"], creds["app_password"], event_title, event_desc, event_dt)
+            log_action("calendar_push_visit", "visit", entity_id=visit_id, details=event_title)
+    except Exception as e:
+        import logging as _logging
+        _logging.getLogger("sahaayak").warning("Calendar push failed for visit %s: %s", visit_id, e)
+
     return dict(visit_row)
 
 
@@ -193,8 +232,8 @@ def delete_report(report_id: int):
 @router.get("/dashboard/stats")
 def dashboard_stats():
     with get_db() as conn:
-        children = conn.execute("SELECT COUNT(*) as cnt FROM children").fetchone()["cnt"]
-        mothers = conn.execute("SELECT COUNT(*) as cnt FROM mothers").fetchone()["cnt"]
+        children = conn.execute("SELECT COUNT(*) as cnt FROM patients WHERE type = 'child'").fetchone()["cnt"]
+        mothers = conn.execute("SELECT COUNT(*) as cnt FROM patients WHERE type = 'mother'").fetchone()["cnt"]
         visits = conn.execute("SELECT COUNT(*) as cnt FROM visits").fetchone()["cnt"]
         reports = conn.execute("SELECT COUNT(*) as cnt FROM reports").fetchone()["cnt"]
         documents = conn.execute("SELECT COUNT(*) as cnt FROM documents").fetchone()["cnt"]
@@ -213,3 +252,140 @@ def dashboard_stats():
             "notes_count": notes,
             "recent_visits": [dict(v) for v in recent_visits]
         }
+
+
+# --- Daily AI Summary ---
+@router.get("/daily-summary")
+def daily_summary(
+    target_date: Optional[str] = Query(default=None),
+    force_refresh: bool = Query(default=False),
+):
+    """Generate an AI-powered summary of today's (or specified date's) field activity."""
+    import json as _json
+
+    day = target_date or date_type.today().isoformat()
+
+    # Return cached if available and not force-refreshing
+    if day in _daily_summary_cache and not force_refresh:
+        return _daily_summary_cache[day]
+
+    with get_db() as conn:
+        # Gather today's visits
+        visits = conn.execute(
+            "SELECT * FROM visits WHERE visit_date LIKE ? ORDER BY visit_date",
+            (f"{day}%",),
+        ).fetchall()
+
+        # Gather today's field survey responses
+        surveys = conn.execute(
+            "SELECT * FROM field_survey_responses WHERE date_time LIKE ? OR created_at LIKE ? ORDER BY created_at",
+            (f"{day}%", f"{day}%"),
+        ).fetchall()
+
+        # Gather today's reports (feedback, survey, prescription)
+        reports_today = conn.execute(
+            "SELECT * FROM reports WHERE report_date LIKE ? OR created_at LIKE ? ORDER BY created_at",
+            (f"{day}%", f"{day}%"),
+        ).fetchall()
+
+        # Aggregate stats
+        children_total = conn.execute("SELECT COUNT(*) as cnt FROM patients WHERE type = 'child'").fetchone()["cnt"]
+        mothers_total = conn.execute("SELECT COUNT(*) as cnt FROM patients WHERE type = 'mother'").fetchone()["cnt"]
+        high_risk = conn.execute("SELECT COUNT(*) as cnt FROM patients WHERE type = 'mother' AND risk_level = 'high'").fetchone()["cnt"]
+
+    visits_list = [dict(v) for v in visits]
+    surveys_list = [dict(s) for s in surveys]
+    reports_list = [dict(r) for r in reports_today]
+
+    # Build context for AI
+    context_parts = [f"Date: {day}", f"Total children tracked: {children_total}", f"Total mothers tracked: {mothers_total} (high-risk: {high_risk})"]
+
+    if visits_list:
+        context_parts.append(f"\n--- VISITS TODAY ({len(visits_list)}) ---")
+        for v in visits_list[:20]:
+            context_parts.append(f"  - {v.get('visit_type','?')} at {v.get('location','?')}: {(v.get('notes') or '')[:200]}")
+
+    if surveys_list:
+        context_parts.append(f"\n--- FIELD SURVEYS TODAY ({len(surveys_list)}) ---")
+        for s in surveys_list[:20]:
+            context_parts.append(f"  - Village: {s.get('village_name','?')}, Patient: {s.get('patient_name','?')}, Illness: {s.get('patient_illness','?')}, Treatment: {s.get('under_treatment','?')}")
+
+    if reports_list:
+        context_parts.append(f"\n--- REPORTS SAVED TODAY ({len(reports_list)}) ---")
+        for r in reports_list[:10]:
+            content_preview = (r.get("content") or "")[:300]
+            context_parts.append(f"  - [{r.get('report_type','?')}] {r.get('title','?')}: {content_preview}")
+
+    context_text = _sanitize_external("\n".join(context_parts), max_chars=8000)
+
+    # No data at all → return empty summary, don't waste an AI call
+    if not visits_list and not surveys_list and not reports_list:
+        result = {
+            "date": day,
+            "households_visited": 0,
+            "villages_covered": [],
+            "health_trends": [],
+            "sentiment_overview": None,
+            "high_priority_cases": [],
+            "impact_stories": [],
+            "recommended_followups": [],
+            "narrative": "No field activity recorded for this date.",
+            "generated": False,
+        }
+        return result
+
+    prompt = (
+        "You are an NGO field operations analyst for RHCF (Rural Health Care Foundation) in India.\n"
+        "Based on the following day's field activity data, generate a concise daily summary.\n\n"
+        f"{context_text}\n\n"
+        "Return ONLY valid JSON with these keys:\n"
+        "{\n"
+        '  "households_visited": <number>,\n'
+        '  "villages_covered": ["village1", "village2"],\n'
+        '  "health_trends": ["trend 1", "trend 2"],\n'
+        '  "sentiment_overview": "overall mood/reception from feedback if any",\n'
+        '  "high_priority_cases": ["case description 1"],\n'
+        '  "impact_stories": ["notable positive story or anecdote"],\n'
+        '  "recommended_followups": ["follow-up action 1"],\n'
+        '  "narrative": "<3-5 sentence executive summary of the day\'s fieldwork>"\n'
+        "}"
+    )
+
+    raw = ai_complete(prompt, system="You are a precise field operations analyst. Output only JSON.", temperature=0.2, max_tokens=2000)
+
+    # Parse AI response
+    import re as _re
+    cleaned = _re.sub(r"^```(?:json)?\s*", "", raw, flags=_re.MULTILINE)
+    cleaned = _re.sub(r"\s*```$", "", cleaned, flags=_re.MULTILINE).strip()
+    try:
+        parsed = _json.loads(cleaned)
+    except (_json.JSONDecodeError, ValueError):
+        parsed = {}
+
+    result = {
+        "date": day,
+        "households_visited": parsed.get("households_visited", len(surveys_list)),
+        "villages_covered": parsed.get("villages_covered", []),
+        "health_trends": parsed.get("health_trends", []),
+        "sentiment_overview": parsed.get("sentiment_overview"),
+        "high_priority_cases": parsed.get("high_priority_cases", []),
+        "impact_stories": parsed.get("impact_stories", []),
+        "recommended_followups": parsed.get("recommended_followups", []),
+        "narrative": parsed.get("narrative", "Summary generation completed."),
+        "stats": {
+            "visits": len(visits_list),
+            "surveys": len(surveys_list),
+            "reports": len(reports_list),
+            "children_total": children_total,
+            "mothers_total": mothers_total,
+            "high_risk_mothers": high_risk,
+        },
+        "generated": True,
+    }
+
+    # Cache for the day (LRU evict oldest when over limit)
+    _daily_summary_cache[day] = result
+    _daily_summary_cache.move_to_end(day)
+    while len(_daily_summary_cache) > _SUMMARY_CACHE_MAX:
+        _daily_summary_cache.popitem(last=False)
+    return result

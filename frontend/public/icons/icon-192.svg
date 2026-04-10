@@ -1,5 +1,23 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="192" height="192" viewBox="0 0 192 192">
-  <rect width="192" height="192" rx="32" fill="#388e3c"/>
-  <text x="96" y="110" font-family="Arial, sans-serif" font-size="72" fill="white" text-anchor="middle" font-weight="bold">SS</text>
-  <text x="96" y="150" font-family="Arial, sans-serif" font-size="20" fill="#c8e6c9" text-anchor="middle">Seva</text>
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" style="stop-color:#064e3b;stop-opacity:1" />
+      <stop offset="100%" style="stop-color:#059669;stop-opacity:1" />
+    </linearGradient>
+    <linearGradient id="hands" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" style="stop-color:#fbbf24;stop-opacity:1" />
+      <stop offset="100%" style="stop-color:#f59e0b;stop-opacity:1" />
+    </linearGradient>
+  </defs>
+  <rect width="192" height="192" rx="40" fill="url(#bg)"/>
+  <g transform="translate(96,82)" fill="url(#hands)">
+    <path d="M-4,8 C-4,-10 -18,-32 -18,-42 C-18,-48 -14,-52 -10,-52 C-6,-52 -4,-48 -4,-42 L-4,-30 C-4,-36 -8,-54 -8,-60 C-8,-66 -4,-70 0,-70 C4,-70 8,-66 8,-60 C8,-54 4,-36 4,-30 L4,-42 C4,-48 6,-52 10,-52 C14,-52 18,-48 18,-42 C18,-32 4,-10 4,8 Z" opacity="0.95"/>
+    <rect x="-16" y="10" width="32" height="6" rx="3" fill="#FF9933" opacity="0.9"/>
+    <rect x="-16" y="18" width="32" height="6" rx="3" fill="#1e40af" opacity="0.7"/>
+  </g>
+  <circle cx="96" cy="28" r="3" fill="#fde68a" opacity="0.8"/>
+  <circle cx="80" cy="36" r="2" fill="#fde68a" opacity="0.5"/>
+  <circle cx="112" cy="36" r="2" fill="#fde68a" opacity="0.5"/>
+  <text x="96" y="145" font-family="system-ui, -apple-system, sans-serif" font-size="22" fill="white" text-anchor="middle" font-weight="700" letter-spacing="2">RHCF</text>
+  <text x="96" y="167" font-family="system-ui, -apple-system, sans-serif" font-size="14" fill="#a7f3d0" text-anchor="middle" font-weight="600" letter-spacing="3">SEVA</text>
 </svg>

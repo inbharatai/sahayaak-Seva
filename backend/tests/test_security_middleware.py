@@ -16,11 +16,11 @@ def test_public_health_endpoint_accessible_without_key():
 
 def test_protected_endpoint_requires_api_key():
     client = TestClient(app)
-    response = client.get("/api/children/")
+    response = client.get("/api/patients/")
     assert response.status_code == 401
 
 
 def test_protected_endpoint_accepts_valid_api_key():
     client = TestClient(app)
-    response = client.get("/api/children/", headers={"x-api-key": "test-secret"})
+    response = client.get("/api/patients/", headers={"x-api-key": "test-secret"})
     assert response.status_code in (200, 422)

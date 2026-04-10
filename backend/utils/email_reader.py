@@ -105,9 +105,7 @@ def summarize_inbox(emails: list[dict], target_language: str = "en") -> dict:
     )
 
     lang_map = {
-        "en": "English", "hi": "Hindi", "bn": "Bengali", "ta": "Tamil",
-        "te": "Telugu", "mr": "Marathi", "gu": "Gujarati", "kn": "Kannada",
-        "ml": "Malayalam", "pa": "Punjabi", "as": "Assamese", "or": "Odia",
+        "en": "English", "hi": "Hindi", "bn": "Bengali",
     }
     lang_name = lang_map.get(target_language, "English")
 
@@ -187,9 +185,7 @@ def ai_compose_email(instruction: str, target_language: str = "en",
     from utils.ai import ai_complete, _sanitize_external
 
     lang_map = {
-        "en": "English", "hi": "Hindi", "bn": "Bengali", "ta": "Tamil",
-        "te": "Telugu", "mr": "Marathi", "gu": "Gujarati", "kn": "Kannada",
-        "ml": "Malayalam", "pa": "Punjabi", "as": "Assamese", "or": "Odia",
+        "en": "English", "hi": "Hindi", "bn": "Bengali",
     }
     lang_name = lang_map.get(target_language, "English")
     sanitized_instruction = _sanitize_external(instruction, max_chars=2000)
@@ -217,7 +213,7 @@ def ai_compose_email(instruction: str, target_language: str = "en",
         )
 
     system = (
-        "You are an email writing assistant for Anganwadi workers in India. "
+        "You are an email writing assistant for Community Health Workers in India. "
         "Write clear, professional, culturally appropriate emails. "
         "Always respond with ONLY valid JSON: {\"subject\": \"...\", \"body\": \"...\"}"
     )

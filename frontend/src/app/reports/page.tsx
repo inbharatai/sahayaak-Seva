@@ -25,7 +25,7 @@ export default function ReportsPage() {
   const [noteForm, setNoteForm] = useState({ title: '', content: '', category: 'general', tags: '' });
   // Reminder form
   const [reminderForm, setReminderForm] = useState({ title: '', description: '', due_date: '', category: 'general' });
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
 
   useEffect(() => { loadAll(); }, []);
 
@@ -51,7 +51,7 @@ export default function ReportsPage() {
       });
       setVisitForm({ visit_type: 'home_visit', mother_id: '', child_id: '', visit_date: '', notes: '', worker_name: '', location: '' });
       setShowForm(false); loadAll();
-    } catch (e: unknown) { alert(e instanceof Error ? e.message : 'Failed to save visit'); }
+    } catch (e: unknown) { alert(e instanceof Error ? e.message : t('errors.failed_to_save_visit')); }
   }
 
   async function submitReport(e: React.FormEvent) {
@@ -65,7 +65,7 @@ export default function ReportsPage() {
       });
       setReportForm({ report_type: 'daily', title: '', content: '', children_count: '0', mothers_count: '0', visits_count: '0', worker_name: '', report_date: '' });
       setShowForm(false); loadAll();
-    } catch (e: unknown) { alert(e instanceof Error ? e.message : 'Failed to save report'); }
+    } catch (e: unknown) { alert(e instanceof Error ? e.message : t('errors.failed_to_save_report')); }
   }
 
   async function submitNote(e: React.FormEvent) {
@@ -74,7 +74,7 @@ export default function ReportsPage() {
       await notesAPI.create(noteForm);
       setNoteForm({ title: '', content: '', category: 'general', tags: '' });
       setShowForm(false); loadAll();
-    } catch (e: unknown) { alert(e instanceof Error ? e.message : 'Failed to save note'); }
+    } catch (e: unknown) { alert(e instanceof Error ? e.message : t('errors.failed_to_save_note')); }
   }
 
   async function submitReminder(e: React.FormEvent) {
@@ -83,7 +83,7 @@ export default function ReportsPage() {
       await notesAPI.createReminder({ ...reminderForm, due_date: new Date(reminderForm.due_date).toISOString() });
       setReminderForm({ title: '', description: '', due_date: '', category: 'general' });
       setShowForm(false); loadAll();
-    } catch (e: unknown) { alert(e instanceof Error ? e.message : 'Failed to save reminder'); }
+    } catch (e: unknown) { alert(e instanceof Error ? e.message : t('errors.failed_to_save_reminder')); }
   }
 
   async function completeReminder(id: number) {
@@ -111,25 +111,25 @@ export default function ReportsPage() {
     }
   }
 
-  function exportReportPdf(report: Report) {
-    exportTextToPdf(report.title, report.title, [
+  async function exportReportPdf(report: Report) {
+    await exportTextToPdf(report.title, report.title, [
       { heading: 'Summary', body: `${report.report_date} | ${report.visits_count} visits | ${report.children_count} children | ${report.mothers_count} mothers` },
       { heading: 'Content', body: report.content || 'No report content provided.' },
-    ]);
+    ], locale);
   }
 
-  function exportNotePdf(note: Note) {
-    exportTextToPdf(note.title, note.title, [
+  async function exportNotePdf(note: Note) {
+    await exportTextToPdf(note.title, note.title, [
       { heading: 'Category', body: note.category || 'general' },
       { heading: 'Content', body: note.content },
-    ]);
+    ], locale);
   }
 
-  function exportReminderPdf(reminder: Reminder) {
-    exportTextToPdf(reminder.title, reminder.title, [
+  async function exportReminderPdf(reminder: Reminder) {
+    await exportTextToPdf(reminder.title, reminder.title, [
       { heading: 'Due Date', body: new Date(reminder.due_date).toLocaleString() },
       { heading: 'Description', body: reminder.description || 'No description provided.' },
-    ]);
+    ], locale);
   }
 
   const tabs = [

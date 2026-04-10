@@ -3,7 +3,6 @@
 import { useState, useRef, useCallback, useEffect } from 'react';
 import { voiceAPI } from '@/lib/api';
 import { useTranslation } from '@/lib/i18n';
-import SpeakButton from '@/components/SpeakButton';
 import type { ConversationResult } from '@/lib/types';
 
 interface ConversationRecorderProps {
@@ -167,7 +166,6 @@ export default function ConversationRecorder({
               </span>
             </div>
             <div className="flex items-center gap-2">
-              <SpeakButton text={result.summary} lang={locale} />
               <button
                 onClick={() => { setResult(null); setError(''); }}
                 className="text-xs text-emerald-700 hover:underline"

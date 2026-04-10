@@ -3,15 +3,15 @@
 <br/>
 
 <!-- Hero Banner -->
-<a href="https://github.com/inbharatai/SahaayakSeva">
-<img src="docs/images/banner.svg" alt="Sahaayak Seva Banner" width="100%"/>
+<a href="https://github.com/inbharatai/RHCF-Seva">
+<img src="docs/images/banner.svg" alt="RHCF Seva Banner" width="100%"/>
 </a>
 
 <br/><br/>
 
 <!-- Animated Typing SVG -->
-<a href="https://github.com/inbharatai/SahaayakSeva">
-<img src="https://readme-typing-svg.demolab.com?font=Fira+Code&weight=600&size=22&pause=1000&color=059669&center=true&vCenter=true&repeat=true&width=1000&height=50&lines=AI+Field+Assistant+for+India's+1.4+Million+Anganwadi+Workers" alt="Typing SVG" />
+<a href="https://github.com/inbharatai/RHCF-Seva">
+<img src="https://readme-typing-svg.demolab.com?font=Fira+Code&weight=600&size=22&pause=1000&color=059669&center=true&vCenter=true&repeat=true&width=1000&height=50&lines=AI+Field+Assistant+for+India's+1.4+Million+Community+Health+Workers" alt="Typing SVG" />
 </a>
 
 <br/><br/>
@@ -23,7 +23,7 @@
 
 <!-- Badge Row 1 -->
 [![Private](https://img.shields.io/badge/Private_Enterprise_Repo-FF0000?style=for-the-badge&logo=github&logoColor=white)]()
-[![Version](https://img.shields.io/badge/v3.0.0-059669?style=for-the-badge&label=version)](https://github.com/inbharatai/SahaayakSeva/releases)
+[![Version](https://img.shields.io/badge/v3.1.0-059669?style=for-the-badge&label=version)](https://github.com/inbharatai/RHCF-Seva/releases)
 [![Build](https://img.shields.io/badge/passing-047857?style=for-the-badge&logo=github-actions&logoColor=white&label=build)]()
 [![License](https://img.shields.io/badge/MIT-000080?style=for-the-badge&label=license)](LICENSE)
 
@@ -41,6 +41,8 @@
 ![SQLite](https://img.shields.io/badge/SQLite-003B57?style=flat-square&logo=sqlite&logoColor=white)
 ![Tailwind](https://img.shields.io/badge/Tailwind_CSS-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white)
 ![Supabase](https://img.shields.io/badge/Supabase-3FCF8E?style=flat-square&logo=supabase&logoColor=white)
+![APScheduler](https://img.shields.io/badge/APScheduler-FF6B35?style=flat-square)
+![CalDAV](https://img.shields.io/badge/CalDAV-4285F4?style=flat-square&logo=googlecalendar&logoColor=white)
 
 <br/>
 
@@ -55,9 +57,9 @@
 
 <br/>
 
-## What is Sahaayak Seva?
+## What is RHCF Seva?
 
-**Sahaayak Seva** (&#2360;&#2361;&#2366;&#2351;&#2325; &#2360;&#2375;&#2357;&#2366; -- *"Helpful Service"* in Hindi) is an AI-powered field assistant designed for **India's 1.4 million Anganwadi workers**. It combines child growth monitoring, maternal health tracking, AI chat, voice I/O, GPT-4o Vision document scanning, visual health screening, government scheme lookup, nutrition guidance, and multilingual news -- built for low-bandwidth, high-impact environments across **13 Indian languages**.
+**RHCF Seva** (&#2360;&#2361;&#2366;&#2351;&#2325; &#2360;&#2375;&#2357;&#2366; -- *"Helpful Service"* in Hindi) is an AI-powered field assistant designed for **India's 1.4 million Community Health Workers**. It combines child growth monitoring, maternal health tracking, AI chat, voice I/O, GPT-4o Vision document scanning, visual health screening, government scheme lookup, nutrition guidance, and multilingual news -- built for low-bandwidth, high-impact environments across **13 Indian languages**.
 
 <div align="center">
 
@@ -80,14 +82,14 @@
 
 <div align="center">
 
-<img src="docs/images/features.svg" alt="Sahaayak Seva Features" width="100%"/>
+<img src="docs/images/features.svg" alt="RHCF Seva Features" width="100%"/>
 
 </div>
 
 <br/>
 
 <details>
-<summary><b>Full Feature List -- 14 capabilities (click to expand)</b></summary>
+<summary><b>Full Feature List -- 16 capabilities (click to expand)</b></summary>
 
 <br/>
 
@@ -104,6 +106,8 @@
 | **Voice I/O** | Speech-to-text and text-to-speech for hands-free operation | Sarvam Bulbul v3 (TTS), Saaras v3 (STT) with gTTS/VOSK fallback; Read Aloud on chat |
 | **Translation** | Full UI and content translation across 13 Indian languages | Sarvam Mayura v1 (primary), OpenAI fallback; three modes: literal, natural, formal |
 | **Notes and Reminders** | Field notes with browser notifications and iCalendar export | Searchable, shareable, auto-generated for high-risk screenings |
+| **Google Calendar Sync** | Auto-push reminders to Google Calendar via CalDAV | Uses Gmail App Password -- no OAuth required; syncs on reminder creation |
+| **Smart Notifications** | Email + web push alerts when reminders are due | APScheduler polls every minute; email confirmation on creation + due-date alerts |
 | **Reports and Visits** | Log field visits, generate reports, view dashboard statistics | Aggregate views for supervisors and auditors |
 | **Offline Support** | PWA with service worker and request queuing | Works without internet; syncs when connection returns |
 | **WhatsApp Sharing** | Share notes, reports, and scanned documents | Native share sheet integration and WhatsApp click-to-chat |
@@ -122,10 +126,10 @@
 
 <table>
 <tr>
-<td align="center"><h3>57+</h3><sub>API Endpoints</sub></td>
+<td align="center"><h3>62+</h3><sub>API Endpoints</sub></td>
 <td align="center"><h3>13</h3><sub>Languages</sub></td>
-<td align="center"><h3>11</h3><sub>Routers</sub></td>
-<td align="center"><h3>12</h3><sub>App Pages</sub></td>
+<td align="center"><h3>16</h3><sub>Routers</sub></td>
+<td align="center"><h3>14</h3><sub>App Pages</sub></td>
 <td align="center"><h3>10</h3><sub>Security Layers</sub></td>
 <td align="center"><h3>6</h3><sub>Gov Schemes</sub></td>
 </tr>
@@ -133,7 +137,7 @@
 
 <br/>
 
-**v3.0 Released** &nbsp;&middot;&nbsp; **Sarvam AI Speech & Translation** &nbsp;&middot;&nbsp; **GPT-4o Vision OCR** &nbsp;&middot;&nbsp; **Visual Health Screening** &nbsp;&middot;&nbsp; **13 Indian Languages** &nbsp;&middot;&nbsp; **WHO Growth Standards**
+**v3.1 Released** &nbsp;&middot;&nbsp; **Google Calendar Sync (CalDAV)** &nbsp;&middot;&nbsp; **Smart Email + Push Notifications** &nbsp;&middot;&nbsp; **APScheduler Due-Date Engine** &nbsp;&middot;&nbsp; **13 Indian Languages** &nbsp;&middot;&nbsp; **WHO Growth Standards**
 
 </div>
 
@@ -148,7 +152,7 @@
 <div align="center">
 
 ### Landing Page
-<img src="docs/images/landing-page.png" alt="Sahaayak Seva Landing Page" width="100%"/>
+<img src="docs/images/landing-page.png" alt="RHCF Seva Landing Page" width="100%"/>
 
 <br/>
 
@@ -188,7 +192,18 @@
 
 <br/>
 
-## What's New in v3.0
+## What's New in v3.1
+
+| Upgrade | Before | After |
+|:--------|:-------|:------|
+| **Google Calendar Sync** | Manual iCal export only | **Auto CalDAV sync** -- reminders push to Google Calendar on creation, no OAuth |
+| **Due-Date Notifications** | Browser notifications only | **Email + Web Push** -- APScheduler polls every minute, sends email and push when due |
+| **Reminder Creation Alerts** | Silent creation | **Instant email confirmation** when a reminder is created |
+| **Calendar Settings UI** | Not available | **Settings page card** -- connect/disconnect Google Calendar with Gmail App Password |
+| **Notification Architecture** | Client-side only | **Server-side APScheduler** with graceful degradation if not installed |
+
+<details>
+<summary><b>v3.0 Changes (click to expand)</b></summary>
 
 | Upgrade | Before | After |
 |:--------|:-------|:------|
@@ -199,6 +214,8 @@
 | **Fallback Chain** | OpenAI or nothing | **Graceful** -- Sarvam → gTTS/VOSK/OpenAI fallback on every path |
 | **Landing Page** | No technology branding | **Sarvam AI technology partner section** with capability cards |
 | **Latency** | Global API roundtrip | **India-optimized** -- Sarvam APIs serve from Indian infrastructure |
+
+</details>
 
 <details>
 <summary><b>v2.0 Changes (click to expand)</b></summary>
@@ -241,6 +258,8 @@
 | **AI via `utils/ai.py` + `utils/sarvam.py`** | All AI calls go through dedicated modules -- routers never import AI clients directly |
 | **Sarvam AI for Speech & Translation** | India-first TTS (Bulbul v3), STT (Saaras v3), Translation (Mayura v1) with graceful fallbacks |
 | **GPT-4o Vision as sole OCR** | Reads all Indian scripts, handwritten text, and degraded documents |
+| **CalDAV for Calendar** | Google Calendar sync uses Gmail App Password via CalDAV -- no OAuth complexity |
+| **APScheduler for Notifications** | Background scheduler polls reminders every minute for email + push delivery |
 | **WHO Growth Engine** | Built-in weight-for-age classification using official WHO reference data |
 | **Parameterized Queries** | All SQL uses parameterized inputs -- no string interpolation, ever |
 | **Magic-Byte Validation** | File uploads validated by content bytes, not client-reported MIME headers |
@@ -253,7 +272,7 @@
 <br/>
 
 ```
-SahaayakSeva/
+RHCF-Seva/
 |
 +-- backend/
 |   +-- main.py                    # FastAPI app, CORS, security middleware, rate limiting
@@ -264,7 +283,7 @@ SahaayakSeva/
 |   |   +-- chat.py                # AI chat + memory management
 |   |   +-- children.py            # Child CRUD + growth + visual screening
 |   |   +-- mothers.py             # Mother CRUD + risk + visual screening
-|   |   +-- notes.py               # Notes + reminders + iCal export
+|   |   +-- notes.py               # Notes + reminders + iCal export + calendar sync
 |   |   +-- nutrition.py           # AI nutrition advice + guides
 |   |   +-- schemes.py             # Government scheme lookup + web search
 |   |   +-- reports.py             # Visits + reports + dashboard stats
@@ -272,11 +291,19 @@ SahaayakSeva/
 |   |   +-- translation.py         # Multilingual translation
 |   |   +-- voice.py               # STT + TTS + voice Q&A
 |   |   +-- news.py                # Multilingual news feed
+|   |   +-- calendar.py            # Google Calendar CalDAV sync
+|   |   +-- email.py               # Gmail IMAP/SMTP integration
+|   |   +-- push.py                # Web push notifications (VAPID)
+|   |   +-- alerts.py              # Pending alerts aggregator
+|   |   +-- tasks.py               # Task management
 |   +-- utils/
 |       +-- ai.py                  # OpenAI client, GPT-4o Vision, health screening, preprocessing
 |       +-- sarvam.py              # Sarvam AI: Bulbul TTS, Saaras STT, Mayura Translation
+|       +-- calendar.py            # CalDAV utility (Google Calendar via Gmail App Password)
 |       +-- growth.py              # WHO growth classification logic
 |       +-- audit.py               # Action audit logging
+|       +-- email_reader.py        # Gmail IMAP read + SMTP send
+|       +-- push.py                # Web push broadcast utility
 |       +-- news_router.py         # News scoring, caching, fallback
 |
 +-- frontend/
@@ -334,8 +361,8 @@ SahaayakSeva/
 
 **macOS / Linux**
 ```bash
-git clone https://github.com/inbharatai/SahaayakSeva.git
-cd SahaayakSeva
+git clone https://github.com/inbharatai/RHCF-Seva.git
+cd RHCF-Seva
 chmod +x setup.sh && ./setup.sh
 ```
 
@@ -344,8 +371,8 @@ chmod +x setup.sh && ./setup.sh
 
 **Windows (PowerShell)**
 ```powershell
-git clone https://github.com/inbharatai/SahaayakSeva.git
-cd SahaayakSeva
+git clone https://github.com/inbharatai/RHCF-Seva.git
+cd RHCF-Seva
 .\setup.ps1
 ```
 
@@ -360,7 +387,7 @@ cd SahaayakSeva
 
 ```bash
 # 1. Clone
-git clone https://github.com/inbharatai/SahaayakSeva.git && cd SahaayakSeva
+git clone https://github.com/inbharatai/RHCF-Seva.git && cd RHCF-Seva
 
 # 2. Backend
 cd backend
@@ -370,7 +397,7 @@ cp .env.example .env                                      # then add your OPENAI
 
 # 3. Frontend (new terminal)
 cd frontend && npm install
-cp .env.local.example .env.local                          # set NEXT_PUBLIC_API_URL=http://localhost:8001
+cp .env.local.example .env.local                          # set NEXT_PUBLIC_API_URL=http://localhost:8005
 ```
 
 </details>
@@ -390,8 +417,8 @@ cd frontend && npm run dev
 | | URL | Description |
 |---|---|---|
 | Frontend | [`http://localhost:3006`](http://localhost:3006) | **Application** |
-| Swagger | [`http://localhost:8001/docs`](http://localhost:8001/docs) | **Interactive API Docs** |
-| Health | [`http://localhost:8001/api/health`](http://localhost:8001/api/health) | **Health Check** |
+| Swagger | [`http://localhost:8005/docs`](http://localhost:8005/docs) | **Interactive API Docs** |
+| Health | [`http://localhost:8005/api/health`](http://localhost:8005/api/health) | **Health Check** |
 
 </div>
 
@@ -456,6 +483,8 @@ Point the camera at a child or mother -- GPT-4o Vision analyzes the photo for vi
 ![FastAPI](https://img.shields.io/badge/FastAPI-009688?style=for-the-badge&logo=fastapi&logoColor=white)
 ![SQLite](https://img.shields.io/badge/SQLite_(WAL)-003B57?style=for-the-badge&logo=sqlite&logoColor=white)
 ![Pydantic](https://img.shields.io/badge/Pydantic_v2-E92063?style=for-the-badge&logo=pydantic&logoColor=white)
+![APScheduler](https://img.shields.io/badge/APScheduler-FF6B35?style=for-the-badge)
+![CalDAV](https://img.shields.io/badge/CalDAV_(Google_Calendar)-4285F4?style=for-the-badge&logo=googlecalendar&logoColor=white)
 
 ### AI, Speech & Vision
 ![Sarvam AI](https://img.shields.io/badge/Sarvam_AI-FF9933?style=for-the-badge&logoColor=white)
@@ -514,10 +543,10 @@ Point the camera at a child or mother -- GPT-4o Vision analyzes the photo for vi
 ## API Reference
 
 > [!NOTE]
-> Full interactive API docs at [`/docs`](http://localhost:8001/docs) (Swagger UI) when running locally. The backend exposes **57 REST endpoints** across **11 routers**.
+> Full interactive API docs at [`/docs`](http://localhost:8005/docs) (Swagger UI) when running locally. The backend exposes **62 REST endpoints** across **16 routers**.
 
 <details>
-<summary><b>Complete API -- 11 Domains (click to expand)</b></summary>
+<summary><b>Complete API -- 16 Domains (click to expand)</b></summary>
 
 <br/>
 
@@ -534,6 +563,11 @@ Point the camera at a child or mother -- GPT-4o Vision analyzes the photo for vi
 | **Voice** | `POST /api/voice/transcribe` &middot; `POST .../speak` &middot; `POST .../ask` | Sarvam Saaras STT, Bulbul TTS, voice Q&A |
 | **Translation** | `POST /api/translation/` &middot; `GET .../languages` | Sarvam Mayura translation (12 languages) |
 | **News** | `GET /api/news/feed` &middot; `GET .../categories` | State-wise multilingual news feed |
+| **Calendar** | `GET/POST/DELETE /api/calendar/credentials` &middot; `GET/POST/DELETE /api/calendar/events` | Google Calendar sync via CalDAV |
+| **Email** | `GET/POST/DELETE /api/email/credentials` &middot; `GET /api/email/inbox` &middot; `POST /api/email/send` | Gmail IMAP/SMTP integration |
+| **Push** | `POST /api/push/subscribe` &middot; `DELETE /api/push/subscribe` | Web push notifications (VAPID) |
+| **Alerts** | `GET /api/alerts/pending` | Aggregated pending alerts |
+| **Tasks** | `GET/POST/PUT/DELETE /api/tasks/` | Task management |
 
 **Auth:** Routes require API key via `x-api-key` header when `SAHAAYAK_REQUIRE_API_KEY=true`. Health and root endpoints are always public.
 
@@ -648,7 +682,7 @@ The persistent disk stores your SQLite database and uploaded documents -- they s
 
 | Variable | Required | Purpose |
 |:---------|:--------:|:--------|
-| `NEXT_PUBLIC_API_URL` | Yes | Backend URL (default: `http://localhost:8001`) |
+| `NEXT_PUBLIC_API_URL` | Yes | Backend URL (default: `http://localhost:8005`) |
 | `NEXT_PUBLIC_API_KEY` | Prod | Must match `SAHAAYAK_API_KEY` on backend |
 | `NEXT_PUBLIC_ALLOW_DEMO_MODE` | No | `true` = skip auth when Supabase is unconfigured |
 | `NEXT_PUBLIC_SUPABASE_URL` | No | Supabase project URL |
@@ -702,17 +736,17 @@ This project is licensed under the **MIT License** -- see the [LICENSE](LICENSE)
 
 <br/>
 
-<img src="frontend/public/icons/icon-192.svg" alt="Sahaayak Seva" width="48"/>
+<img src="frontend/public/icons/logo-192.png" alt="RHCF Seva" width="48"/>
 
 <br/>
 
 **Built with love for Bharat by [InBharat AI](https://github.com/inbharatai)**
 
-*Empowering India's 1.4 million Anganwadi workers with AI in their own language*
+*Empowering India's 1.4 million Community Health Workers with AI in their own language*
 
 <br/>
 
-[![Star this repo](https://img.shields.io/github/stars/inbharatai/SahaayakSeva?style=for-the-badge&logo=github&label=Star%20SahaayakSeva&color=059669)](https://github.com/inbharatai/SahaayakSeva)
+[![Star this repo](https://img.shields.io/github/stars/inbharatai/RHCF-Seva?style=for-the-badge&logo=github&label=Star%20RHCF-Seva&color=059669)](https://github.com/inbharatai/RHCF-Seva)
 
 <br/>
 
@@ -727,7 +761,7 @@ This project is licensed under the **MIT License** -- see the [LICENSE](LICENSE)
 ![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=flat-square&logo=typescript&logoColor=white)
 ![Tailwind](https://img.shields.io/badge/Tailwind-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white)
 
-<sub>If Sahaayak Seva helped you, give it a star -- it means the world to us!</sub>
+<sub>If RHCF Seva helped you, give it a star -- it means the world to us!</sub>
 
 <br/>
 
@@ -736,3 +770,4 @@ This project is licensed under the **MIT License** -- see the [LICENSE](LICENSE)
 </div>
 
 <img src="https://capsule-render.vercel.app/api?type=waving&color=gradient&customColorList=12,20,28&height=100&section=footer" width="100%"/>
+

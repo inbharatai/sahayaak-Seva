@@ -2,8 +2,9 @@
 import os
 import sys
 
-os.environ.setdefault("SAHAAYAK_REQUIRE_API_KEY", "true")
-os.environ.setdefault("SAHAAYAK_API_KEY", "test-secret")
+os.environ["SAHAAYAK_REQUIRE_API_KEY"] = "true"
+os.environ["SAHAAYAK_API_KEY"] = "test-secret"
+os.environ["SAHAAYAK_RATE_LIMIT_MAX_REQUESTS"] = "5000"
 
 sys.path.insert(0, os.path.dirname(__file__))
 
