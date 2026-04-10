@@ -77,10 +77,12 @@ def create_patient(patient: PatientCreate):
         )
         patient_id = cursor.lastrowid
 
-        # Auto-create registration visit
+        # Auto-create registration visit — set the appropriate FK so visit history is linked
+        _reg_mother_id = patient_id if patient.type == "mother" else None
+        _reg_child_id = patient_id if patient.type == "child" else None
         conn.execute(
-            "INSERT INTO visits (visit_type, visit_date, notes, worker_name) VALUES (?, ?, ?, ?)",
-            ("registration", today_str, f"Patient registered: {patient.name} ({patient.type})", ""),
+            "INSERT INTO visits (visit_type, mother_id, child_id, visit_date, notes, worker_name) VALUES (?, ?, ?, ?, ?, ?)",
+            ("registration", _reg_mother_id, _reg_child_id, today_str, f"Patient registered: {patient.name} ({patient.type})", ""),
         )
 
         # Type-specific reminders
@@ -255,9 +257,22 @@ def update_patient(patient_id: int, patient: PatientCreate):
 @router.delete("/{patient_id}")
 def delete_patient(patient_id: int):
     with get_db() as conn:
-        existing = conn.execute("SELECT id FROM patients WHERE id = ?", (patient_id,)).fetchone()
+        existing = conn.execute("SELECT id, name FROM patients WHERE id = ?", (patient_id,)).fetchone()
         if not existing:
             raise HTTPException(status_code=404, detail="Patient not found")
+        patient_name = existing["name"]
+        # Delete reminders created for this patient (exact title patterns used at creation / visual screening)
+        for _title in (
+            f"Follow-up: {patient_name}",
+            f"URGENT nutrition: {patient_name}",
+            f"URGENT high-risk: {patient_name}",
+            f"Pre-delivery: {patient_name}",
+            f"URGENT follow-up: {patient_name}",
+        ):
+            conn.execute("DELETE FROM reminders WHERE title = ? AND is_completed = 0", (_title,))
+        # Unlink visits (FK is ON DELETE SET NULL, but explicit cleanup avoids orphaned nulls)
+        conn.execute("UPDATE visits SET mother_id = NULL WHERE mother_id = ?", (patient_id,))
+        conn.execute("UPDATE visits SET child_id = NULL WHERE child_id = ?", (patient_id,))
         conn.execute("DELETE FROM prescriptions WHERE patient_id = ?", (patient_id,))
         conn.execute("DELETE FROM patients WHERE id = ?", (patient_id,))
     log_action("delete_patient", "patient", entity_id=patient_id)
