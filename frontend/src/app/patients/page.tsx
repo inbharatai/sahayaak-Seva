@@ -42,6 +42,8 @@ export default function PatientsPage() {
   const [scheduleType, setScheduleType] = useState('health_checkup');
   const [scheduleNotes, setScheduleNotes] = useState('');
   const [scheduling, setScheduling] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [toast, setToast] = useState<{ type: 'error' | 'success'; message: string } | null>(null);
 
   // Patient detail expansion
   const [expandedPatientId, setExpandedPatientId] = useState<number | null>(null);
@@ -102,6 +104,8 @@ export default function PatientsPage() {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (submitting) return;
+    setSubmitting(true);
     const payload = {
       type: form.type,
       name: form.name,
@@ -124,8 +128,9 @@ export default function PatientsPage() {
 
     if (!isOnline()) {
       addToOfflineQueue('/api/patients/', 'POST', payload);
-      alert(t('common.offline_saved'));
+      setToast({ type: 'success', message: t('common.offline_saved') });
       resetForm();
+      setSubmitting(false);
       return;
     }
 
@@ -139,7 +144,9 @@ export default function PatientsPage() {
       loadPatients();
       loadStats();
     } catch (e: unknown) {
-      alert(e instanceof Error ? e.message : t('errors.failed_to_save'));
+      setToast({ type: 'error', message: e instanceof Error ? e.message : t('errors.failed_to_save') });
+    } finally {
+      setSubmitting(false);
     }
   }
 
@@ -153,7 +160,7 @@ export default function PatientsPage() {
         gender: form.gender,
       });
       setGrowthResult(result);
-    } catch { alert(t('errors.growth_assessment_failed')); }
+    } catch { setToast({ type: 'error', message: t('errors.growth_assessment_failed') }); }
   }
 
   function editPatient(p: Patient) {
@@ -204,7 +211,7 @@ export default function PatientsPage() {
       setScreeningById(prev => ({ ...prev, [patient.id]: response.result || {} }));
       loadPatients();
     } catch (e: unknown) {
-      alert(e instanceof Error ? e.message : t('common.visual_screening_failed'));
+      setToast({ type: 'error', message: e instanceof Error ? e.message : t('common.visual_screening_failed') });
     } finally {
       setScreeningLoadingId(null);
     }
@@ -223,7 +230,7 @@ export default function PatientsPage() {
       setScheduleDate('');
       setScheduleNotes('');
     } catch (err: unknown) {
-      alert(err instanceof Error ? err.message : 'Failed to schedule');
+      setToast({ type: 'error', message: err instanceof Error ? err.message : 'Failed to schedule' });
     }
     setScheduling(false);
   }
@@ -250,6 +257,12 @@ export default function PatientsPage() {
 
   return (
     <div className="max-w-6xl mx-auto space-y-6">
+      {toast && (
+        <div className={`flex items-start gap-3 px-4 py-3 rounded-lg text-sm font-medium ${toast.type === 'error' ? 'bg-red-50 text-red-700 border border-red-200' : 'bg-green-50 text-green-700 border border-green-200'}`}>
+          <span className="flex-1">{toast.message}</span>
+          <button onClick={() => setToast(null)} className="text-lg leading-none opacity-60 hover:opacity-100">&times;</button>
+        </div>
+      )}
       <MedicalDisclaimer />
 
       {/* AI Screening Banner */}
@@ -446,8 +459,8 @@ export default function PatientsPage() {
           </div>
 
           <div className="flex gap-2 flex-wrap">
-            <button type="submit" className="px-4 py-2 bg-seva-500 text-white rounded-lg text-sm font-medium hover:bg-seva-600">
-              {editId ? t('common.update') : (t('patients.register_btn') || 'Register')}
+            <button type="submit" disabled={submitting} className="px-4 py-2 bg-seva-500 text-white rounded-lg text-sm font-medium hover:bg-seva-600 disabled:opacity-60 disabled:cursor-not-allowed">
+              {submitting ? '…' : (editId ? t('common.update') : (t('patients.register_btn') || 'Register'))}
             </button>
             {form.type === 'child' && (
               <button type="button" onClick={assessGrowth}

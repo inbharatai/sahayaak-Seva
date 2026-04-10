@@ -128,12 +128,23 @@ def update_mother(mother_id: int, mother: MotherCreate):
 @router.delete("/{mother_id}")
 def delete_mother(mother_id: int):
     with get_db() as conn:
-        existing = conn.execute("SELECT id FROM mothers WHERE id = ?", (mother_id,)).fetchone()
+        existing = conn.execute("SELECT id, name FROM mothers WHERE id = ?", (mother_id,)).fetchone()
         if not existing:
             raise HTTPException(status_code=404, detail="Mother not found")
+        mother_name = existing["name"]
         # Delete dependent records to avoid FK constraint failures
         conn.execute("DELETE FROM visits WHERE mother_id = ?", (mother_id,))
-        conn.execute("DELETE FROM reminders WHERE title LIKE ?", (f"%mother #{mother_id}%",))
+        # Delete reminders created for this mother (matched by the exact title patterns used at creation)
+        for pattern in (
+            f"Follow-up visit: {mother_name}",
+            f"URGENT high-risk follow-up: {mother_name}",
+            f"Pre-delivery preparation: {mother_name}",
+            f"URGENT follow-up: {mother_name}",
+        ):
+            conn.execute(
+                "DELETE FROM reminders WHERE title = ? AND is_completed = 0",
+                (pattern,),
+            )
         conn.execute("DELETE FROM mothers WHERE id = ?", (mother_id,))
     log_action("delete_mother", "mother", entity_id=mother_id)
     return {"status": "deleted"}

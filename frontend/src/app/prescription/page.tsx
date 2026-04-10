@@ -125,24 +125,24 @@ export default function PrescriptionPage() {
 
   function updateMed(index: number, field: keyof PrescriptionMedication, value: string) {
     if (!draft) return;
-    const meds = [...draft.medications];
+    const meds = [...(draft.medications ?? [])];
     meds[index] = { ...meds[index], [field]: value };
     setDraft({ ...draft, medications: meds });
   }
 
   function addMed() {
     if (!draft) return;
-    setDraft({ ...draft, medications: [...draft.medications, { ...EMPTY_MED }] });
+    setDraft({ ...draft, medications: [...(draft.medications ?? []), { ...EMPTY_MED }] });
   }
 
   function removeMed(index: number) {
     if (!draft) return;
-    setDraft({ ...draft, medications: draft.medications.filter((_, i) => i !== index) });
+    setDraft({ ...draft, medications: (draft.medications ?? []).filter((_, i) => i !== index) });
   }
 
   async function handleExportPdf() {
     if (!draft) return;
-    if (!verified) { alert(t('errors.prescription_verify_first_export')); return; }
+    if (!verified) { setError(t('errors.prescription_verify_first_export')); return; }
     const name = draft.patient_name || 'patient';
     const doc = getDoctorProfile();
     const docInfo = (doc.name || doc.clinic) ? doc : undefined;
@@ -150,14 +150,14 @@ export default function PrescriptionPage() {
   }
 
   function handlePrint() {
-    if (!verified) { alert(t('errors.prescription_verify_first_print')); return; }
+    if (!verified) { setError(t('errors.prescription_verify_first_print')); return; }
     window.print();
   }
 
   async function handleVerify() {
     const doc = getDoctorProfile();
     if (!doc.name || !doc.registration) {
-      alert(t('errors.prescription_configure_doctor'));
+      setError(t('errors.prescription_configure_doctor'));
       return;
     }
     setVerifying(true);

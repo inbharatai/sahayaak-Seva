@@ -15,25 +15,48 @@ DB_PATH = os.environ.get(
 # Whitelist of valid SQL identifiers to prevent injection via ensure_column
 _VALID_IDENTIFIER = re.compile(r"^[a-zA-Z_]\w{0,63}$")
 
-# ── SQLite datetime() → Postgres NOW() translation ────────────────────────────
-_SQLITE_DATETIME_RE = re.compile(
+# ── SQLite datetime() / date() → Postgres NOW() / CURRENT_DATE translation ───
+_SQLITE_DATETIME_OFFSET_RE = re.compile(
     r"datetime\(\s*'now'\s*,\s*'([+-]\d+)\s+(\w+)'\s*\)",
+    re.IGNORECASE,
+)
+_SQLITE_DATE_OFFSET_RE = re.compile(
+    r"date\(\s*'now'\s*,\s*'([+-]\d+)\s+(\w+)'\s*\)",
     re.IGNORECASE,
 )
 
 
 def _translate_sql(sql: str) -> str:
-    """Translate SQLite-specific SQL to Postgres-compatible SQL."""
+    """Translate SQLite-specific SQL to Postgres-compatible SQL.
+
+    Handles all SQLite date/time patterns present in the codebase:
+      datetime('now', '+N unit') → NOW() + INTERVAL 'N unit'
+      datetime('now', '-N unit') → NOW() - INTERVAL 'N unit'
+      datetime('now')            → NOW()
+      date('now', '+N unit')     → CURRENT_DATE + INTERVAL 'N unit'
+      date('now', '-N unit')     → CURRENT_DATE - INTERVAL 'N unit'
+      date('now')                → CURRENT_DATE
+    """
     # Replace ? placeholders with %s
     sql = sql.replace("?", "%s")
-    # Translate datetime('now', '+15 minutes') → NOW() + INTERVAL '15 minutes'
-    def _repl(m):
-        sign = m.group(1)
-        unit = m.group(2)
-        n = sign.lstrip("+")
-        op = "-" if n != sign else "+"
-        return f"NOW() {op} INTERVAL '{n.lstrip('-')} {unit}'"
-    sql = _SQLITE_DATETIME_RE.sub(_repl, sql)
+
+    def _offset_repl(base: str):
+        def _repl(m):
+            sign = m.group(1)
+            unit = m.group(2)
+            n = sign.lstrip("+")
+            op = "-" if n != sign else "+"
+            return f"{base} {op} INTERVAL '{n.lstrip('-')} {unit}'"
+        return _repl
+
+    # datetime('now', '+/-N unit') → NOW() ± INTERVAL
+    sql = _SQLITE_DATETIME_OFFSET_RE.sub(_offset_repl("NOW()"), sql)
+    # date('now', '+/-N unit') → CURRENT_DATE ± INTERVAL
+    sql = _SQLITE_DATE_OFFSET_RE.sub(_offset_repl("CURRENT_DATE"), sql)
+    # datetime('now') (no offset) → NOW()
+    sql = re.sub(r"datetime\(\s*'now'\s*\)", "NOW()", sql, flags=re.IGNORECASE)
+    # date('now') (no offset) → CURRENT_DATE
+    sql = re.sub(r"date\(\s*'now'\s*\)", "CURRENT_DATE", sql, flags=re.IGNORECASE)
     return sql
 
 

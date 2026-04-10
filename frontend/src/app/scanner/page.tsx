@@ -215,6 +215,7 @@ export default function ScannerPage() {
   const { t, locale } = useTranslation();
   const [aiAssistResult, setAiAssistResult] = useState('');
   const [aiAssistLoading, setAiAssistLoading] = useState(false);
+  const [toast, setToast] = useState<{ type: 'error' | 'success'; message: string } | null>(null);
 
   const handleAiAssist = async (action: 'rewrite' | 'correct' | 'write') => {
     if (!selectedDoc?.extracted_text) return;
@@ -247,7 +248,7 @@ export default function ScannerPage() {
     if (!file) return;
     const validationError = validateUploadFile(file, ['image/', 'application/pdf']);
     if (validationError) {
-      alert(validationError);
+      setToast({ type: 'error', message: validationError });
       if (fileInputRef.current) fileInputRef.current.value = '';
       return;
     }
@@ -257,7 +258,7 @@ export default function ScannerPage() {
       openDocument(result);
       await loadDocuments();
     } catch (err: unknown) {
-      alert(t('errors.scan_failed') + ': ' + (err instanceof Error ? err.message : t('errors.unknown_error')));
+      setToast({ type: 'error', message: t('errors.scan_failed') + ': ' + (err instanceof Error ? err.message : t('errors.unknown_error')) });
     } finally {
       setScanning(false);
       if (fileInputRef.current) fileInputRef.current.value = '';
@@ -266,7 +267,7 @@ export default function ScannerPage() {
 
   async function startCamera() {
     if (!navigator.mediaDevices?.getUserMedia) {
-      alert(t('scanner.camera_denied'));
+      setToast({ type: 'error', message: t('scanner.camera_denied') });
       return;
     }
     try {
@@ -290,7 +291,7 @@ export default function ScannerPage() {
       setCameraActive(true);
     } catch (e) {
       console.error('Camera access denied:', e);
-      alert(t('scanner.camera_denied'));
+      setToast({ type: 'error', message: t('scanner.camera_denied') });
     }
   }
 
@@ -314,7 +315,7 @@ export default function ScannerPage() {
         openDocument(result);
         await loadDocuments();
       } catch (err: unknown) {
-        alert(`${t('scanner.scan_failed')}: ` + (err instanceof Error ? err.message : 'Unknown error'));
+        setToast({ type: 'error', message: `${t('scanner.scan_failed')}: ` + (err instanceof Error ? err.message : 'Unknown error') });
       } finally {
         setScanning(false);
       }
@@ -349,7 +350,7 @@ export default function ScannerPage() {
       openDocument(result);
       setDocuments((current) => current.map((doc) => (doc.id === result.id ? result : doc)));
     } catch (err: unknown) {
-      alert(`${t('scanner.scan_failed')}: ${err instanceof Error ? err.message : 'Unknown error'}`);
+      setToast({ type: 'error', message: `${t('scanner.scan_failed')}: ${err instanceof Error ? err.message : 'Unknown error'}` });
     } finally {
       setAiAnalyzing(false);
     }
@@ -369,7 +370,7 @@ export default function ScannerPage() {
     }
 
     if (result === 'copied') {
-      alert(t('scanner.text_copied'));
+      setToast({ type: 'success', message: t('scanner.text_copied') });
     }
   }
 
@@ -395,6 +396,12 @@ export default function ScannerPage() {
 
   return (
     <div className="max-w-6xl mx-auto space-y-6">
+      {toast && (
+        <div className={`flex items-start gap-3 px-4 py-3 rounded-lg text-sm font-medium ${toast.type === 'error' ? 'bg-red-50 text-red-700 border border-red-200' : 'bg-green-50 text-green-700 border border-green-200'}`}>
+          <span className="flex-1">{toast.message}</span>
+          <button onClick={() => setToast(null)} className="text-lg leading-none opacity-60 hover:opacity-100">&times;</button>
+        </div>
+      )}
       <div>
         <h1 className="text-2xl font-bold text-gray-900">📄 {t('scanner.title')}</h1>
         <p className="text-gray-500 text-sm">{t('scanner.subtitle')}</p>

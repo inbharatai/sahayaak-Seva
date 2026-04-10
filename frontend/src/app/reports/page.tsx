@@ -16,6 +16,7 @@ export default function ReportsPage() {
   const [reminders, setReminders] = useState<Reminder[]>([]);
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
+  const [toast, setToast] = useState<{ type: 'error' | 'success'; message: string } | null>(null);
 
   // Visit form
   const [visitForm, setVisitForm] = useState({ visit_type: 'home_visit', mother_id: '', child_id: '', visit_date: '', notes: '', worker_name: '', location: '' });
@@ -51,7 +52,7 @@ export default function ReportsPage() {
       });
       setVisitForm({ visit_type: 'home_visit', mother_id: '', child_id: '', visit_date: '', notes: '', worker_name: '', location: '' });
       setShowForm(false); loadAll();
-    } catch (e: unknown) { alert(e instanceof Error ? e.message : t('errors.failed_to_save_visit')); }
+    } catch (e: unknown) { setToast({ type: 'error', message: e instanceof Error ? e.message : t('errors.failed_to_save_visit') }); }
   }
 
   async function submitReport(e: React.FormEvent) {
@@ -65,7 +66,7 @@ export default function ReportsPage() {
       });
       setReportForm({ report_type: 'daily', title: '', content: '', children_count: '0', mothers_count: '0', visits_count: '0', worker_name: '', report_date: '' });
       setShowForm(false); loadAll();
-    } catch (e: unknown) { alert(e instanceof Error ? e.message : t('errors.failed_to_save_report')); }
+    } catch (e: unknown) { setToast({ type: 'error', message: e instanceof Error ? e.message : t('errors.failed_to_save_report') }); }
   }
 
   async function submitNote(e: React.FormEvent) {
@@ -74,7 +75,7 @@ export default function ReportsPage() {
       await notesAPI.create(noteForm);
       setNoteForm({ title: '', content: '', category: 'general', tags: '' });
       setShowForm(false); loadAll();
-    } catch (e: unknown) { alert(e instanceof Error ? e.message : t('errors.failed_to_save_note')); }
+    } catch (e: unknown) { setToast({ type: 'error', message: e instanceof Error ? e.message : t('errors.failed_to_save_note') }); }
   }
 
   async function submitReminder(e: React.FormEvent) {
@@ -83,7 +84,7 @@ export default function ReportsPage() {
       await notesAPI.createReminder({ ...reminderForm, due_date: new Date(reminderForm.due_date).toISOString() });
       setReminderForm({ title: '', description: '', due_date: '', category: 'general' });
       setShowForm(false); loadAll();
-    } catch (e: unknown) { alert(e instanceof Error ? e.message : t('errors.failed_to_save_reminder')); }
+    } catch (e: unknown) { setToast({ type: 'error', message: e instanceof Error ? e.message : t('errors.failed_to_save_reminder') }); }
   }
 
   async function completeReminder(id: number) {
@@ -93,21 +94,21 @@ export default function ReportsPage() {
   async function handleShareNote(title: string, content: string) {
     const result = await shareText(title, buildNoteShareText(title, content));
     if (result === 'copied') {
-      alert(t('reports.note_copied'));
+      setToast({ type: 'success', message: t('reports.note_copied') });
     }
   }
 
   async function handleShareReport(title: string, content: string, summary: string) {
     const result = await shareText(title, buildReportShareText(title, content, summary));
     if (result === 'copied') {
-      alert(t('reports.report_copied'));
+      setToast({ type: 'success', message: t('reports.report_copied') });
     }
   }
 
   async function handleShareReminder(title: string, description: string, dueDate: string) {
     const result = await shareText(title, buildReminderShareText(title, description, dueDate));
     if (result === 'copied') {
-      alert(t('reports.reminder_copied'));
+      setToast({ type: 'success', message: t('reports.reminder_copied') });
     }
   }
 
@@ -145,6 +146,12 @@ export default function ReportsPage() {
 
   return (
     <div className="max-w-6xl mx-auto space-y-6">
+      {toast && (
+        <div className={`flex items-start gap-3 px-4 py-3 rounded-lg text-sm font-medium ${toast.type === 'error' ? 'bg-red-50 text-red-700 border border-red-200' : 'bg-green-50 text-green-700 border border-green-200'}`}>
+          <span className="flex-1">{toast.message}</span>
+          <button onClick={() => setToast(null)} className="text-lg leading-none opacity-60 hover:opacity-100">&times;</button>
+        </div>
+      )}
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold text-gray-900">📋 {t('reports.title')}</h1>

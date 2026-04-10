@@ -426,7 +426,7 @@ def sync_offline_data(data: dict):
                         if health_notes and any(w in health_notes.lower() for w in ["anemia", "diabetes", "hypertension"]):
                             risk_level = "high"
 
-                    conn.execute(
+                    cur = conn.execute(
                         """INSERT INTO patients (type, name, age, age_months, gender, phone, address,
                            guardian_name, guardian_phone, weight, height, classification, due_date,
                            last_visit, risk_level, num_children, health_notes, notes)
@@ -441,7 +441,7 @@ def sync_offline_data(data: dict):
                             payload.get("health_notes"), payload.get("notes"),
                         ),
                     )
-                    patient_id = conn.execute("SELECT last_insert_rowid()").fetchone()[0]
+                    patient_id = cur.lastrowid
                     audit_entry = (f"sync_create_{patient_type}", patient_type, patient_id,
                                    f"name={name}")
                 else:

@@ -30,9 +30,10 @@ export default function ChatPage() {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages]);
 
-  async function sendMessage() {
-    if (!input.trim() || loading) return;
-    const userMsg: Message = { role: 'user', content: input.trim(), timestamp: new Date() };
+  async function sendMessage(text?: string) {
+    const messageText = (text ?? input).trim();
+    if (!messageText || loading) return;
+    const userMsg: Message = { role: 'user', content: messageText, timestamp: new Date() };
     setMessages(prev => [...prev, userMsg]);
     setInput('');
     setLoading(true);
@@ -90,7 +91,7 @@ export default function ChatPage() {
       setRecording(true);
     } catch (e) {
       console.error('Microphone access failed:', e);
-      alert(t('chat.error_mic'));
+      setMessages(prev => [...prev, { role: 'assistant', content: `⚠️ ${t('chat.error_mic')}`, timestamp: new Date() }]);
     }
   }
 
@@ -117,10 +118,10 @@ export default function ChatPage() {
         content,
         category: 'chat'
       });
-      alert(t('chat.saved'));
+      setMessages(prev => [...prev, { role: 'assistant', content: `✅ ${t('chat.saved')}`, timestamp: new Date() }]);
     } catch (e) {
       console.error('Failed to save note:', e);
-      alert(t('chat.error_save_note'));
+      setMessages(prev => [...prev, { role: 'assistant', content: `⚠️ ${t('chat.error_save_note')}`, timestamp: new Date() }]);
     }
   }
 
@@ -189,7 +190,7 @@ export default function ChatPage() {
               {[t('chat.suggestion1'), t('chat.suggestion2'), t('chat.suggestion3'), t('chat.suggestion4')].map(q => (
                 <button
                   key={q}
-                  onClick={() => { setInput(q); }}
+                  onClick={() => sendMessage(q)}
                   className="px-3 py-1.5 bg-gray-100 text-gray-600 rounded-full text-xs hover:bg-gray-200"
                 >
                   {q}
@@ -268,7 +269,7 @@ export default function ChatPage() {
           disabled={loading}
         />
         <button
-          onClick={sendMessage}
+          onClick={() => sendMessage()}
           disabled={loading || !input.trim()}
           className="px-5 py-3 bg-seva-500 text-white rounded-xl font-medium hover:bg-seva-600 disabled:opacity-50 disabled:cursor-not-allowed"
         >

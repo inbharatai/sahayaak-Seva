@@ -6,6 +6,9 @@ from fastapi.responses import Response
 
 router = APIRouter(prefix="/api/tasks", tags=["tasks"])
 
+# Explicit whitelist — only these Pydantic-mapped fields may appear in the dynamic UPDATE clause.
+_ALLOWED_TASK_UPDATE_FIELDS = frozenset({"title", "description", "due_at", "priority", "status"})
+
 
 def _ics_escape(s: str) -> str:
     return (s or "").replace("\\", "\\\\").replace(";", "\\;").replace(",", "\\,").replace("\n", "\\n")
@@ -38,7 +41,11 @@ def create_task(req: TaskCreate):
 
 @router.put("/{task_id}")
 def update_task(task_id: int, req: TaskUpdate):
-    fields = {k: v for k, v in req.model_dump(exclude_none=True).items()}
+    fields = {
+        k: v
+        for k, v in req.model_dump(exclude_none=True).items()
+        if k in _ALLOWED_TASK_UPDATE_FIELDS
+    }
     if not fields:
         raise HTTPException(400, "No valid fields to update")
     if "due_at" in fields and fields["due_at"] is not None:
