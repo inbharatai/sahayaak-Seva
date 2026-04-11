@@ -99,9 +99,13 @@ self.addEventListener('periodicsync', (event) => {
 
 self.addEventListener('fetch', (event) => {
   const { request } = event;
+  const url = new URL(request.url);
 
   // Skip non-GET requests
   if (request.method !== 'GET') return;
+
+  // Never intercept Next.js build/runtime assets.
+  if (url.pathname.startsWith('/_next/')) return;
 
   // Skip API calls - let them go through normally
   if (request.url.includes('/api/')) return;

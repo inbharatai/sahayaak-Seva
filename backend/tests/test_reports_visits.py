@@ -162,3 +162,11 @@ def test_dashboard_stats():
     assert "notes_count" in body
     assert "recent_visits" in body
     assert isinstance(body["recent_visits"], list)
+
+
+def test_daily_summary_route_not_shadowed():
+    res = client.get("/api/reports/daily-summary", headers=HEADERS)
+    assert res.status_code == 200
+    body = res.json()
+    assert "date" in body
+    assert "narrative" in body

@@ -208,7 +208,7 @@ def create_report(report: ReportCreate):
     return dict(row)
 
 
-@router.get("/{report_id}", response_model=ReportResponse)
+@router.get("/{report_id:int}", response_model=ReportResponse)
 def get_report(report_id: int):
     with get_db() as conn:
         row = conn.execute("SELECT * FROM reports WHERE id = ?", (report_id,)).fetchone()
@@ -217,7 +217,7 @@ def get_report(report_id: int):
         return dict(row)
 
 
-@router.delete("/{report_id}")
+@router.delete("/{report_id:int}")
 def delete_report(report_id: int):
     with get_db() as conn:
         existing = conn.execute("SELECT id FROM reports WHERE id = ?", (report_id,)).fetchone()

@@ -86,8 +86,15 @@ export default function Header({ onMenuToggle }: { onMenuToggle: () => void }) {
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
             </svg>
           </button>
-          <img src="/icons/logo-192.png" alt="RHCF" width={28} height={28} className="rounded-md md:hidden" />
-          <h2 className="text-lg font-semibold text-gray-800 hidden sm:block">{t('app.name')}</h2>
+          <div className="flex items-center gap-3 rounded-2xl border border-amber-100 bg-gradient-to-r from-white via-amber-50 to-white px-2.5 py-1.5 shadow-sm">
+            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white ring-1 ring-amber-200 shadow-[0_6px_18px_rgba(245,158,11,0.24)]">
+              <img src="/icons/rhcf-logo.jpeg" alt={t('app.name')} width={40} height={40} className="h-10 w-10 rounded-xl object-contain" />
+            </div>
+            <div className="min-w-0">
+              <h2 className="text-base font-bold leading-tight text-gray-900 sm:text-lg">{t('app.name')}</h2>
+              <p className="hidden text-[11px] font-semibold uppercase tracking-[0.18em] text-amber-700 sm:block">{t('app.tagline')}</p>
+            </div>
+          </div>
         </div>
 
         <div className="flex items-center gap-3">

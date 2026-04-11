@@ -39,12 +39,14 @@ export default function Sidebar({ isOpen, onClose }: { isOpen: boolean; onClose:
         role="navigation"
         aria-label={t('app.name') + ' navigation'}
       >
-        <div className="p-4 border-b bg-gradient-to-r from-seva-600 to-seva-700">
-          <Link href="/dashboard" className="flex items-center gap-3" onClick={onClose}>
-            <img src="/icons/logo-192.png" alt="" width={36} height={36} className="rounded-lg flex-shrink-0" />
-            <div>
+        <div className="border-b bg-gradient-to-r from-seva-600 to-seva-700 p-4">
+          <Link href="/dashboard" className="flex items-center gap-3 rounded-2xl bg-white/10 px-3 py-3 backdrop-blur-sm" onClick={onClose}>
+            <div className="flex h-16 w-16 flex-shrink-0 items-center justify-center rounded-2xl bg-white shadow-[0_10px_30px_rgba(255,255,255,0.22)] ring-2 ring-amber-200/80">
+              <img src="/icons/rhcf-logo.jpeg" alt="" width={52} height={52} className="h-[52px] w-[52px] rounded-2xl object-contain" />
+            </div>
+            <div className="min-w-0">
               <h1 className="text-lg font-bold text-white leading-tight">{t('app.name')}</h1>
-              <p className="text-seva-100 text-xs mt-0.5">{t('app.tagline')}</p>
+              <p className="mt-1 text-xs font-medium text-seva-50/95">{t('app.tagline')}</p>
             </div>
           </Link>
         </div>

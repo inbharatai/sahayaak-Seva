@@ -52,7 +52,7 @@ export default function EmailPage() {
   useEffect(() => {
     emailAPI.checkCredentials().then(r => {
       setConfigured(r.configured);
-      if (r.configured) fetchInbox(days);
+      if (r.configured) fetchInbox(7);
     }).catch(() => setConfigured(false));
   }, []);
 
