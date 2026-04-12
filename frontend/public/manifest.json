@@ -1,19 +1,17 @@
 {
+  "id": "/",
   "name": "RHCF Seva",
-  "short_name": "RHCFSeva",
+  "short_name": "RHCF Seva",
   "description": "AI-powered platform for Community Health Workers and government service delivery",
   "start_url": "/dashboard",
+  "scope": "/",
   "display": "standalone",
+  "display_override": ["window-controls-overlay", "standalone"],
   "background_color": "#ffffff",
   "theme_color": "#388e3c",
   "orientation": "portrait-primary",
+  "prefer_related_applications": false,
   "icons": [
-    {
-      "src": "/icons/logo-512.png",
-      "sizes": "512x512",
-      "type": "image/png",
-      "purpose": "any"
-    },
     {
       "src": "/icons/logo-192.png",
       "sizes": "192x192",
@@ -21,13 +19,24 @@
       "purpose": "any"
     },
     {
+      "src": "/icons/logo-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/logo-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
       "src": "/icons/logo-1024.png",
       "sizes": "1024x1024",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "maskable"
     }
   ],
   "categories": ["health", "government", "education"],
-  "lang": "en",
-  "scope": "/"
+  "lang": "en"
 }

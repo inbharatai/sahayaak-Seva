@@ -11,6 +11,7 @@ import ReminderNotifier from '@/components/ReminderNotifier';
 import NotificationProvider from '@/components/NotificationProvider';
 import BackendWakeUp from '@/components/BackendWakeUp';
 import { I18nProvider } from '@/lib/i18n';
+import InstallPrompt from '@/components/InstallPrompt';
 import './globals.css';
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
@@ -21,8 +22,14 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en">
       <head>
-        <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
+        {/* eslint-disable-next-line @next/next/no-sync-scripts */}
+        <script dangerouslySetInnerHTML={{ __html: `(function(){try{var t=localStorage.getItem('rhcf-theme');if(t==='dark'||(t===null&&window.matchMedia('(prefers-color-scheme:dark)').matches)){document.documentElement.classList.add('dark');}}catch(e){}})();` }} />
+        <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=5, viewport-fit=cover" />
         <meta name="theme-color" content="#388e3c" />
+        <meta name="apple-mobile-web-app-capable" content="yes" />
+        <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+        <meta name="apple-mobile-web-app-title" content="RHCF Seva" />
+        <meta name="mobile-web-app-capable" content="yes" />
         <link rel="manifest" href="/manifest.json" />
         <link rel="icon" href="/favicon.ico" sizes="48x48" />
         <link rel="icon" href="/icons/logo-192.png" type="image/png" sizes="192x192" />
@@ -30,7 +37,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <title>RHCF Seva</title>
         <meta name="description" content="AI-powered platform for Community Health Workers" />
       </head>
-      <body className="bg-gray-50 min-h-screen">
+      <body className="bg-gray-50 dark:bg-gray-950 min-h-screen">
         <a href="#main-content" className="sr-only focus:not-sr-only focus:absolute focus:z-[100] focus:top-2 focus:left-2 focus:px-4 focus:py-2 focus:bg-seva-600 focus:text-white focus:rounded-lg focus:text-sm focus:font-medium">
           Skip to main content
         </a>
@@ -40,6 +47,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <ServiceWorkerRegistrar />
             <ReminderNotifier />
             <NotificationProvider />
+            <InstallPrompt />
             <AuthGate>
               {isLanding ? (
                 <main id="main-content">{children}</main>

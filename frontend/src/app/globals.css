@@ -5,6 +5,11 @@
 :root {
   --foreground-rgb: 33, 33, 33;
   --background-rgb: 250, 250, 250;
+  color-scheme: light;
+}
+
+.dark {
+  color-scheme: dark;
 }
 
 body {
@@ -195,8 +200,15 @@ button, a, label, [role="button"] {
   .scrollbar-thin::-webkit-scrollbar-track {
     background: #f1f1f1;
   }
+  .dark .scrollbar-thin::-webkit-scrollbar-track {
+    background: #1f2937;
+  }
   .scrollbar-thin::-webkit-scrollbar-thumb {
     background: #c1c1c1;
+    border-radius: 3px;
+  }
+  .dark .scrollbar-thin::-webkit-scrollbar-thumb {
+    background: #4b5563;
     border-radius: 3px;
   }
 

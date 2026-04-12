@@ -2,6 +2,7 @@
 
 import { useState, useRef, useEffect, useCallback } from 'react';
 import { voiceAPI, fieldSurveyAPI } from '@/lib/api';
+import { nowIST } from '@/lib/timezone';
 import { useTranslation } from '@/lib/i18n';
 import { useGeoLocation } from '@/hooks/useGeoLocation';
 import { getWorkerProfile } from '@/lib/settings';
@@ -59,10 +60,6 @@ function generateId(): string {
   return `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
-function nowISO(): string {
-  return new Date().toISOString().slice(0, 19).replace('T', ' ');
-}
-
 /** Convert Bengali digits ০-৯ and Hindi/Devanagari digits ०-९ to ASCII 0-9 */
 function indicToAscii(s: string): string {
   return s
@@ -73,7 +70,7 @@ function indicToAscii(s: string): string {
 function emptyForm(): FormData {
   return {
     response_id: generateId(),
-    date_time: nowISO(),
+    date_time: nowIST(),
     rha_email: '',
     rha_name: '',
     branch_name: '',
@@ -411,8 +408,8 @@ export default function FieldFormPage() {
     return base;
   }
 
-  const inputCls = 'w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-seva-400 focus:border-seva-400';
-  const labelCls = 'block text-sm font-medium text-gray-700 mb-1';
+  const inputCls = 'w-full border rounded-lg px-3 py-2.5 text-sm focus:ring-2 focus:ring-seva-400 focus:border-seva-400 bg-white dark:bg-gray-800 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-gray-100 placeholder:text-gray-400 dark:placeholder:text-gray-500';
+  const labelCls = 'block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1';
 
   const formatTime = (s: number) => `${Math.floor(s / 60).toString().padStart(2, '0')}:${(s % 60).toString().padStart(2, '0')}`;
 
@@ -464,13 +461,13 @@ export default function FieldFormPage() {
     <div className="max-w-4xl mx-auto space-y-5">
       {/* Header */}
       <div>
-        <h1 className="text-2xl font-bold text-gray-900">{t('field_form.title')}</h1>
-        <p className="text-gray-500 text-sm mt-1">{t('field_form.subtitle')}</p>
+        <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100">{t('field_form.title')}</h1>
+        <p className="text-gray-500 dark:text-gray-400 text-sm mt-1">{t('field_form.subtitle')}</p>
       </div>
 
       {/* Voice Fill Section */}
-      <div className="bg-white rounded-xl border p-5 space-y-4">
-        <h2 className="text-lg font-semibold text-gray-800">{t('field_form.voice_section')}</h2>
+      <div className="bg-white dark:bg-gray-800 rounded-xl border dark:border-gray-700 p-5 space-y-4">
+        <h2 className="text-lg font-semibold text-gray-800 dark:text-gray-100">{t('field_form.voice_section')}</h2>
         <div className="flex flex-wrap gap-3 items-center">
           {!recording ? (
             <button
@@ -525,8 +522,8 @@ export default function FieldFormPage() {
         {/* Transcript Preview */}
         {transcript && (
           <details className="text-sm">
-            <summary className="cursor-pointer text-gray-600 font-medium">{t('field_form.show_transcript')}</summary>
-            <pre className="mt-2 p-3 bg-gray-50 rounded-lg whitespace-pre-wrap text-gray-700 text-xs max-h-40 overflow-y-auto">{transcript}</pre>
+            <summary className="cursor-pointer text-gray-600 dark:text-gray-300 font-medium">{t('field_form.show_transcript')}</summary>
+            <pre className="mt-2 p-3 bg-gray-50 dark:bg-gray-700 rounded-lg whitespace-pre-wrap text-gray-700 dark:text-gray-300 text-xs max-h-40 overflow-y-auto">{transcript}</pre>
           </details>
         )}
 
@@ -540,16 +537,16 @@ export default function FieldFormPage() {
       </div>
 
       {/* System Fields (collapsible) */}
-      <details className="bg-white rounded-xl border" open>
-        <summary className="p-4 cursor-pointer text-sm font-semibold text-gray-700">{t('field_form.system_fields')}</summary>
+      <details className="bg-white dark:bg-gray-800 rounded-xl border dark:border-gray-700" open>
+        <summary className="p-4 cursor-pointer text-sm font-semibold text-gray-700 dark:text-gray-300">{t('field_form.system_fields')}</summary>
         <div className="px-5 pb-5 grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
             <label className={labelCls}>{t('field_form.response_id')}</label>
-            <input className={`${inputCls} bg-gray-100`} value={form.response_id} readOnly />
+            <input className={`${inputCls} bg-gray-100 dark:bg-gray-700 dark:text-gray-400`} value={form.response_id} readOnly />
           </div>
           <div>
             <label className={labelCls}>{t('field_form.date_time')}</label>
-            <input className={`${inputCls} bg-gray-100`} value={form.date_time} readOnly />
+            <input className={`${inputCls} bg-gray-100 dark:bg-gray-700 dark:text-gray-400`} value={form.date_time} readOnly />
           </div>
           <div>
             <label className={labelCls}>{t('field_form.rha_email')}</label>
@@ -580,8 +577,8 @@ export default function FieldFormPage() {
       </details>
 
       {/* Worker Info Fields */}
-      <div className="bg-white rounded-xl border p-5 space-y-4">
-        <h3 className="text-sm font-semibold text-gray-700">{t('field_form.worker_info')}</h3>
+      <div className="bg-white dark:bg-gray-800 rounded-xl border dark:border-gray-700 p-5 space-y-4">
+        <h3 className="text-sm font-semibold text-gray-700 dark:text-gray-300">{t('field_form.worker_info')}</h3>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
             <label className={labelCls}>{t('field_form.rha_name')}</label>
@@ -603,8 +600,8 @@ export default function FieldFormPage() {
       </div>
 
       {/* Patient Info Fields */}
-      <div className="bg-white rounded-xl border p-5 space-y-4">
-        <h3 className="text-sm font-semibold text-gray-700">{t('field_form.patient_info')}</h3>
+      <div className="bg-white dark:bg-gray-800 rounded-xl border dark:border-gray-700 p-5 space-y-4">
+        <h3 className="text-sm font-semibold text-gray-700 dark:text-gray-300">{t('field_form.patient_info')}</h3>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
             <label className={labelCls}>{t('field_form.village_name')}</label>
@@ -644,8 +641,8 @@ export default function FieldFormPage() {
       </div>
 
       {/* Medical Info Fields */}
-      <div className="bg-white rounded-xl border p-5 space-y-4">
-        <h3 className="text-sm font-semibold text-gray-700">{t('field_form.medical_info')}</h3>
+      <div className="bg-white dark:bg-gray-800 rounded-xl border dark:border-gray-700 p-5 space-y-4">
+        <h3 className="text-sm font-semibold text-gray-700 dark:text-gray-300">{t('field_form.medical_info')}</h3>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
             <label className={labelCls}>{t('field_form.under_treatment')}</label>

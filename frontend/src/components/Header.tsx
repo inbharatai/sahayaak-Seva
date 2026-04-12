@@ -8,6 +8,7 @@ import type { ExtractionMode } from '@/lib/types';
 import { useTranslation } from '@/lib/i18n';
 import { useAuth } from './AuthProvider';
 import LanguageSelector from './LanguageSelector';
+import ThemeToggle from './ThemeToggle';
 import { getApiBaseUrl } from '@/lib/api';
 
 export default function Header({ onMenuToggle }: { onMenuToggle: () => void }) {
@@ -75,11 +76,11 @@ export default function Header({ onMenuToggle }: { onMenuToggle: () => void }) {
 
   return (
     <>
-      <header className="bg-white shadow-sm border-b px-4 py-3 flex items-center justify-between sticky top-0 z-30">
+      <header className="bg-white dark:bg-gray-900 shadow-sm border-b dark:border-gray-700 px-4 py-3 flex items-center justify-between sticky top-0 z-30">
         <div className="flex items-center gap-3">
           <button
             onClick={onMenuToggle}
-            className="md:hidden p-2 rounded-lg hover:bg-gray-100"
+            className="md:hidden p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700"
             aria-label="Toggle menu"
           >
             <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -91,7 +92,7 @@ export default function Header({ onMenuToggle }: { onMenuToggle: () => void }) {
               <img src="/icons/rhcf-logo.jpeg" alt={t('app.name')} width={40} height={40} className="h-10 w-10 rounded-xl object-contain" />
             </div>
             <div className="min-w-0">
-              <h2 className="text-base font-bold leading-tight text-gray-900 sm:text-lg">{t('app.name')}</h2>
+              <h2 className="text-base font-bold leading-tight text-gray-900 dark:text-gray-100 sm:text-lg">{t('app.name')}</h2>
               <p className="hidden text-[11px] font-semibold uppercase tracking-[0.18em] text-amber-700 sm:block">{t('app.tagline')}</p>
             </div>
           </div>
@@ -100,12 +101,13 @@ export default function Header({ onMenuToggle }: { onMenuToggle: () => void }) {
         <div className="flex items-center gap-3">
           {user?.email && (
             <div className="hidden lg:flex flex-col text-right">
-              <span className="text-xs font-medium text-gray-700">{user.email}</span>
+              <span className="text-xs font-medium text-gray-700 dark:text-gray-300">{user.email}</span>
               <button onClick={() => signOut()} className="text-[11px] text-seva-700 hover:underline">
                 {t('common.sign_out')}
               </button>
             </div>
           )}
+          <ThemeToggle />
           <LanguageSelector />
           {queueCount > 0 && (
             <button
