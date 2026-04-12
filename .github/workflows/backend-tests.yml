@@ -28,4 +28,9 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
       - name: Run pytest
-        run: pytest -q
+        run: pytest -q --ignore=tests/test_form_autofill_accuracy.py
+      - name: Run slow AI accuracy tests
+        if: env.OPENAI_API_KEY != ''
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+        run: pytest -q -m slow tests/test_form_autofill_accuracy.py

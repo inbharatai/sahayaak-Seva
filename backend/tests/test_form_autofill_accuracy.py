@@ -5,8 +5,16 @@ Simulates 10 realistic transcripts a field worker would speak
 (English, Hindi, Bengali, mixed) and scores field extraction accuracy.
 Marked 'slow' because they call the real OpenAI API.
 """
+import os
 import pytest
 from utils.ai import extract_from_transcript
+
+
+def _require_api_key():
+    """Skip the test if no OpenAI API key is configured."""
+    if not os.getenv("OPENAI_API_KEY"):
+        pytest.skip("OPENAI_API_KEY not set — skipping live AI accuracy test")
+
 
 
 # ── Test cases: (transcript, expected_fields_dict) ────────────────────────
@@ -322,7 +330,8 @@ def score_case(extracted: dict, expected: dict) -> tuple[int, int, list[str]]:
             continue
 
         if key in FUZZY_FIELDS:
-            match = exp.lower() in got.lower() or got.lower() in exp.lower()
+            # Reject empty-string false positives: "" is a substr of everything
+            match = bool(got) and (exp.lower() in got.lower() or got.lower() in exp.lower())
         else:
             match = got.lower() == exp.lower()
 
@@ -337,6 +346,7 @@ def score_case(extracted: dict, expected: dict) -> tuple[int, int, list[str]]:
 @pytest.mark.parametrize("case", CASES, ids=[c["id"] for c in CASES])
 def test_form_autofill(case):
     """Each case calls the real AI extract and scores accuracy."""
+    _require_api_key()
     result = extract_from_transcript(case["transcript"], "patient_form")
     extracted = result.get("extracted_data", {})
 
@@ -360,6 +370,7 @@ def test_form_autofill(case):
 @pytest.mark.slow
 def test_form_autofill_overall_accuracy():
     """Runs all 10 cases and asserts overall accuracy ≥ 85%."""
+    _require_api_key()
     total_correct = 0
     total_fields = 0
     case_scores = []
