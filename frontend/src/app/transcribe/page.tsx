@@ -20,6 +20,8 @@ export default function TranscribePage() {
   const fileRef = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
   const [language, setLanguage] = useState('unknown');
+  const [withDiarization, setWithDiarization] = useState(false);
+  const [numSpeakers, setNumSpeakers] = useState(2);
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<TranscribeLongResult | null>(null);
   const [error, setError] = useState('');
@@ -37,6 +39,8 @@ export default function TranscribePage() {
     try {
       const res = await voiceAPI.transcribeLong(audioFile, {
         language,
+        with_diarization: withDiarization,
+        num_speakers: withDiarization ? numSpeakers : undefined,
       });
       setResult(res);
       setEnglishText('');
@@ -145,6 +149,33 @@ export default function TranscribePage() {
           >
             {LANGUAGES.map(l => <option key={l.code} value={l.code}>{t(l.labelKey)}</option>)}
           </select>
+        </div>
+
+        {/* Diarization controls */}
+        <div className="flex items-center gap-4 flex-wrap">
+          <label className="flex items-center gap-2 cursor-pointer select-none">
+            <input
+              type="checkbox"
+              checked={withDiarization}
+              onChange={(e) => setWithDiarization(e.target.checked)}
+              className="rounded border-gray-300 dark:border-gray-600 text-blue-600"
+            />
+            <span className="text-sm text-gray-700 dark:text-gray-300">
+              {t('transcribe_speaker_labels') || 'Speaker labels (diarization)'}
+            </span>
+          </label>
+          {withDiarization && (
+            <div className="flex items-center gap-2">
+              <span className="text-sm text-gray-600 dark:text-gray-400">{t('transcribe_num_speakers') || 'Speakers:'}</span>
+              <select
+                value={numSpeakers}
+                onChange={(e) => setNumSpeakers(Number(e.target.value))}
+                className="rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 px-2 py-1 text-sm"
+              >
+                {[2, 3, 4, 5].map(n => <option key={n} value={n}>{n}</option>)}
+              </select>
+            </div>
+          )}
         </div>
 
         <button

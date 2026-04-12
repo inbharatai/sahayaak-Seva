@@ -42,14 +42,15 @@ const OFFLINE_URLS = [
   '/',
   '/dashboard',
   '/chat',
-  '/children',
-  '/mothers',
   '/nutrition',
-  '/schemes',
   '/scanner',
   '/reports',
   '/settings',
   '/auth',
+  '/patients',
+  '/tasks',
+  '/transcribe',
+  '/field-form',
 ];
 
 self.addEventListener('install', (event) => {

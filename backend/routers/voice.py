@@ -85,7 +85,8 @@ def _transcribe_with_whisper(content: bytes, filename: str = "audio.webm", langu
                     result = groq.audio.transcriptions.create(**kwargs)
                 text = result.text.strip()
                 if text:
-                    return text, "groq-whisper"
+                    detected = getattr(result, "language", None) or language
+                    return text, "groq-whisper", detected
             except Exception as exc:
                 import logging
                 logging.getLogger("voice").warning("Groq Whisper failed: %s", str(exc))
@@ -101,12 +102,13 @@ def _transcribe_with_whisper(content: bytes, filename: str = "audio.webm", langu
                     result = ai.audio.transcriptions.create(**kwargs)
                 text = result.text.strip()
                 if text:
-                    return text, "openai-whisper"
+                    detected = getattr(result, "language", None) or language
+                    return text, "openai-whisper", detected
             except Exception as exc:
                 import logging
                 logging.getLogger("voice").warning("OpenAI Whisper failed: %s", str(exc))
 
-        return "", "none"
+        return "", "none", language
     finally:
         if tmp_path:
             try:
@@ -118,7 +120,7 @@ def _transcribe_with_whisper(content: bytes, filename: str = "audio.webm", langu
 # ── STT: Groq Whisper (primary) + OpenAI Whisper (fallback) ─────────────────
 
 @router.post("/transcribe")
-async def transcribe_audio(file: UploadFile = File(...)):
+async def transcribe_audio(file: UploadFile = File(...), language: str = Form("unknown")):
     """Transcribe audio using Groq Whisper Large V3 Turbo (primary) or OpenAI Whisper (fallback)."""
     content = await file.read()
 
@@ -129,7 +131,7 @@ async def transcribe_audio(file: UploadFile = File(...)):
     if len(content) > 25 * 1024 * 1024:
         raise HTTPException(status_code=400, detail="File too large (max 25MB)")
 
-    text, engine = _transcribe_with_whisper(content, file.filename or "audio.webm")
+    text, engine, _ = _transcribe_with_whisper(content, file.filename or "audio.webm", language)
     if text:
         log_action("voice_transcribe", "voice", details=engine)
         return {"text": text, "engine": engine}
@@ -142,18 +144,24 @@ async def transcribe_audio(file: UploadFile = File(...)):
 @router.post("/ask")
 async def voice_ask(file: UploadFile = File(...)):
     """Transcribe audio question and return AI answer."""
-    transcript_result = await transcribe_audio(file)
-    text = transcript_result.get("text", "")
+    content = await file.read()
 
+    # Magic-byte validation (CLAUDE.md hard rule: validate by content bytes, not headers)
+    if not _is_valid_audio_bytes(content):
+        raise HTTPException(status_code=400, detail="File must be a valid audio file")
+    if len(content) > 25 * 1024 * 1024:
+        raise HTTPException(status_code=400, detail="File too large (max 25MB)")
+
+    text, engine, _ = _transcribe_with_whisper(content, file.filename or "audio.webm")
     if not text:
-        return {"question": "", "answer": "Could not transcribe audio.", "transcript_engine": transcript_result.get("engine")}
+        return {"question": "", "answer": "Could not transcribe audio.", "transcript_engine": engine}
 
     answer = chat_completion(text)
 
     return {
         "question": text,
         "answer": answer["response"],
-        "transcript_engine": transcript_result.get("engine")
+        "transcript_engine": engine,
     }
 
 
@@ -186,10 +194,9 @@ async def record_conversation(
 
     # --- Step 1: Transcribe with Groq/OpenAI Whisper ---
     transcript_text = ""
-    detected_language = "unknown"
     engine = "none"
 
-    text, engine = _transcribe_with_whisper(content, file.filename or "audio.webm")
+    text, engine, detected_language = _transcribe_with_whisper(content, file.filename or "audio.webm")
     if not text:
         raise HTTPException(503, "No transcription service available (configure GROQ_API_KEY or OPENAI_API_KEY)")
     transcript_text = text
@@ -323,9 +330,11 @@ async def transcribe_long_audio(
     if len(content) > 25 * 1024 * 1024:
         raise HTTPException(400, "File too large (max 25MB)")
 
-    text, engine = _transcribe_with_whisper(content, file.filename or "audio.wav", language=language)
+    text, engine, detected_lang_model = _transcribe_with_whisper(content, file.filename or "audio.wav", language=language)
     if not text:
         raise HTTPException(503, "No transcription service available. Configure GROQ_API_KEY or OPENAI_API_KEY.")
+    # Use model-detected language when user did not specify one
+    detected_language = detected_lang_model if language in ("unknown", "auto", "") else language
 
     segments = []
 
@@ -373,7 +382,7 @@ async def transcribe_long_audio(
         "job_id": "",
         "transcript": text,
         "segments": segments,
-        "detected_language": language,
+        "detected_language": detected_language,
         "engine": engine,
         "status": "completed",
     }

@@ -24,7 +24,7 @@ def test_transcribe_audio_returns_exact_transcript(monkeypatch):
     monkeypatch.setattr(
         voice,
         "_transcribe_with_whisper",
-        lambda content, filename="audio.webm", language="unknown": ("Namaste from the field clinic", "groq-whisper"),
+        lambda content, filename="audio.webm", language="unknown": ("Namaste from the field clinic", "groq-whisper", "hi"),
     )
 
     res = client.post("/api/voice/transcribe", headers=HEADERS, files=_audio_upload())
@@ -50,7 +50,7 @@ def test_voice_ask_uses_transcript_and_chat_completion(monkeypatch):
     monkeypatch.setattr(
         voice,
         "_transcribe_with_whisper",
-        lambda content, filename="audio.webm", language="unknown": ("What nutrition is best for a toddler?", "groq-whisper"),
+        lambda content, filename="audio.webm", language="unknown": ("What nutrition is best for a toddler?", "groq-whisper", "en"),
     )
     monkeypatch.setattr(
         voice,
@@ -71,7 +71,7 @@ def test_conversation_creates_report_with_transcript_and_summary(monkeypatch):
     monkeypatch.setattr(
         voice,
         "_transcribe_with_whisper",
-        lambda content, filename="audio.webm", language="unknown": ("Mother reports dizziness for two days.", "groq-whisper"),
+        lambda content, filename="audio.webm", language="unknown": ("Mother reports dizziness for two days.", "groq-whisper", "en"),
     )
     monkeypatch.setattr(voice, "ai_complete", lambda *args, **kwargs: "Structured summary")
 
@@ -111,7 +111,7 @@ def test_transcribe_long_returns_diarized_segments(monkeypatch):
     monkeypatch.setattr(
         voice,
         "_transcribe_with_whisper",
-        lambda content, filename="audio.wav", language="unknown": ("Worker: How are you? Patient: I feel better.", "openai-whisper"),
+        lambda content, filename="audio.wav", language="unknown": ("Worker: How are you? Patient: I feel better.", "openai-whisper", "en"),
     )
     monkeypatch.setattr(
         voice,

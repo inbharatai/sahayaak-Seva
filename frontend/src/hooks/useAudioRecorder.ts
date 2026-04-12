@@ -11,7 +11,20 @@ export interface AudioRecorderState {
   clearRecording: () => void;
 }
 
-export function useAudioRecorder(mimeType = 'audio/webm'): AudioRecorderState {
+// Ordered preference: webm/opus → webm → mp4 (Safari/iOS) → ogg/opus → browser default ('')
+const MIME_CANDIDATES = [
+  'audio/webm;codecs=opus',
+  'audio/webm',
+  'audio/mp4',
+  'audio/ogg;codecs=opus',
+  '',
+];
+
+function getBestMimeType(): string {
+  return MIME_CANDIDATES.find((m) => !m || MediaRecorder.isTypeSupported(m)) ?? '';
+}
+
+export function useAudioRecorder(): AudioRecorderState {
   const [isRecording, setIsRecording] = useState(false);
   const [duration, setDuration] = useState(0);
   const [audioBlob, setAudioBlob] = useState<Blob | null>(null);
@@ -32,9 +45,8 @@ export function useAudioRecorder(mimeType = 'audio/webm'): AudioRecorderState {
 
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const recorder = new MediaRecorder(stream, {
-        mimeType: MediaRecorder.isTypeSupported(mimeType) ? mimeType : 'audio/webm',
-      });
+      const bestMime = getBestMimeType();
+      const recorder = new MediaRecorder(stream, bestMime ? { mimeType: bestMime } : {});
 
       recorder.ondataavailable = (e) => {
         if (e.data.size > 0) chunksRef.current.push(e.data);
@@ -42,7 +54,11 @@ export function useAudioRecorder(mimeType = 'audio/webm'): AudioRecorderState {
 
       recorder.onstop = () => {
         const blob = new Blob(chunksRef.current, { type: recorder.mimeType });
-        const ext = recorder.mimeType.includes('webm') ? 'webm' : 'ogg';
+        const mt = recorder.mimeType;
+        const ext = mt.includes('webm') ? 'webm'
+          : mt.includes('mp4') ? 'm4a'
+          : mt.includes('ogg') ? 'ogg'
+          : 'webm';
         const file = new File([blob], `recording-${Date.now()}.${ext}`, { type: recorder.mimeType });
         setAudioBlob(blob);
         setAudioFile(file);
@@ -61,7 +77,7 @@ export function useAudioRecorder(mimeType = 'audio/webm'): AudioRecorderState {
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Microphone access denied');
     }
-  }, [mimeType]);
+  }, []);
 
   const stopRecording = useCallback(() => {
     if (mediaRecorderRef.current?.state === 'recording') {
