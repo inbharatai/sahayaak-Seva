@@ -448,6 +448,41 @@ def sync_offline_data(data: dict):
                     patient_id = cur.lastrowid
                     audit_entry = (f"sync_create_{patient_type}", patient_type, patient_id,
                                    f"name={name}")
+
+                elif endpoint == "/api/notes/":
+                    title = payload.get("title", "").strip()
+                    content = payload.get("content", "").strip()
+                    if not title or not content:
+                        raise ValueError("Note requires title and content")
+                    cur = conn.execute(
+                        "INSERT INTO notes (title, content, category, tags) VALUES (?, ?, ?, ?)",
+                        (title[:300], content[:10000], payload.get("category", "general"), payload.get("tags")),
+                    )
+                    audit_entry = ("sync_create_note", "note", cur.lastrowid, f"title={title[:100]}")
+
+                elif endpoint == "/api/notes/reminders":
+                    title = payload.get("title", "").strip()
+                    due_date = payload.get("due_date")
+                    if not title or not due_date:
+                        raise ValueError("Reminder requires title and due_date")
+                    cur = conn.execute(
+                        "INSERT INTO reminders (title, description, due_date, category) VALUES (?, ?, ?, ?)",
+                        (title[:300], payload.get("description"), due_date, payload.get("category", "general")),
+                    )
+                    audit_entry = ("sync_create_reminder", "reminder", cur.lastrowid, f"title={title[:100]}")
+
+                elif endpoint == "/api/reports/visits":
+                    visit_type = payload.get("visit_type", "").strip()
+                    visit_date = payload.get("visit_date")
+                    if not visit_type or not visit_date:
+                        raise ValueError("Visit requires visit_type and visit_date")
+                    cur = conn.execute(
+                        "INSERT INTO visits (visit_type, mother_id, child_id, visit_date, notes, worker_name, location) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                        (visit_type, payload.get("mother_id"), payload.get("child_id"), visit_date,
+                         payload.get("notes"), payload.get("worker_name"), payload.get("location")),
+                    )
+                    audit_entry = ("sync_create_visit", "visit", cur.lastrowid, f"type={visit_type}")
+
                 else:
                     raise ValueError(f"Unsupported sync endpoint: {endpoint}")
 

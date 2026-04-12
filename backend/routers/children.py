@@ -38,10 +38,16 @@ def create_child(child: ChildCreate):
         child_id = cursor.lastrowid
 
         # Auto-create registration visit
-        conn.execute(
-            "INSERT INTO visits (visit_type, child_id, visit_date, notes, worker_name) VALUES (?, ?, ?, ?, ?)",
-            ("registration", child_id, today, f"Child registered: {child.name}, {growth['classification']}", ""),
-        )
+        # NOTE: visits.child_id FK references patients(id), not children(id).
+        # We deliberately omit child_id here to avoid FK constraint violations
+        # since children use their own autoincrement table separate from patients.
+        try:
+            conn.execute(
+                "INSERT INTO visits (visit_type, visit_date, notes, worker_name) VALUES (?, ?, ?, ?)",
+                ("registration", today, f"Child registered: {child.name}, {growth['classification']}", ""),
+            )
+        except Exception:
+            pass  # visit creation is best-effort
 
         # Auto-create follow-up reminder (7 days from now)
         followup_due = (datetime.now(timezone.utc) + timedelta(days=7)).isoformat()

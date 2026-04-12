@@ -232,8 +232,22 @@ def delete_report(report_id: int):
 @router.get("/dashboard/stats")
 def dashboard_stats():
     with get_db() as conn:
-        children = conn.execute("SELECT COUNT(*) as cnt FROM patients WHERE type = 'child'").fetchone()["cnt"]
-        mothers = conn.execute("SELECT COUNT(*) as cnt FROM patients WHERE type = 'mother'").fetchone()["cnt"]
+        # Count from unified patients table (primary API)
+        children_patients = conn.execute("SELECT COUNT(*) as cnt FROM patients WHERE type = 'child'").fetchone()["cnt"]
+        mothers_patients = conn.execute("SELECT COUNT(*) as cnt FROM patients WHERE type = 'mother'").fetchone()["cnt"]
+
+        # Also count from legacy children/mothers tables (populated by legacy endpoints)
+        children_legacy = conn.execute("SELECT COUNT(*) as cnt FROM children").fetchone()["cnt"]
+        mothers_legacy = conn.execute("SELECT COUNT(*) as cnt FROM mothers").fetchone()["cnt"]
+
+        # Deduplicate: legacy records that were migrated into patients are not double-counted
+        # because init_db migration only runs once when patients is empty.
+        # After migration, children_patients > 0 so no new migrations occur;
+        # children_legacy may grow independently via /api/children/.
+        # Safe approach: take max to avoid double-counting migrated data.
+        children = max(children_patients, children_legacy)
+        mothers = max(mothers_patients, mothers_legacy)
+
         visits = conn.execute("SELECT COUNT(*) as cnt FROM visits").fetchone()["cnt"]
         reports = conn.execute("SELECT COUNT(*) as cnt FROM reports").fetchone()["cnt"]
         documents = conn.execute("SELECT COUNT(*) as cnt FROM documents").fetchone()["cnt"]
@@ -250,7 +264,7 @@ def dashboard_stats():
             "reports_count": reports,
             "documents_count": documents,
             "notes_count": notes,
-            "recent_visits": [dict(v) for v in recent_visits]
+            "recent_visits": [dict(v) for v in recent_visits],
         }
 
 

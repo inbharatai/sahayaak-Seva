@@ -328,3 +328,32 @@ export const patientsAPI = {
       method: 'PUT', body: JSON.stringify({ doctor_name, doctor_registration }),
     }),
 };
+
+// Government Schemes
+export const schemesAPI = {
+  list: () =>
+    request<{ schemes: Array<{ id: string; name: string; category: string; target: string; benefit: string; eligibility: string; website?: string }>; total: number }>('/api/schemes/list'),
+  query: (query: string, language = 'en', scheme_id?: string) =>
+    request<{ query: string; answer: string; relevant_schemes: string[]; language: string }>('/api/schemes/info', {
+      method: 'POST',
+      body: JSON.stringify({ query, language, scheme_id }),
+    }),
+  getScheme: (scheme_id: string) =>
+    request<{ id: string; name: string; category: string; target: string; benefit: string; eligibility: string; website?: string }>(`/api/schemes/info/${encodeURIComponent(scheme_id)}`),
+};
+
+// Health News & Seva Feed
+export const newsAPI = {
+  feed: (opts: { lang?: string; state?: string; category?: string; tab?: 'news' | 'seva' } = {}) => {
+    const params = new URLSearchParams();
+    if (opts.lang) params.set('lang', opts.lang);
+    if (opts.state) params.set('state', opts.state);
+    if (opts.category) params.set('category', opts.category);
+    if (opts.tab) params.set('tab', opts.tab);
+    const qs = params.toString();
+    return request<{ items: Array<{ id: string; title: string; summary: string; category: string; source: string; date: string; url: string; tab: string }>; total: number; tab: string; lang: string }>(`/api/news/feed${qs ? `?${qs}` : ''}`);
+  },
+  categories: (tab?: 'news' | 'seva') =>
+    request<{ categories: Array<{ id: string; label: string }>; tab: string }>(`/api/news/categories${tab ? `?tab=${tab}` : ''}`),
+  clearCache: () => request('/api/news/cache', { method: 'DELETE' }),
+};

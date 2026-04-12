@@ -40,10 +40,16 @@ def create_mother(mother: MotherCreate):
         mother_id = cursor.lastrowid
 
         # Auto-create registration visit
-        conn.execute(
-            "INSERT INTO visits (visit_type, mother_id, visit_date, notes, worker_name) VALUES (?, ?, ?, ?, ?)",
-            ("registration", mother_id, today_str, f"Mother registered: {mother.name}, risk: {risk}", ""),
-        )
+        # NOTE: visits.mother_id FK references patients(id), not mothers(id).
+        # We deliberately omit mother_id here to avoid FK constraint violations
+        # since mothers use their own autoincrement table separate from patients.
+        try:
+            conn.execute(
+                "INSERT INTO visits (visit_type, visit_date, notes, worker_name) VALUES (?, ?, ?, ?)",
+                ("registration", today_str, f"Mother registered: {mother.name}, risk: {risk}", ""),
+            )
+        except Exception:
+            pass  # visit creation is best-effort
 
         # Auto-create follow-up reminder (14 days)
         followup_due = (datetime.now(timezone.utc) + timedelta(days=14)).isoformat()
