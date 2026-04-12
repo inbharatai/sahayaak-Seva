@@ -15,14 +15,9 @@ export default function AuthGate({ children }: { children: React.ReactNode }) {
   const { t } = useTranslation();
   const isPublic = PUBLIC_PATHS.has(pathname);
 
-  // Demo mode always bypasses auth — regardless of whether Supabase is configured
-  if (ALLOW_DEMO_MODE) {
-    return <>{children}</>;
-  }
-
   useEffect(() => {
-    // When Supabase is not configured, operate in open/demo mode — skip auth redirects
-    if (!configured) return;
+    // Demo mode or unconfigured Supabase — skip all auth redirects
+    if (ALLOW_DEMO_MODE || !configured) return;
     if (loading) return;
 
     if (!user && !isPublic) {
@@ -34,6 +29,11 @@ export default function AuthGate({ children }: { children: React.ReactNode }) {
       router.replace('/dashboard');
     }
   }, [configured, isPublic, loading, pathname, router, user]);
+
+  // Demo mode always bypasses auth — regardless of whether Supabase is configured
+  if (ALLOW_DEMO_MODE) {
+    return <>{children}</>;
+  }
 
   // When Supabase is not configured, bypass auth entirely (demo / local-dev mode)
   if (!configured) {
