@@ -1,7 +1,7 @@
 services:
   # ── Backend: FastAPI + SQLite ───────────────────────────────────────────────
   - type: web
-    name: sahaayakseva-api
+    name: rhcf-seva-api
     runtime: python
     plan: free
     region: singapore  # closest to India
@@ -12,17 +12,23 @@ services:
       - key: PYTHON_VERSION
         value: "3.12.0"
       - key: OPENAI_API_KEY
-        sync: false          # set manually in Render dashboard
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false
       - key: SERPER_API_KEY
         sync: false
+      - key: DATABASE_URL
+        sync: false
       - key: SAHAAYAK_API_KEY
-        generateValue: true  # auto-generate a random secret
+        sync: false
       - key: SAHAAYAK_REQUIRE_API_KEY
         value: "true"
-      - key: SAHAAYAK_CORS_ORIGINS
-        value: https://sahaayakseva.onrender.com
+      - key: SAHAAYAK_RATE_LIMIT_WINDOW_SECONDS
+        value: "60"
       - key: SAHAAYAK_RATE_LIMIT_MAX_REQUESTS
         value: "180"
+      - key: SAHAAYAK_CORS_ORIGINS
+        sync: false
       - key: SUPABASE_URL
         sync: false
       - key: SUPABASE_ANON_KEY
@@ -32,7 +38,7 @@ services:
 
   # ── Frontend: Next.js ───────────────────────────────────────────────────────
   - type: web
-    name: sahaayakseva
+    name: rhcf-seva-web
     runtime: node
     plan: free
     region: singapore
@@ -52,5 +58,3 @@ services:
         sync: false
       - key: NEXT_PUBLIC_ALLOW_DEMO_MODE
         value: "false"
-      - key: PORT
-        value: "3000"
