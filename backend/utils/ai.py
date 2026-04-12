@@ -1096,46 +1096,28 @@ _EXTRACT_PROMPTS = {
         '  - Proposed_Visit_Date must be YYYY-MM-DD format\n'
         '  - Parse relative dates ("next Monday", "আগামী সোমবার", "अगले सोमवार") relative to today\n\n'
         "IMPORTANT: ALL output values MUST be in English/ASCII. Never return Bengali or Hindi text in enum fields.\n\n"
-        "Return JSON with EXACTLY these keys:\n"
+        "Return JSON with EXACTLY these 16 keys and no others:\n"
         "{\n"
-        '  "rha_name": null,\n'
-        '  "branch_name": null,\n'
-        '  "village_name": null,\n'
-        '  "household_number": null,\n'
-        '  "patient_name": null,\n'
-        '  "patient_gender": "Male|Female|Other",\n'
-        '  "patient_age": null,\n'
-        '  "patient_mobile_number": null,\n'
-        '  "present_absent": "Present|Absent",\n'
-        '  "under_treatment": "RHCF|Others|No",\n'
-        '  "aware_of_rhcf": "Y|N",\n'
-        '  "patient_illness": null,\n'
-        '  "eye_test": "Y|N",\n'
-        '  "bp_reading": null,\n'
-        '  "sugar_test": null,\n'
-        '  "proposed_visit_date": null,\n'
-        '  "field_confidence": {\n'
-        '    "rha_name": "high|low",\n'
-        '    "branch_name": "high|low",\n'
-        '    "village_name": "high|low",\n'
-        '    "household_number": "high|low",\n'
-        '    "patient_name": "high|low",\n'
-        '    "patient_gender": "high|low",\n'
-        '    "patient_age": "high|low",\n'
-        '    "patient_mobile_number": "high|low",\n'
-        '    "present_absent": "high|low",\n'
-        '    "under_treatment": "high|low",\n'
-        '    "aware_of_rhcf": "high|low",\n'
-        '    "patient_illness": "high|low",\n'
-        '    "eye_test": "high|low",\n'
-        '    "bp_reading": "high|low",\n'
-        '    "sugar_test": "high|low",\n'
-        '    "proposed_visit_date": "high|low"\n'
-        "  }\n"
+        '  "rha_name": "string or null",\n'
+        '  "branch_name": "string or null",\n'
+        '  "village_name": "string or null",\n'
+        '  "household_number": "string or null",\n'
+        '  "patient_name": "string or null",\n'
+        '  "patient_gender": "Male or Female or Other or null",\n'
+        '  "patient_age": "string or null",\n'
+        '  "patient_mobile_number": "string or null",\n'
+        '  "present_absent": "Present or Absent or null",\n'
+        '  "under_treatment": "RHCF or Others or No or null",\n'
+        '  "aware_of_rhcf": "Y or N or null",\n'
+        '  "patient_illness": "string or null",\n'
+        '  "eye_test": "Y or N or null",\n'
+        '  "bp_reading": "string in systolic/diastolic format or null",\n'
+        '  "sugar_test": "numeric string in mg/dL or null",\n'
+        '  "proposed_visit_date": "YYYY-MM-DD string or null"\n'
         "}\n\n"
-        "Use null for fields not mentioned in the transcript.\n"
-        'Set confidence to "low" for any value you are uncertain about.\n'
-        "Do NOT fabricate data — only extract what is actually spoken."
+        "Use null for any field not mentioned in the transcript.\n"
+        "Do NOT fabricate data — only extract what is actually spoken.\n"
+        "Do NOT add any extra keys beyond the 16 listed above."
     ),
 }
 
@@ -1244,7 +1226,6 @@ def extract_from_transcript(
             }
 
         # Guard against AI leaking confidence strings ("high"/"low") into field values.
-        # This can happen when the model confuses the field_confidence schema with actual values.
         if mode == "patient_form" and isinstance(parsed, dict):
             _CONFIDENCE_LEAK_VALUES = {"high", "low"}
             _ENUM_FIELDS = {
@@ -1254,13 +1235,22 @@ def extract_from_transcript(
                 "aware_of_rhcf": {"Y", "N"},
                 "eye_test": {"Y", "N"},
             }
-            for field, value in list(parsed.items()):
-                if field == "field_confidence":
+            # Drop any unexpected extra keys (like field_confidence) before returning
+            _EXPECTED_KEYS = {
+                "rha_name", "branch_name", "village_name", "household_number",
+                "patient_name", "patient_gender", "patient_age", "patient_mobile_number",
+                "present_absent", "under_treatment", "aware_of_rhcf", "patient_illness",
+                "eye_test", "bp_reading", "sugar_test", "proposed_visit_date",
+            }
+            for key in list(parsed.keys()):
+                if key not in _EXPECTED_KEYS:
+                    del parsed[key]
                     continue
+                value = parsed[key]
                 # If a non-enum field got "high" or "low" as its value → null it
                 if isinstance(value, str) and value.lower() in _CONFIDENCE_LEAK_VALUES:
-                    if field not in _ENUM_FIELDS:
-                        parsed[field] = None
+                    if key not in _ENUM_FIELDS:
+                        parsed[key] = None
 
         return {
             "success": True,
