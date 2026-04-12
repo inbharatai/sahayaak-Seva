@@ -181,14 +181,14 @@ You help with:
 
 Always provide accurate, helpful, and culturally sensitive responses.
 When advising on health, always recommend consulting a doctor for serious concerns.
-Respond in the language the user writes in when possible."""
+Always respond in English by default. Only respond in another language if the user explicitly writes their message in that language."""
 
 
 def chat_completion(message: str, context: str = None) -> dict:
     ai = get_client()
     if not ai:
         return {
-            "response": "AI सहायक अभी उपलब्ध नहीं है। बच्चों की निगरानी, माताओं की ट्रैकिंग, सरकारी योजनाएं और पोषण मार्गदर्शन जैसी सुविधाएं सामान्य रूप से काम कर रही हैं। AI chat के लिए कृपया अपने supervisor से संपर्क करें।\n\n(AI assistant is currently offline. Core features — children monitoring, mothers tracking, government schemes, and nutrition guidance — work normally. Contact your supervisor to enable AI chat.)",
+            "response": "AI assistant is currently offline. Core features — children monitoring, mothers tracking, government schemes, and nutrition guidance — work normally. Contact your supervisor to enable AI chat.",
             "tokens_used": 0
         }
 
@@ -212,7 +212,7 @@ def chat_completion(message: str, context: str = None) -> dict:
         }
     except Exception as exc:
         return {
-            "response": "AI सहायक अभी उपलब्ध नहीं है। (AI assistant temporarily unavailable. Please try again.)",
+            "response": "AI assistant is temporarily unavailable. Please try again in a moment.",
             "tokens_used": 0
         }
 

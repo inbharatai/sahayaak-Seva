@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { usePathname } from 'next/navigation';
 import Sidebar from '@/components/Sidebar';
 import Header from '@/components/Header';
@@ -18,6 +18,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const pathname = usePathname();
   const isLanding = pathname === '/';
+  const mainRef = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    mainRef.current?.scrollTo(0, 0);
+  }, [pathname]);
 
   return (
     <html lang="en">
@@ -56,7 +61,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                   <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
                   <div className="flex-1 flex flex-col overflow-hidden">
                     <Header onMenuToggle={() => setSidebarOpen(!sidebarOpen)} />
-                    <main id="main-content" className="flex-1 overflow-y-auto p-4 md:p-6 pb-safe" role="main">
+                    <main ref={mainRef} id="main-content" className="flex-1 overflow-y-auto p-4 md:p-6 pb-safe" role="main">
                       {children}
                     </main>
                   </div>

@@ -129,8 +129,8 @@ export default function ChatPage() {
     <div className="max-w-4xl mx-auto flex flex-col" style={{ height: 'calc(100dvh - 120px)' }}>
       <div className="flex items-center justify-between mb-4">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">{t('chat.title')}</h1>
-          <p className="text-gray-500 text-sm">{t('chat.subtitle')}</p>
+          <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100">{t('chat.title')}</h1>
+          <p className="text-gray-500 dark:text-gray-400 text-sm">{t('chat.subtitle')}</p>
         </div>
         <button
           onClick={() => setShowTranslate(!showTranslate)}
@@ -142,19 +142,19 @@ export default function ChatPage() {
 
       {/* Translation Panel */}
       {showTranslate && (
-        <div className="bg-white rounded-xl border p-4 mb-4 space-y-3">
-          <h3 className="font-medium text-gray-800">{t('chat.translation')}</h3>
+        <div className="bg-white dark:bg-gray-900 rounded-xl border dark:border-gray-700 p-4 mb-4 space-y-3">
+          <h3 className="font-medium text-gray-800 dark:text-gray-200">{t('chat.translation')}</h3>
           <textarea
             value={translateText}
             onChange={(e) => setTranslateText(e.target.value)}
             placeholder={t('chat.enter_text')}
-            className="w-full border rounded-lg p-2 text-sm resize-none h-20"
+            className="w-full border dark:border-gray-600 rounded-lg p-2 text-sm resize-none h-20 bg-white dark:bg-gray-800 dark:text-gray-100"
           />
           <div className="flex gap-2 items-center">
             <select
               value={targetLang}
               onChange={(e) => setTargetLang(e.target.value)}
-              className="border rounded-lg px-2 py-1.5 text-sm"
+              className="border dark:border-gray-600 rounded-lg px-2 py-1.5 text-sm bg-white dark:bg-gray-800 dark:text-gray-100"
             >
               <option value="hi">हिंदी</option>
               <option value="en">English</option>
@@ -174,13 +174,13 @@ export default function ChatPage() {
             </button>
           </div>
           {translatedResult && (
-            <div className="bg-gray-50 rounded-lg p-3 text-sm">{translatedResult}</div>
+            <div className="bg-gray-50 dark:bg-gray-800 dark:text-gray-200 rounded-lg p-3 text-sm">{translatedResult}</div>
           )}
         </div>
       )}
 
       {/* Messages */}
-      <div className="flex-1 bg-white rounded-xl border overflow-y-auto p-4 space-y-4 scrollbar-thin">
+      <div className="flex-1 bg-white dark:bg-gray-900 rounded-xl border dark:border-gray-700 overflow-y-auto p-4 space-y-4 scrollbar-thin">
         {messages.length === 0 && (
           <div className="text-center text-gray-400 py-12">
             <img src="/icons/logo-192.png" alt="" width={48} height={48} className="rounded-xl mx-auto mb-3" />
@@ -191,7 +191,7 @@ export default function ChatPage() {
                 <button
                   key={q}
                   onClick={() => sendMessage(q)}
-                  className="px-3 py-1.5 bg-gray-100 text-gray-600 rounded-full text-xs hover:bg-gray-200"
+                  className="px-3 py-1.5 bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 rounded-full text-xs hover:bg-gray-200 dark:hover:bg-gray-700"
                 >
                   {q}
                 </button>
@@ -205,7 +205,7 @@ export default function ChatPage() {
             <div className={`max-w-[85%] sm:max-w-[80%] rounded-2xl px-4 py-2.5 ${
               msg.role === 'user'
                 ? 'bg-seva-500 text-white rounded-br-md'
-                : 'bg-gray-100 text-gray-800 rounded-bl-md'
+                : 'bg-gray-100 dark:bg-gray-800 text-gray-800 dark:text-gray-200 rounded-bl-md'
             }`}>
               <div className="text-sm whitespace-pre-wrap prose prose-sm max-w-none">
                 {msg.role === 'assistant' ? (
@@ -233,11 +233,11 @@ export default function ChatPage() {
 
         {loading && (
           <div className="flex justify-start">
-            <div className="bg-gray-100 rounded-2xl px-4 py-3 rounded-bl-md">
+            <div className="bg-gray-100 dark:bg-gray-800 rounded-2xl px-4 py-3 rounded-bl-md">
               <div className="flex gap-1">
-                <span className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: '0ms' }}></span>
-                <span className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: '150ms' }}></span>
-                <span className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: '300ms' }}></span>
+                <span className="w-2 h-2 bg-gray-400 dark:bg-gray-500 rounded-full animate-bounce" style={{ animationDelay: '0ms' }}></span>
+                <span className="w-2 h-2 bg-gray-400 dark:bg-gray-500 rounded-full animate-bounce" style={{ animationDelay: '150ms' }}></span>
+                <span className="w-2 h-2 bg-gray-400 dark:bg-gray-500 rounded-full animate-bounce" style={{ animationDelay: '300ms' }}></span>
               </div>
             </div>
           </div>
@@ -265,7 +265,7 @@ export default function ChatPage() {
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && sendMessage()}
           placeholder={t('chat.placeholder')}
-          className="flex-1 border rounded-xl px-4 py-3 text-base focus:outline-none focus:ring-2 focus:ring-seva-500"
+          className="flex-1 border dark:border-gray-600 rounded-xl px-4 py-3 text-base bg-white dark:bg-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-seva-500"
           disabled={loading}
         />
         <button

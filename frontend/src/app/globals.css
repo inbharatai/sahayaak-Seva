@@ -9,7 +9,11 @@
 }
 
 .dark {
+  --foreground-rgb: 229, 231, 235;
+  --background-rgb: 3, 7, 18;
   color-scheme: dark;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
 body {
