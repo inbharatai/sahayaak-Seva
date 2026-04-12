@@ -22,7 +22,9 @@ logger = logging.getLogger("sahaayak")
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 
 API_KEY = os.getenv("SAHAAYAK_API_KEY", "")
-REQUIRE_API_KEY = os.getenv("SAHAAYAK_REQUIRE_API_KEY", "true").strip().lower() == "true"
+# Auto-disable API key requirement when no key is configured
+_require_env = os.getenv("SAHAAYAK_REQUIRE_API_KEY", "").strip().lower()
+REQUIRE_API_KEY = _require_env == "true" and bool(API_KEY)
 RATE_LIMIT_WINDOW_SECONDS = int(os.getenv("SAHAAYAK_RATE_LIMIT_WINDOW_SECONDS", "60"))
 RATE_LIMIT_MAX_REQUESTS = int(os.getenv("SAHAAYAK_RATE_LIMIT_MAX_REQUESTS", "180"))
 MAX_BUCKET_IPS = int(os.getenv("SAHAAYAK_MAX_BUCKET_IPS", "10000"))
@@ -230,8 +232,6 @@ def _is_public_route(path: str) -> bool:
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     init_db()
-    if REQUIRE_API_KEY and not API_KEY:
-        raise RuntimeError("SAHAAYAK_API_KEY is required when SAHAAYAK_REQUIRE_API_KEY=true")
 
     # Start background scheduler for due-date notifications
     scheduler = None
