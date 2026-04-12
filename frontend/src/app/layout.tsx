@@ -42,7 +42,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <title>RHCF Seva</title>
         <meta name="description" content="AI-powered platform for Community Health Workers" />
       </head>
-      <body className="bg-gray-50 dark:bg-gray-950 min-h-screen">
+      <body className={`bg-gray-50 dark:bg-gray-950 ${isLanding ? 'min-h-screen' : 'h-screen overflow-hidden'}`}>
         <a href="#main-content" className="sr-only focus:not-sr-only focus:absolute focus:z-[100] focus:top-2 focus:left-2 focus:px-4 focus:py-2 focus:bg-seva-600 focus:text-white focus:rounded-lg focus:text-sm focus:font-medium">
           Skip to main content
         </a>
@@ -57,7 +57,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               {isLanding ? (
                 <main id="main-content">{children}</main>
               ) : (
-                <div className="flex h-screen-safe overflow-hidden max-h-screen">
+                <div className="flex h-full overflow-hidden">
                   <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
                   <div className="flex-1 flex flex-col overflow-hidden">
                     <Header onMenuToggle={() => setSidebarOpen(!sidebarOpen)} />
