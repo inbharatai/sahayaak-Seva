@@ -13,8 +13,8 @@ from fastapi import FastAPI, Query
 from fastapi import Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
-from database import init_db
-from routers import chat, voice, ocr, translation, nutrition, reports, notes, tasks, email, push, alerts, calendar, field_survey, patients
+from database import init_db, get_db
+from routers import chat, voice, ocr, translation, nutrition, reports, notes, tasks, email, push, alerts, calendar, field_survey, patients, children, mothers, schemes, news
 from utils.audit import get_audit_logs, log_action, get_audit_entity_types
 from utils.growth import classify_growth
 
@@ -328,6 +328,10 @@ app.include_router(alerts.router)
 app.include_router(calendar.router)
 app.include_router(field_survey.router)
 app.include_router(patients.router)
+app.include_router(children.router)
+app.include_router(mothers.router)
+app.include_router(schemes.router)
+app.include_router(news.router)
 
 
 @app.get("/")
