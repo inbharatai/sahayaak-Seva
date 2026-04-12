@@ -15,6 +15,11 @@ export default function AuthGate({ children }: { children: React.ReactNode }) {
   const { t } = useTranslation();
   const isPublic = PUBLIC_PATHS.has(pathname);
 
+  // Demo mode always bypasses auth — regardless of whether Supabase is configured
+  if (ALLOW_DEMO_MODE) {
+    return <>{children}</>;
+  }
+
   useEffect(() => {
     // When Supabase is not configured, operate in open/demo mode — skip auth redirects
     if (!configured) return;
