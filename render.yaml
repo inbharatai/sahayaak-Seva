@@ -22,13 +22,13 @@ services:
       - key: SAHAAYAK_API_KEY
         sync: false
       - key: SAHAAYAK_REQUIRE_API_KEY
-        value: "true"
+        value: "false"
       - key: SAHAAYAK_RATE_LIMIT_WINDOW_SECONDS
         value: "60"
       - key: SAHAAYAK_RATE_LIMIT_MAX_REQUESTS
         value: "180"
       - key: SAHAAYAK_CORS_ORIGINS
-        sync: false
+        value: "https://rhcf-seva-web.onrender.com,http://localhost:3000,http://localhost:3006"
       - key: SUPABASE_URL
         sync: false
       - key: SUPABASE_ANON_KEY
@@ -49,12 +49,12 @@ services:
       - key: NODE_VERSION
         value: "20"
       - key: NEXT_PUBLIC_API_URL
-        sync: false          # set to https://sahaayakseva-api.onrender.com
+        value: "https://rhcf-seva-api.onrender.com"
       - key: NEXT_PUBLIC_API_KEY
-        sync: false          # must match SAHAAYAK_API_KEY on backend
+        sync: false
       - key: NEXT_PUBLIC_SUPABASE_URL
         sync: false
       - key: NEXT_PUBLIC_SUPABASE_ANON_KEY
         sync: false
       - key: NEXT_PUBLIC_ALLOW_DEMO_MODE
-        value: "false"
+        value: "true"

@@ -39,6 +39,7 @@ _default_origins = [
     "http://127.0.0.1:3001",
     "http://127.0.0.1:3006",
     "http://127.0.0.1:3009",
+    "https://rhcf-seva-web.onrender.com",
 ]
 CORS_ORIGINS = [
     origin.strip()
