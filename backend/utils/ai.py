@@ -1243,6 +1243,25 @@ def extract_from_transcript(
                 "error": None,
             }
 
+        # Guard against AI leaking confidence strings ("high"/"low") into field values.
+        # This can happen when the model confuses the field_confidence schema with actual values.
+        if mode == "patient_form" and isinstance(parsed, dict):
+            _CONFIDENCE_LEAK_VALUES = {"high", "low"}
+            _ENUM_FIELDS = {
+                "patient_gender": {"Male", "Female", "Other"},
+                "present_absent": {"Present", "Absent"},
+                "under_treatment": {"RHCF", "Others", "No"},
+                "aware_of_rhcf": {"Y", "N"},
+                "eye_test": {"Y", "N"},
+            }
+            for field, value in list(parsed.items()):
+                if field == "field_confidence":
+                    continue
+                # If a non-enum field got "high" or "low" as its value → null it
+                if isinstance(value, str) and value.lower() in _CONFIDENCE_LEAK_VALUES:
+                    if field not in _ENUM_FIELDS:
+                        parsed[field] = None
+
         return {
             "success": True,
             "extracted_data": parsed,
