@@ -282,8 +282,10 @@ async def security_middleware(request: Request, call_next):
     if content_length and int(content_length) > MAX_REQUEST_BODY_BYTES:
         return JSONResponse(status_code=413, content={"detail": "Request body too large"})
 
-    # Enforce API key for non-public routes.
-    if REQUIRE_API_KEY and not _is_public_route(path):
+    # Optional API key enforcement (only active when both env vars are set).
+    # When no SAHAAYAK_API_KEY is configured, all routes are open — rate limiting
+    # and CORS still protect against abuse.
+    if API_KEY and REQUIRE_API_KEY and not _is_public_route(path):
         provided = request.headers.get("x-api-key", "")
         if not provided or not hmac.compare_digest(provided, API_KEY):
             logger.warning("Unauthorized request to %s from %s", path, _get_client_ip(request))
