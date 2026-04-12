@@ -57,7 +57,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               {isLanding ? (
                 <main id="main-content">{children}</main>
               ) : (
-                <div className="flex h-screen-safe overflow-hidden">
+                <div className="flex h-screen-safe overflow-hidden max-h-screen">
                   <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
                   <div className="flex-1 flex flex-col overflow-hidden">
                     <Header onMenuToggle={() => setSidebarOpen(!sidebarOpen)} />

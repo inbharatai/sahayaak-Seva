@@ -33,6 +33,7 @@ input, select, textarea {
 .h-screen-safe {
   height: 100vh;
   height: 100dvh;
+  max-height: -webkit-fill-available;
 }
 
 /* Touch optimization */

@@ -91,8 +91,8 @@ export default function DashboardPage() {
   return (
     <div className="max-w-7xl mx-auto space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-gray-900">{t('dashboard.title')}</h1>
-        <p className="text-gray-500 mt-1">{t('dashboard.welcome')}</p>
+        <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100">{t('dashboard.title')}</h1>
+        <p className="text-gray-500 dark:text-gray-400 mt-1">{t('dashboard.welcome')}</p>
       </div>
 
       {/* Stats Grid */}
@@ -141,7 +141,7 @@ export default function DashboardPage() {
                   }`}>
                     {alert.type === 'task' ? t('dashboard.task') : t('dashboard.reminder')}
                   </span>
-                  <span className="text-sm font-medium text-gray-900">{alert.title}</span>
+                  <span className="text-sm font-medium text-gray-900 dark:text-gray-100">{alert.title}</span>
                   {alert.description && (
                     <p className="text-xs text-gray-500 mt-0.5 leading-relaxed">{alert.description}</p>
                   )}
@@ -156,9 +156,9 @@ export default function DashboardPage() {
       )}
 
       {/* Daily AI Field Summary */}
-      <div className="bg-white rounded-xl shadow-sm border p-4">
+      <div className="bg-white dark:bg-gray-900 rounded-xl shadow-sm border dark:border-gray-700 p-4">
         <div className="flex items-center justify-between mb-3">
-          <h2 className="text-lg font-semibold text-gray-800">📊 {t('dashboard.daily_summary')}</h2>
+          <h2 className="text-lg font-semibold text-gray-800 dark:text-gray-200">📊 {t('dashboard.daily_summary')}</h2>
           <button
             onClick={() => generateDailySummary(!!dailySummary)}
             disabled={summaryLoading}
@@ -243,7 +243,7 @@ export default function DashboardPage() {
                       {t('dashboard.ai_screening_alert')}
                     </span>
                   </div>
-                  <p className="text-sm font-medium text-gray-900 leading-snug">{rem.title}</p>
+                  <p className="text-sm font-medium text-gray-900 dark:text-gray-100 leading-snug">{rem.title}</p>
                   {rem.description && (
                     <p className="text-xs text-gray-500 mt-1 leading-relaxed">{rem.description}</p>
                   )}
@@ -264,8 +264,8 @@ export default function DashboardPage() {
 
       {/* Alerts */}
       {alerts.length > 0 && (
-        <div className="bg-white rounded-xl shadow-sm border p-4">
-          <h2 className="text-lg font-semibold text-gray-800 mb-3">⚠️ {t('dashboard.alerts')} ({alerts.length})</h2>
+        <div className="bg-white dark:bg-gray-900 rounded-xl shadow-sm border dark:border-gray-700 p-4">
+          <h2 className="text-lg font-semibold text-gray-800 dark:text-gray-200 mb-3">⚠️ {t('dashboard.alerts')} ({alerts.length})</h2>
           <div className="space-y-2">
             {alerts.slice(0, 5).map((alert, i) => (
               <div
@@ -289,8 +289,8 @@ export default function DashboardPage() {
 
       {/* Patient Summary */}
       {patientStats && (
-        <div className="bg-white rounded-xl shadow-sm border p-4">
-          <h2 className="text-lg font-semibold text-gray-800 mb-3">📊 {t('dashboard.patient_summary')}</h2>
+        <div className="bg-white dark:bg-gray-900 rounded-xl shadow-sm border dark:border-gray-700 p-4">
+          <h2 className="text-lg font-semibold text-gray-800 dark:text-gray-200 mb-3">📊 {t('dashboard.patient_summary')}</h2>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
             <div className="bg-gray-50 rounded-lg p-3 text-center">
               <div className="text-xl font-bold">{patientStats?.total ?? 0}</div>
@@ -313,8 +313,8 @@ export default function DashboardPage() {
       )}
 
       {/* NGO Workflows */}
-      <div className="bg-white rounded-xl shadow-sm border p-4">
-        <h2 className="text-lg font-semibold text-gray-800 mb-3">🔄 {t('dashboard.workflows')}</h2>
+      <div className="bg-white dark:bg-gray-900 rounded-xl shadow-sm border dark:border-gray-700 p-4">
+        <h2 className="text-lg font-semibold text-gray-800 dark:text-gray-200 mb-3">🔄 {t('dashboard.workflows')}</h2>
         <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
           <Link href="/field-form" className="bg-emerald-50 text-emerald-700 rounded-lg p-4 text-center card-hover block border border-emerald-100">
             <div className="text-2xl mb-1">📋</div>
@@ -345,8 +345,8 @@ export default function DashboardPage() {
       </div>
 
       {/* Quick Actions */}
-      <div className="bg-white rounded-xl shadow-sm border p-4">
-        <h2 className="text-lg font-semibold text-gray-800 mb-3">⚡ {t('dashboard.quick_actions')}</h2>
+      <div className="bg-white dark:bg-gray-900 rounded-xl shadow-sm border dark:border-gray-700 p-4">
+        <h2 className="text-lg font-semibold text-gray-800 dark:text-gray-200 mb-3">⚡ {t('dashboard.quick_actions')}</h2>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
           <Link href="/chat" className="bg-seva-50 text-seva-700 rounded-lg p-3 text-center card-hover block">
             <div className="text-2xl mb-1">💬</div>
@@ -373,11 +373,11 @@ export default function DashboardPage() {
 
       {/* Recent Visits */}
       {stats?.recent_visits && stats.recent_visits.length > 0 && (
-        <div className="bg-white rounded-xl shadow-sm border p-4">
-          <h2 className="text-lg font-semibold text-gray-800 mb-3">📍 {t('dashboard.recent_visits')}</h2>
+        <div className="bg-white dark:bg-gray-900 rounded-xl shadow-sm border dark:border-gray-700 p-4">
+          <h2 className="text-lg font-semibold text-gray-800 dark:text-gray-200 mb-3">📍 {t('dashboard.recent_visits')}</h2>
           <div className="space-y-2">
             {stats.recent_visits.map((visit) => (
-              <div key={visit.id} className="flex items-center justify-between p-2 bg-gray-50 rounded-lg">
+              <div key={visit.id} className="flex items-center justify-between p-2 bg-gray-50 dark:bg-gray-800 rounded-lg">
                 <div>
                   <span className="font-medium text-sm">{t(`reports.${visit.visit_type}`) || visit.visit_type}</span>
                   {visit.worker_name && <span className="text-xs text-gray-500 ml-2">{t('common.by')} {visit.worker_name}</span>}
