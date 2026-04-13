@@ -42,7 +42,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <title>RHCF Seva</title>
         <meta name="description" content="AI-powered platform for Community Health Workers" />
       </head>
-      <body className={`bg-gray-50 dark:bg-gray-950 ${isLanding ? 'min-h-screen' : 'h-screen overflow-hidden'}`}>
+      <body className={`bg-gray-50 dark:bg-gray-950 ${isLanding ? 'min-h-screen' : 'h-screen-safe overflow-hidden'}`}>
         <a href="#main-content" className="sr-only focus:not-sr-only focus:absolute focus:z-[100] focus:top-2 focus:left-2 focus:px-4 focus:py-2 focus:bg-seva-600 focus:text-white focus:rounded-lg focus:text-sm focus:font-medium">
           Skip to main content
         </a>

@@ -126,7 +126,7 @@ export default function ChatPage() {
   }
 
   return (
-    <div className="max-w-4xl mx-auto flex flex-col" style={{ height: 'calc(100dvh - 120px)' }}>
+    <div className="max-w-4xl mx-auto flex flex-col" style={{ height: 'calc(100% - 16px)' }}>
       <div className="flex items-center justify-between mb-4">
         <div>
           <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100">{t('chat.title')}</h1>
