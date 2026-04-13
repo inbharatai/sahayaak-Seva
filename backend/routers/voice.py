@@ -68,12 +68,80 @@ def _normalize_stt_language(language: str | None) -> str | None:
     return primary
 
 
+def _postprocess_transcript(text: str) -> str:
+    """
+    Post-process transcript to fix common Whisper mistakes:
+    - Email addresses: "at" → "@", "dot" → ".", fix merged domains
+    """
+    import re
+
+    if not text:
+        return text
+
+    result = text
+
+    # Order matters — apply more specific patterns first
+
+    # 1. "word at domain dot tld" → "word@domain.tld"
+    result = re.sub(
+        r"(\w+)\s+at\s+(gmail|yahoo|hotmail|outlook|rediffmail|protonmail|icloud|aol|live|msn|ymail)\s+dot\s+(com|in|org|net)\b",
+        r"\1@\2.\3",
+        result,
+        flags=re.IGNORECASE
+    )
+
+    # 2. "word at domain.tld" → "word@domain.tld"
+    result = re.sub(
+        r"(\w+)\s+at\s+(gmail|yahoo|hotmail|outlook|rediffmail|protonmail|icloud|aol|live|msn|ymail)\.(com|in|org|net)\b",
+        r"\1@\2.\3",
+        result,
+        flags=re.IGNORECASE
+    )
+
+    # 3. "word at word dot tld" (generic domains)
+    result = re.sub(
+        r"(\w+)\s+at\s+(\w+)\s+dot\s+(com|in|org|net)\b",
+        r"\1@\2.\3",
+        result,
+        flags=re.IGNORECASE
+    )
+
+    # 4. "word at word.tld" (generic domains)
+    result = re.sub(
+        r"(\w+)\s+at\s+(\w+)\.(com|in|org|net)\b",
+        r"\1@\2.\3",
+        result,
+        flags=re.IGNORECASE
+    )
+
+    # 5. Fix merged email WITHOUT space: "usernamegmail.com" → "username@gmail.com"
+    # Use word boundary and lookbehind to avoid re-matching valid emails
+    result = re.sub(
+        r"\b(\w+?)(gmail|yahoo|hotmail|outlook)\.(com|in|org|net)\b",
+        r"\1@\2.\3",
+        result,
+        flags=re.IGNORECASE
+    )
+
+    # 6. Fix merged email WITH space: "username gmail.com" → "username@gmail.com"
+    result = re.sub(
+        r"\b(\w+)\s+(gmail|yahoo|hotmail|outlook)\.(com|in|org|net)\b",
+        r"\1@\2.\3",
+        result,
+        flags=re.IGNORECASE
+    )
+
+    return result
+
+
 def _build_whisper_prompt(language: str | None, translate_to_english: bool) -> str:
     prompt_parts = [
         "Community health worker field conversation.",
         "Expected languages are Bengali, Hindi, or English.",
         "Do not invent words or sentences when audio is unclear.",
         "Prefer omission over guessing.",
+        "When the speaker says an email address, format it correctly with @ symbol.",
+        "Example: 'ritu004 at gmail dot com' should be 'ritu004@gmail.com'.",
     ]
 
     if language == "bn":
@@ -147,7 +215,7 @@ def _transcribe_with_whisper(
                             kwargs["language"] = whisper_lang
                         kwargs["response_format"] = "verbose_json"
                         result = groq.audio.transcriptions.create(**kwargs)
-                text = result.text.strip()
+                text = _postprocess_transcript(result.text.strip())
                 if text:
                     detected = _extract_detected_language(result, whisper_lang)
                     return text, "groq-whisper-large-v3", detected
@@ -172,7 +240,7 @@ def _transcribe_with_whisper(
                             kwargs["language"] = whisper_lang
                         kwargs["response_format"] = "verbose_json"
                         result = ai.audio.transcriptions.create(**kwargs)
-                text = result.text.strip()
+                text = _postprocess_transcript(result.text.strip())
                 if text:
                     detected = _extract_detected_language(result, whisper_lang)
                     return text, "openai-whisper-1", detected

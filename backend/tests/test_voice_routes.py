@@ -212,3 +212,40 @@ def test_extract_from_voice_transcript_sanitizes_and_returns_structured_data(mon
     assert captured["mode"] == "patient_form"
     assert captured["transcript"] == "Village visit notes. Mild fever reported."
     assert captured["context"] == "Follow-up needed tomorrow."
+
+
+# ── Email postprocessing tests ─────────────────────────────────────────────────
+
+def test_postprocess_transcript_fixes_merged_email():
+    """Fix 'ritu004gmail.com' → 'ritu004@gmail.com'"""
+    from routers.voice import _postprocess_transcript
+
+    assert _postprocess_transcript("ritu004gmail.com") == "ritu004@gmail.com"
+    assert _postprocess_transcript("user hotmail.com") == "user@hotmail.com"
+    assert _postprocess_transcript("name yahoo.in") == "name@yahoo.in"
+
+
+def test_postprocess_transcript_fixes_at_domain_dot_tld():
+    """Fix 'email at gmail dot com' → 'email@gmail.com'"""
+    from routers.voice import _postprocess_transcript
+
+    assert _postprocess_transcript("ritu004 at gmail dot com") == "ritu004@gmail.com"
+    assert _postprocess_transcript("user at yahoo dot in") == "user@yahoo.in"
+
+
+def test_postprocess_transcript_fixes_at_domain_tld():
+    """Fix 'email at gmail.com' → 'email@gmail.com'"""
+    from routers.voice import _postprocess_transcript
+
+    assert _postprocess_transcript("ritu004 at gmail.com") == "ritu004@gmail.com"
+    assert _postprocess_transcript("name at outlook.com") == "name@outlook.com"
+
+
+def test_postprocess_transcript_preserves_valid_text():
+    """Normal text without email patterns should be unchanged"""
+    from routers.voice import _postprocess_transcript
+
+    txt = "My name is Rituraj Goswami from Kalabari village."
+    assert _postprocess_transcript(txt) == txt
+    assert _postprocess_transcript("") == ""
+    assert _postprocess_transcript(None) is None
