@@ -152,19 +152,31 @@ export const notesAPI = {
 
 // Voice
 export const voiceAPI = {
-  transcribe: (file: File) => uploadFile<{ text: string }>('/api/voice/transcribe', file),
-  ask: (file: File) => uploadFile<{ question?: string; answer: string }>('/api/voice/ask', file),
-  conversation: (file: File, opts: { child_id?: number; mother_id?: number; worker_name?: string; target_language?: string } = {}) => {
+  transcribe: (file: File, opts: { language?: string; translate_to_english?: boolean } = {}) => {
+    const fields: Record<string, string> = {};
+    if (opts.language) fields.language = opts.language;
+    if (opts.translate_to_english !== undefined) fields.translate_to_english = String(opts.translate_to_english);
+    return uploadFile<{ text: string; engine: string; detected_language?: string; translated_to_english?: boolean }>('/api/voice/transcribe', file, fields);
+  },
+  ask: (file: File, opts: { language?: string } = {}) => {
+    const fields: Record<string, string> = {};
+    if (opts.language) fields.language = opts.language;
+    return uploadFile<{ question?: string; answer: string }>('/api/voice/ask', file, fields);
+  },
+  conversation: (file: File, opts: { child_id?: number; mother_id?: number; worker_name?: string; target_language?: string; language?: string; translate_to_english?: boolean } = {}) => {
     const fields: Record<string, string> = {};
     if (opts.child_id) fields.child_id = String(opts.child_id);
     if (opts.mother_id) fields.mother_id = String(opts.mother_id);
     if (opts.worker_name) fields.worker_name = opts.worker_name;
     if (opts.target_language) fields.target_language = opts.target_language;
+    if (opts.language) fields.language = opts.language;
+    if (opts.translate_to_english !== undefined) fields.translate_to_english = String(opts.translate_to_english);
     return uploadFile<import('./types').ConversationResult>('/api/voice/conversation', file, fields);
   },
-  transcribeLong: (file: File, opts: { language?: string; with_diarization?: boolean; num_speakers?: number; mode?: string } = {}) => {
+  transcribeLong: (file: File, opts: { language?: string; translate_to_english?: boolean; with_diarization?: boolean; num_speakers?: number; mode?: string } = {}) => {
     const fields: Record<string, string> = {};
     if (opts.language) fields.language = opts.language;
+    if (opts.translate_to_english !== undefined) fields.translate_to_english = String(opts.translate_to_english);
     if (opts.with_diarization !== undefined) fields.with_diarization = String(opts.with_diarization);
     if (opts.num_speakers) fields.num_speakers = String(opts.num_speakers);
     if (opts.mode) fields.mode = opts.mode;

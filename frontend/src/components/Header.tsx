@@ -55,7 +55,7 @@ export default function Header({ onMenuToggle }: { onMenuToggle: () => void }) {
       }
       // Process queued audio recordings with proper transcribe + extract callbacks
       const transcribeFn = async (file: File, language: string) => {
-        const res = await voiceAPI.transcribeLong(file, { language });
+        const res = await voiceAPI.transcribeLong(file, { language, translate_to_english: true });
         return res.transcript;
       };
       const extractFn = async (transcript: string, mode: string, context?: string) => {

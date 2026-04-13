@@ -5,6 +5,7 @@ import { useSearchParams } from 'next/navigation';
 import { voiceAPI, reportsAPI, translationAPI } from '@/lib/api';
 import { useTranslation } from '@/lib/i18n';
 import { useAudioRecorder } from '@/hooks/useAudioRecorder';
+import { getSupportedTranscriptionLanguage } from '@/lib/transcription';
 import type { SurveyResult, SurveyQA, FeedbackResult, FeedbackPoint } from '@/lib/types';
 
 type SurveyMode = 'survey' | 'feedback';
@@ -17,7 +18,7 @@ const SENTIMENT_COLORS: Record<string, string> = {
 };
 
 function SurveyPageInner() {
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
   const searchParams = useSearchParams();
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -75,7 +76,11 @@ function SurveyPageInner() {
     setTranscribing(true);
     setError('');
     try {
-      const res = await voiceAPI.transcribeLong(audioFile, { mode: 'transcribe' });
+      const res = await voiceAPI.transcribeLong(audioFile, {
+        mode: 'transcribe',
+        language: getSupportedTranscriptionLanguage(locale),
+        translate_to_english: true,
+      });
       setTranscript(res.transcript);
       setTranslatedTranscript('');
       recorder.clearRecording();

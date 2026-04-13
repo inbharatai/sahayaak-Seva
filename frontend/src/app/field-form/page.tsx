@@ -4,6 +4,8 @@ import { useState, useRef, useEffect, useCallback } from 'react';
 import { voiceAPI, fieldSurveyAPI } from '@/lib/api';
 import { nowIST } from '@/lib/timezone';
 import { useTranslation } from '@/lib/i18n';
+import { getAudioExtension, getBestMimeType } from '@/hooks/useAudioRecorder';
+import { getSupportedTranscriptionLanguage } from '@/lib/transcription';
 import { useGeoLocation } from '@/hooks/useGeoLocation';
 import { getWorkerProfile } from '@/lib/settings';
 import { isOnline, addToOfflineQueue } from '@/lib/offline';
@@ -176,7 +178,8 @@ export default function FieldFormPage() {
   async function startRecording() {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const mr = new MediaRecorder(stream, { mimeType: 'audio/webm;codecs=opus' });
+      const mimeType = getBestMimeType();
+      const mr = new MediaRecorder(stream, mimeType ? { mimeType } : {});
       chunksRef.current = [];
       mr.ondataavailable = (e) => { if (e.data.size > 0) chunksRef.current.push(e.data); };
       mr.onstop = () => { stream.getTracks().forEach((t) => t.stop()); };
@@ -199,8 +202,10 @@ export default function FieldFormPage() {
         mr.stream.getTracks().forEach((tk) => tk.stop());
         if (timerRef.current) clearInterval(timerRef.current);
         setRecording(false);
-        const blob = new Blob(chunksRef.current, { type: 'audio/webm' });
-        const file = new File([blob], 'recording.webm', { type: 'audio/webm' });
+        const recordedMimeType = mr.mimeType || 'audio/webm';
+        const blob = new Blob(chunksRef.current, { type: recordedMimeType });
+        const ext = getAudioExtension(recordedMimeType);
+        const file = new File([blob], `recording-${Date.now()}.${ext}`, { type: recordedMimeType });
         processAudio(file);
         resolve();
       };
@@ -223,8 +228,11 @@ export default function FieldFormPage() {
     setTranscribing(true);
 
     try {
-      // Step 1: Transcribe (auto language detection via Whisper)
-      const transcribeResult = await voiceAPI.transcribe(file);
+      // Step 1: Transcribe to English with strict supported language routing
+      const transcribeResult = await voiceAPI.transcribe(file, {
+        language: getSupportedTranscriptionLanguage(locale),
+        translate_to_english: true,
+      });
       const text = transcribeResult.text || '';
       if (!text.trim()) {
         setError(t('field_form.empty_transcript'));

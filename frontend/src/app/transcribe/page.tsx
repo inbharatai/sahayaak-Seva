@@ -1,25 +1,25 @@
 'use client';
 
-import { useState, useRef } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { voiceAPI, translationAPI } from '@/lib/api';
 import { useTranslation } from '@/lib/i18n';
 import { useAudioRecorder } from '@/hooks/useAudioRecorder';
+import { getSupportedTranscriptionLanguage, type SupportedTranscriptionLanguage } from '@/lib/transcription';
 import type { TranscribeLongResult, TranscriptSegment } from '@/lib/types';
 
 const LANGUAGES = [
-  { code: 'unknown', labelKey: 'transcribe_auto_detect' },
   { code: 'en', labelKey: 'transcribe_lang_en' },
   { code: 'hi', labelKey: 'transcribe_lang_hi' },
   { code: 'bn', labelKey: 'transcribe_lang_bn' },
 ];
 
 export default function TranscribePage() {
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
   const router = useRouter();
   const fileRef = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
-  const [language, setLanguage] = useState('unknown');
+  const [language, setLanguage] = useState<SupportedTranscriptionLanguage>('en');
   const [withDiarization, setWithDiarization] = useState(false);
   const [numSpeakers, setNumSpeakers] = useState(2);
   const [loading, setLoading] = useState(false);
@@ -28,6 +28,10 @@ export default function TranscribePage() {
   const [translating, setTranslating] = useState(false);
   const [englishText, setEnglishText] = useState('');
   const recorder = useAudioRecorder();
+
+  useEffect(() => {
+    setLanguage(getSupportedTranscriptionLanguage(locale));
+  }, [locale]);
 
   async function handleTranscribe() {
     const audioFile = file || recorder.audioFile;
@@ -39,6 +43,7 @@ export default function TranscribePage() {
     try {
       const res = await voiceAPI.transcribeLong(audioFile, {
         language,
+        translate_to_english: true,
         with_diarization: withDiarization,
         num_speakers: withDiarization ? numSpeakers : undefined,
       });
@@ -144,7 +149,7 @@ export default function TranscribePage() {
           <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{t('transcribe_language')}</label>
           <select
             value={language}
-            onChange={(e) => setLanguage(e.target.value)}
+            onChange={(e) => setLanguage(e.target.value as SupportedTranscriptionLanguage)}
             className="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 px-3 py-2 text-sm"
           >
             {LANGUAGES.map(l => <option key={l.code} value={l.code}>{t(l.labelKey)}</option>)}

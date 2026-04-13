@@ -24,7 +24,7 @@ def test_transcribe_audio_returns_exact_transcript(monkeypatch):
     monkeypatch.setattr(
         voice,
         "_transcribe_with_whisper",
-        lambda content, filename="audio.webm", language="unknown": ("Namaste from the field clinic", "groq-whisper", "hi"),
+        lambda content, filename="audio.webm", language="unknown", translate_to_english=False: ("Namaste from the field clinic", "groq-whisper-large-v3", "hi"),
     )
 
     res = client.post("/api/voice/transcribe", headers=HEADERS, files=_audio_upload())
@@ -32,7 +32,44 @@ def test_transcribe_audio_returns_exact_transcript(monkeypatch):
     assert res.status_code == 200
     body = res.json()
     assert body["text"] == "Namaste from the field clinic"
-    assert body["engine"] == "groq-whisper"
+    assert body["engine"] == "groq-whisper-large-v3"
+
+
+def test_transcribe_audio_translates_to_english(monkeypatch):
+    monkeypatch.setattr(
+        voice,
+        "_transcribe_with_whisper",
+        lambda content, filename="audio.webm", language="unknown", translate_to_english=False: (
+            "Mother has had fever for two days.",
+            "groq-whisper-large-v3",
+            "bn",
+        ),
+    )
+
+    res = client.post(
+        "/api/voice/transcribe",
+        headers=HEADERS,
+        files=_audio_upload(),
+        data={"language": "bn", "translate_to_english": "true"},
+    )
+
+    assert res.status_code == 200
+    body = res.json()
+    assert body["text"] == "Mother has had fever for two days."
+    assert body["detected_language"] == "bn"
+    assert body["translated_to_english"] is True
+
+
+def test_transcribe_audio_rejects_unsupported_language():
+    res = client.post(
+        "/api/voice/transcribe",
+        headers=HEADERS,
+        files=_audio_upload(),
+        data={"language": "ta"},
+    )
+
+    assert res.status_code == 400
+    assert res.json()["detail"] == "language must be one of: en, hi, bn, or unknown"
 
 
 def test_transcribe_audio_rejects_invalid_magic_bytes():
@@ -50,7 +87,7 @@ def test_voice_ask_uses_transcript_and_chat_completion(monkeypatch):
     monkeypatch.setattr(
         voice,
         "_transcribe_with_whisper",
-        lambda content, filename="audio.webm", language="unknown": ("What nutrition is best for a toddler?", "groq-whisper", "en"),
+        lambda content, filename="audio.webm", language="unknown", translate_to_english=False: ("What nutrition is best for a toddler?", "groq-whisper-large-v3", "en"),
     )
     monkeypatch.setattr(
         voice,
@@ -64,14 +101,14 @@ def test_voice_ask_uses_transcript_and_chat_completion(monkeypatch):
     body = res.json()
     assert body["question"] == "What nutrition is best for a toddler?"
     assert body["answer"] == "AI answer for: What nutrition is best for a toddler?"
-    assert body["transcript_engine"] == "groq-whisper"
+    assert body["transcript_engine"] == "groq-whisper-large-v3"
 
 
 def test_conversation_creates_report_with_transcript_and_summary(monkeypatch):
     monkeypatch.setattr(
         voice,
         "_transcribe_with_whisper",
-        lambda content, filename="audio.webm", language="unknown": ("Mother reports dizziness for two days.", "groq-whisper", "en"),
+        lambda content, filename="audio.webm", language="unknown", translate_to_english=False: ("Mother reports dizziness for two days.", "groq-whisper-large-v3", "en"),
     )
     monkeypatch.setattr(voice, "ai_complete", lambda *args, **kwargs: "Structured summary")
 
@@ -92,7 +129,7 @@ def test_conversation_creates_report_with_transcript_and_summary(monkeypatch):
     body = res.json()
     assert body["transcript"] == "Mother reports dizziness for two days."
     assert body["summary"] == "Structured summary"
-    assert body["engine"] == "groq-whisper"
+    assert body["engine"] == "groq-whisper-large-v3"
     assert body["report_id"] is not None
 
     with get_db() as conn:
@@ -111,7 +148,7 @@ def test_transcribe_long_returns_diarized_segments(monkeypatch):
     monkeypatch.setattr(
         voice,
         "_transcribe_with_whisper",
-        lambda content, filename="audio.wav", language="unknown": ("Worker: How are you? Patient: I feel better.", "openai-whisper", "en"),
+        lambda content, filename="audio.wav", language="unknown", translate_to_english=False: ("Worker: How are you? Patient: I feel better.", "openai-whisper-1", "en"),
     )
     monkeypatch.setattr(
         voice,
@@ -134,7 +171,7 @@ def test_transcribe_long_returns_diarized_segments(monkeypatch):
     assert res.status_code == 200
     body = res.json()
     assert body["transcript"] == "Worker: How are you? Patient: I feel better."
-    assert body["engine"] == "openai-whisper"
+    assert body["engine"] == "openai-whisper-1"
     assert body["detected_language"] == "hi"
     assert len(body["segments"]) == 2
     assert body["segments"][0]["speaker"] == "Speaker 1"

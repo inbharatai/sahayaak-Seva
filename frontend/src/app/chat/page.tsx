@@ -3,8 +3,10 @@
 import { useState, useRef, useEffect } from 'react';
 import ReactMarkdown from 'react-markdown';
 import { chatAPI, voiceAPI, translationAPI, notesAPI } from '@/lib/api';
+import { getAudioExtension, getBestMimeType } from '@/hooks/useAudioRecorder';
 import { useTranslation } from '@/lib/i18n';
 import { getLanguageQualityMode } from '@/lib/settings';
+import { getSupportedTranscriptionLanguage } from '@/lib/transcription';
 
 interface Message {
   role: 'user' | 'assistant';
@@ -55,19 +57,22 @@ export default function ChatPage() {
   async function startRecording() {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const mediaRecorder = new MediaRecorder(stream);
+      const mimeType = getBestMimeType();
+      const mediaRecorder = new MediaRecorder(stream, mimeType ? { mimeType } : {});
       mediaRecorderRef.current = mediaRecorder;
       chunksRef.current = [];
 
       mediaRecorder.ondataavailable = (e) => chunksRef.current.push(e.data);
       mediaRecorder.onstop = async () => {
-        const blob = new Blob(chunksRef.current, { type: 'audio/webm' });
-        const file = new File([blob], 'recording.webm', { type: 'audio/webm' });
+        const recordedMimeType = mediaRecorder.mimeType || mimeType || 'audio/webm';
+        const blob = new Blob(chunksRef.current, { type: recordedMimeType });
+        const ext = getAudioExtension(recordedMimeType);
+        const file = new File([blob], `recording-${Date.now()}.${ext}`, { type: recordedMimeType });
         stream.getTracks().forEach(t => t.stop());
 
         setLoading(true);
         try {
-          const res = await voiceAPI.ask(file);
+          const res = await voiceAPI.ask(file, { language: getSupportedTranscriptionLanguage(locale) });
           if (res.question) {
             setMessages(prev => [
               ...prev,

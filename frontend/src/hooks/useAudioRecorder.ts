@@ -20,8 +20,15 @@ const MIME_CANDIDATES = [
   '',
 ];
 
-function getBestMimeType(): string {
+export function getBestMimeType(): string {
   return MIME_CANDIDATES.find((m) => !m || MediaRecorder.isTypeSupported(m)) ?? '';
+}
+
+export function getAudioExtension(mimeType: string): string {
+  if (mimeType.includes('webm')) return 'webm';
+  if (mimeType.includes('mp4')) return 'm4a';
+  if (mimeType.includes('ogg')) return 'ogg';
+  return 'webm';
 }
 
 export function useAudioRecorder(): AudioRecorderState {
@@ -55,10 +62,7 @@ export function useAudioRecorder(): AudioRecorderState {
       recorder.onstop = () => {
         const blob = new Blob(chunksRef.current, { type: recorder.mimeType });
         const mt = recorder.mimeType;
-        const ext = mt.includes('webm') ? 'webm'
-          : mt.includes('mp4') ? 'm4a'
-          : mt.includes('ogg') ? 'ogg'
-          : 'webm';
+        const ext = getAudioExtension(mt);
         const file = new File([blob], `recording-${Date.now()}.${ext}`, { type: recorder.mimeType });
         setAudioBlob(blob);
         setAudioFile(file);

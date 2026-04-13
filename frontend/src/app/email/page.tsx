@@ -3,6 +3,8 @@
 import { useState, useEffect, useRef } from 'react';
 import { useTranslation } from '@/lib/i18n';
 import { emailAPI, voiceAPI } from '@/lib/api';
+import { getAudioExtension, getBestMimeType } from '@/hooks/useAudioRecorder';
+import { getSupportedTranscriptionLanguage } from '@/lib/transcription';
 import type { EmailItem, EmailFull } from '@/lib/types';
 
 type View = 'inbox' | 'read' | 'compose';
@@ -195,18 +197,24 @@ export default function EmailPage() {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       aiStreamRef.current = stream;
-      const mediaRecorder = new MediaRecorder(stream);
+      const mimeType = getBestMimeType();
+      const mediaRecorder = new MediaRecorder(stream, mimeType ? { mimeType } : {});
       aiMediaRecorderRef.current = mediaRecorder;
       aiChunksRef.current = [];
       mediaRecorder.ondataavailable = (e) => aiChunksRef.current.push(e.data);
       mediaRecorder.onstop = async () => {
-        const blob = new Blob(aiChunksRef.current, { type: 'audio/webm' });
-        const file = new File([blob], 'recording.webm', { type: 'audio/webm' });
+        const recordedMimeType = mediaRecorder.mimeType || mimeType || 'audio/webm';
+        const blob = new Blob(aiChunksRef.current, { type: recordedMimeType });
+        const ext = getAudioExtension(recordedMimeType);
+        const file = new File([blob], `recording-${Date.now()}.${ext}`, { type: recordedMimeType });
         aiStreamRef.current?.getTracks().forEach(tr => tr.stop());
         aiStreamRef.current = null;
         setAiTranscribing(true);
         try {
-          const res = await voiceAPI.transcribe(file);
+          const res = await voiceAPI.transcribe(file, {
+            language: getSupportedTranscriptionLanguage(locale),
+            translate_to_english: true,
+          });
           if (res.text) setAiPrompt(prev => prev ? `${prev} ${res.text}` : res.text);
         } catch { /* ignore */ }
         setAiTranscribing(false);

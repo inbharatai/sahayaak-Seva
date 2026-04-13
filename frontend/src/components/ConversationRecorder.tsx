@@ -2,7 +2,9 @@
 
 import { useState, useRef, useCallback, useEffect } from 'react';
 import { voiceAPI } from '@/lib/api';
+import { getAudioExtension, getBestMimeType } from '@/hooks/useAudioRecorder';
 import { useTranslation } from '@/lib/i18n';
+import { getSupportedTranscriptionLanguage } from '@/lib/transcription';
 import type { ConversationResult } from '@/lib/types';
 
 interface ConversationRecorderProps {
@@ -52,7 +54,8 @@ export default function ConversationRecorder({
     chunksRef.current = [];
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const mr = new MediaRecorder(stream, { mimeType: 'audio/webm' });
+      const mimeType = getBestMimeType();
+      const mr = new MediaRecorder(stream, mimeType ? { mimeType } : {});
       mediaRecorderRef.current = mr;
 
       mr.ondataavailable = (e) => {
@@ -63,14 +66,16 @@ export default function ConversationRecorder({
         stream.getTracks().forEach(track => track.stop());
         if (timerRef.current) clearInterval(timerRef.current);
 
-        const blob = new Blob(chunksRef.current, { type: 'audio/webm' });
+        const recordedMimeType = mr.mimeType || mimeType || 'audio/webm';
+        const blob = new Blob(chunksRef.current, { type: recordedMimeType });
         if (blob.size < 1000) {
           setError(t('conversation.too_short'));
           setRecording(false);
           return;
         }
 
-        const file = new File([blob], 'conversation.webm', { type: 'audio/webm' });
+        const ext = getAudioExtension(recordedMimeType);
+        const file = new File([blob], `conversation-${Date.now()}.${ext}`, { type: recordedMimeType });
         setProcessing(true);
         setRecording(false);
 
@@ -79,6 +84,8 @@ export default function ConversationRecorder({
             child_id: childId,
             mother_id: motherId,
             target_language: locale,
+            language: getSupportedTranscriptionLanguage(locale),
+            translate_to_english: true,
           });
           setResult(res);
           onComplete?.(res);

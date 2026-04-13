@@ -6,6 +6,7 @@ import { useTranslation } from '@/lib/i18n';
 import { exportPrescriptionPdf } from '@/lib/pdf';
 import { getDoctorProfile } from '@/lib/settings';
 import { useAudioRecorder } from '@/hooks/useAudioRecorder';
+import { getSupportedTranscriptionLanguage } from '@/lib/transcription';
 import type { PrescriptionDraft, PrescriptionMedication, HistoricalComparison, Patient } from '@/lib/types';
 
 const EMPTY_MED: PrescriptionMedication = {
@@ -74,6 +75,8 @@ export default function PrescriptionPage() {
     try {
       const res = await voiceAPI.transcribeLong(audioFile, {
         mode: 'transcribe',
+        language: getSupportedTranscriptionLanguage(locale),
+        translate_to_english: true,
         with_diarization: true,
         num_speakers: 2,
       });
