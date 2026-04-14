@@ -228,10 +228,11 @@ export default function FieldFormPage() {
     setTranscribing(true);
 
     try {
-      // Step 1: Transcribe to English with strict supported language routing
+      // Step 1: Transcribe to English with strict supported language routing and field-form context
       const transcribeResult = await voiceAPI.transcribe(file, {
         language: getSupportedTranscriptionLanguage(locale),
         translate_to_english: true,
+        context: 'patient_form',
       });
       const text = transcribeResult.text || '';
       if (!text.trim()) {

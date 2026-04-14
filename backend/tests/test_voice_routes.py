@@ -24,7 +24,7 @@ def test_transcribe_audio_returns_exact_transcript(monkeypatch):
     monkeypatch.setattr(
         voice,
         "_transcribe_with_whisper",
-        lambda content, filename="audio.webm", language="unknown", translate_to_english=False: ("Namaste from the field clinic", "groq-whisper-large-v3", "hi"),
+        lambda content, filename="audio.webm", language="unknown", translate_to_english=False, context="": ("Namaste from the field clinic", "groq-whisper-large-v3", "hi"),
     )
 
     res = client.post("/api/voice/transcribe", headers=HEADERS, files=_audio_upload())
@@ -39,7 +39,7 @@ def test_transcribe_audio_translates_to_english(monkeypatch):
     monkeypatch.setattr(
         voice,
         "_transcribe_with_whisper",
-        lambda content, filename="audio.webm", language="unknown", translate_to_english=False: (
+        lambda content, filename="audio.webm", language="unknown", translate_to_english=False, context="": (
             "Mother has had fever for two days.",
             "groq-whisper-large-v3",
             "bn",
@@ -87,7 +87,7 @@ def test_voice_ask_uses_transcript_and_chat_completion(monkeypatch):
     monkeypatch.setattr(
         voice,
         "_transcribe_with_whisper",
-        lambda content, filename="audio.webm", language="unknown", translate_to_english=False: ("What nutrition is best for a toddler?", "groq-whisper-large-v3", "en"),
+        lambda content, filename="audio.webm", language="unknown", translate_to_english=False, context="": ("What nutrition is best for a toddler?", "groq-whisper-large-v3", "en"),
     )
     monkeypatch.setattr(
         voice,
@@ -108,7 +108,7 @@ def test_conversation_creates_report_with_transcript_and_summary(monkeypatch):
     monkeypatch.setattr(
         voice,
         "_transcribe_with_whisper",
-        lambda content, filename="audio.webm", language="unknown", translate_to_english=False: ("Mother reports dizziness for two days.", "groq-whisper-large-v3", "en"),
+        lambda content, filename="audio.webm", language="unknown", translate_to_english=False, context="": ("Mother reports dizziness for two days.", "groq-whisper-large-v3", "en"),
     )
     monkeypatch.setattr(voice, "ai_complete", lambda *args, **kwargs: "Structured summary")
 
@@ -148,7 +148,7 @@ def test_transcribe_long_returns_diarized_segments(monkeypatch):
     monkeypatch.setattr(
         voice,
         "_transcribe_with_whisper",
-        lambda content, filename="audio.wav", language="unknown", translate_to_english=False: ("Worker: How are you? Patient: I feel better.", "openai-whisper-1", "en"),
+        lambda content, filename="audio.wav", language="unknown", translate_to_english=False, context="": ("Worker: How are you? Patient: I feel better.", "openai-whisper-1", "en"),
     )
     monkeypatch.setattr(
         voice,
@@ -249,3 +249,60 @@ def test_postprocess_transcript_preserves_valid_text():
     assert _postprocess_transcript(txt) == txt
     assert _postprocess_transcript("") == ""
     assert _postprocess_transcript(None) is None
+
+
+def test_transcribe_with_patient_form_context(monkeypatch):
+    """Test that context=patient_form uses the enhanced field-form prompt"""
+    captured_context = {}
+
+    def mock_transcribe(content, filename="audio.webm", language="unknown", translate_to_english=False, context=""):
+        captured_context["context"] = context
+        return ("My name is Rituraj Goswami. Village is Bengalpur.", "groq-whisper-large-v3", "en")
+
+    monkeypatch.setattr(voice, "_transcribe_with_whisper", mock_transcribe)
+
+    res = client.post(
+        "/api/voice/transcribe",
+        headers=HEADERS,
+        files=_audio_upload(),
+        data={"language": "en", "translate_to_english": "true", "context": "patient_form"},
+    )
+
+    assert res.status_code == 200
+    assert captured_context["context"] == "patient_form"
+    body = res.json()
+    assert body["text"] == "My name is Rituraj Goswami. Village is Bengalpur."
+
+
+def test_build_whisper_prompt_patient_form_context():
+    """Verify patient_form context includes all 16 field-form fields in prompt"""
+    from routers.voice import _build_whisper_prompt
+
+    prompt = _build_whisper_prompt("bn", translate_to_english=True, context="patient_form")
+
+    # Verify all 16 fields are mentioned in the prompt
+    assert "RHA_Name" in prompt
+    assert "Branch_Name" in prompt
+    assert "Village_Name" in prompt
+    assert "Household_Number" in prompt
+    assert "Patient_Name" in prompt
+    assert "Patient_Gender" in prompt
+    assert "Patient_Age" in prompt
+    assert "Patient_Mobile_Number" in prompt
+    assert "Present_Absent" in prompt
+    assert "Under_Treatment" in prompt
+    assert "Aware_of_RHCF" in prompt
+    assert "Patient_Illness" in prompt
+    assert "Eye_Test" in prompt
+    assert "BP_Reading" in prompt
+    assert "Sugar_Test" in prompt
+    assert "Proposed_Visit_Date" in prompt
+
+    # Verify Bengali vocabulary hints are included
+    assert "নাম" in prompt  # naam
+    assert "গ্রাম" in prompt  # graam
+    assert "বয়স" in prompt  # boyosh
+
+    # Verify anti-hallucination instructions
+    assert "NEVER invent" in prompt or "hallucinate" in prompt
+    assert "unclear" in prompt.lower()

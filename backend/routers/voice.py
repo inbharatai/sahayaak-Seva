@@ -134,25 +134,83 @@ def _postprocess_transcript(text: str) -> str:
     return result
 
 
-def _build_whisper_prompt(language: str | None, translate_to_english: bool) -> str:
-    prompt_parts = [
-        "Community health worker field conversation.",
-        "Expected languages are Bengali, Hindi, or English.",
-        "Do not invent words or sentences when audio is unclear.",
-        "Prefer omission over guessing.",
-        "When the speaker says an email address, format it correctly with @ symbol.",
-        "Example: 'ritu004 at gmail dot com' should be 'ritu004@gmail.com'.",
-    ]
+# Full field-form vocabulary hints for Whisper — reduces hallucination by telling the model
+# what words/phrases to expect. This is NOT constraining output, just guiding recognition.
+_FIELD_FORM_PROMPT = """
+This is a community health worker (RHA/ASHA) recording patient visit data in a field form.
+Expected form fields with Bengali/Hindi/English variants:
 
+1. RHA_Name / আরএইচএ নাম / आरएचए नाम — the health worker's name
+2. Branch_Name / শাখার নাম / शाखा का नाम — clinic or branch name (e.g., Kalabari, Bengalpur)
+3. Village_Name / গ্রামের নাম / गांव का नाम — village where patient lives
+4. Household_Number / বাড়ি নম্বর / घर नंबर — house or household number
+5. Patient_Name / রোগীর নাম / मरीज़ का नाम — full name of patient
+6. Patient_Gender:
+   - Male / পুরুষ / ছেলে / पुरुष / लड़का / आदमी
+   - Female / মহিলা / মেয়ে / महिला / लड़की / औरत
+   - Other / অন্য / তৃতীয় লিঙ্গ / अन्य / तीसरा लिंग
+7. Patient_Age / বয়স / उम्र — age in years (e.g., "thirty years", "তিরিশ বছর", "तीस साल")
+8. Patient_Mobile_Number / মোবাইল নম্বর / मोबाइल नंबर — 10-digit phone number
+9. Present_Absent:
+   - Present / উপস্থিত / আছে / हाजिर / मौजूद / है
+   - Absent / অনুপস্থিত / নেই / गैरहाज़िर / नहीं है
+10. Under_Treatment:
+    - RHCF / আরএইচসিএফ / आरएचसीएफ
+    - Others / অন্য চিকিৎসা / अन्य इलाज / दूसरा इलाज
+    - No / চিকিৎসা নেই / इलाज नहीं
+11. Aware_of_RHCF:
+    - Yes / হ্যাঁ / জানে / हाँ / जानते हैं / पता है
+    - No / না / জানে না / नहीं / नहीं जानते / पता नहीं
+12. Patient_Illness / রোগ / অসুখ / बीमारी — diabetes, hypertension, fever, cough, etc.
+13. Eye_Test:
+    - Done/Yes / হ্যাঁ / করা হয়েছে / हाँ / किया गया
+    - Not done/No / না / করা হয়নি / नहीं / नहीं किया
+14. BP_Reading / বিপি / रक्तचाप — e.g., "120 over 80", "১২০/৮০", "120/80"
+15. Sugar_Test / সুগার / शुगर — blood glucose in mg/dL (e.g., "140", "একশো চল্লিশ")
+16. Proposed_Visit_Date / পরবর্তী ভিজিটের তারিখ / अगली विज़िट की तारीख़
+
+CRITICAL INSTRUCTIONS:
+- Only transcribe words you CLEARLY hear. If audio is unclear, SKIP that segment.
+- NEVER invent, guess, or hallucinate words. Silence is better than fabrication.
+- Code-switching (mixing Bengali/Hindi/English) is normal — transcribe as spoken.
+- Proper nouns (names, places) should be transcribed as heard, using English letters.
+- Format email addresses: "at gmail dot com" → "@gmail.com"
+- Format phone numbers: group digits clearly
+""".strip()
+
+
+def _build_whisper_prompt(language: str | None, translate_to_english: bool, context: str = "") -> str:
+    """
+    Build a context-aware prompt for Whisper to reduce hallucination.
+    
+    Args:
+        language: ISO 639-1 code (bn/hi/en) or None for auto-detect
+        translate_to_english: Whether to translate output to English
+        context: "patient_form" for field-form, empty for general transcription
+    """
+    # Use field-form specific prompt when context is patient_form
+    if context == "patient_form":
+        prompt_parts = [_FIELD_FORM_PROMPT]
+    else:
+        prompt_parts = [
+            "Community health worker field conversation.",
+            "Expected languages are Bengali, Hindi, or English.",
+            "Do not invent words or sentences when audio is unclear.",
+            "Prefer omission over guessing.",
+            "When the speaker says an email address, format it correctly with @ symbol.",
+            "Example: 'ritu004 at gmail dot com' should be 'ritu004@gmail.com'.",
+        ]
+
+    # Language guidance
     if language == "bn":
-        prompt_parts.append("The spoken language is Bengali.")
+        prompt_parts.append("The primary spoken language is Bengali (Bangla).")
     elif language == "hi":
-        prompt_parts.append("The spoken language is Hindi.")
+        prompt_parts.append("The primary spoken language is Hindi.")
     elif language == "en":
-        prompt_parts.append("The spoken language is English.")
+        prompt_parts.append("The primary spoken language is English.")
 
     if translate_to_english:
-        prompt_parts.append("Return only a clean English transcript.")
+        prompt_parts.append("Translate all speech to clean English. Keep proper nouns (names, places) in closest English spelling.")
 
     return " ".join(prompt_parts)
 
@@ -173,6 +231,7 @@ def _transcribe_with_whisper(
     filename: str = "audio.webm",
     language: str = "unknown",
     translate_to_english: bool = False,
+    context: str = "",
 ):
     """
     Transcribe audio bytes using Groq Whisper Large V3 (primary)
@@ -183,13 +242,14 @@ def _transcribe_with_whisper(
         filename: Original filename (used for temp file extension)
         language: ISO 639-1 language code, or "unknown" / "auto" for auto-detection
         translate_to_english: When true, return an English transcript regardless of source language
+        context: "patient_form" for field-form context with enhanced vocabulary hints
 
     Returns:
-        (text, engine) tuple or raises.
+        (text, engine, detected_language) tuple.
     """
     suffix = os.path.splitext(filename)[1] or ".webm"
     whisper_lang = _normalize_stt_language(language)
-    prompt = _build_whisper_prompt(whisper_lang, translate_to_english)
+    prompt = _build_whisper_prompt(whisper_lang, translate_to_english, context)
 
     tmp_path = None
     try:
@@ -263,8 +323,17 @@ async def transcribe_audio(
     file: UploadFile = File(...),
     language: str = Form("unknown"),
     translate_to_english: bool = Form(False),
+    context: str = Form(""),
 ):
-    """Transcribe audio using Groq Whisper Large V3 (primary) or OpenAI Whisper (fallback)."""
+    """
+    Transcribe audio using Groq Whisper Large V3 (primary) or OpenAI Whisper (fallback).
+    
+    Args:
+        file: Audio file (webm, mp3, wav, etc.)
+        language: ISO 639-1 code (bn/hi/en) or "unknown" for auto-detect
+        translate_to_english: Translate non-English speech to English
+        context: "patient_form" for field-form context with enhanced vocabulary hints
+    """
     content = await file.read()
 
     # Magic-byte validation (CLAUDE.md hard rule: validate by content bytes, not headers)
@@ -279,9 +348,10 @@ async def transcribe_audio(
         file.filename or "audio.webm",
         language,
         translate_to_english=translate_to_english,
+        context=context,
     )
     if text:
-        log_action("voice_transcribe", "voice", details=engine)
+        log_action("voice_transcribe", "voice", details=f"{engine},ctx={context or 'general'}")
         return {
             "text": text,
             "engine": engine,

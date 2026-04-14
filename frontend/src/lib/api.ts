@@ -152,10 +152,11 @@ export const notesAPI = {
 
 // Voice
 export const voiceAPI = {
-  transcribe: (file: File, opts: { language?: string; translate_to_english?: boolean } = {}) => {
+  transcribe: (file: File, opts: { language?: string; translate_to_english?: boolean; context?: string } = {}) => {
     const fields: Record<string, string> = {};
     if (opts.language) fields.language = opts.language;
     if (opts.translate_to_english !== undefined) fields.translate_to_english = String(opts.translate_to_english);
+    if (opts.context) fields.context = opts.context;
     return uploadFile<{ text: string; engine: string; detected_language?: string; translated_to_english?: boolean }>('/api/voice/transcribe', file, fields);
   },
   ask: (file: File, opts: { language?: string } = {}) => {
