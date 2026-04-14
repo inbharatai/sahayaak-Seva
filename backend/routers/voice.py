@@ -462,6 +462,7 @@ def _transcribe_with_whisper(
     prompt = _build_whisper_prompt(whisper_lang, translate_to_english, context, context_hint)
 
     tmp_path = None
+    engine_responded = False  # Track whether any STT engine returned output (even if filtered)
     try:
         with tempfile.NamedTemporaryFile(suffix=suffix, delete=False) as tmp:
             tmp.write(content)
@@ -482,6 +483,8 @@ def _transcribe_with_whisper(
                         kwargs["language"] = whisper_lang
                     kwargs["response_format"] = "verbose_json"
                     result = groq.audio.transcriptions.create(**kwargs)
+                if result.text and result.text.strip():
+                    engine_responded = True
                 text = _postprocess_transcript(result.text.strip())
                 if text:
                     detected = _extract_detected_language(result, whisper_lang)
@@ -506,6 +509,8 @@ def _transcribe_with_whisper(
                         kwargs["language"] = whisper_lang
                     kwargs["response_format"] = "verbose_json"
                     result = ai.audio.transcriptions.create(**kwargs)
+                if result.text and result.text.strip():
+                    engine_responded = True
                 text = _postprocess_transcript(result.text.strip())
                 if text:
                     detected = _extract_detected_language(result, whisper_lang)
@@ -515,7 +520,9 @@ def _transcribe_with_whisper(
             except Exception as exc:
                 logger.warning("OpenAI Whisper failed: %s", str(exc))
 
-        return "", "none", whisper_lang or "unknown"
+        # Engine responded but output was filtered → distinguish from "no engine configured"
+        engine_label = "no_speech_detected" if engine_responded else "none"
+        return "", engine_label, whisper_lang or "unknown"
     finally:
         if tmp_path:
             try:
@@ -567,6 +574,13 @@ async def transcribe_audio(
             "translated_to_english": translate_to_english,
         }
 
+    if engine == "no_speech_detected":
+        return {
+            "text": "",
+            "engine": engine,
+            "detected_language": detected_language,
+            "error": "No clear speech detected. Audio may be silent, too noisy, or too short — please re-record.",
+        }
     return {"text": "", "engine": "none", "error": "No STT engine available (configure GROQ_API_KEY or OPENAI_API_KEY)"}
 
 
@@ -585,7 +599,12 @@ async def voice_ask(file: UploadFile = File(...), language: str = Form("unknown"
 
     text, engine, _ = _transcribe_with_whisper(content, file.filename or "audio.webm", language)
     if not text:
-        return {"question": "", "answer": "Could not transcribe audio.", "transcript_engine": engine}
+        msg = (
+            "No clear speech detected. Please re-record."
+            if engine == "no_speech_detected"
+            else "Could not transcribe audio."
+        )
+        return {"question": "", "answer": msg, "transcript_engine": engine}
 
     answer = chat_completion(text)
 
@@ -781,6 +800,11 @@ async def transcribe_long_audio(
         context_hint=prompt_context_hint,
     )
     if not text:
+        if engine == "no_speech_detected":
+            raise HTTPException(
+                400,
+                "No clear speech detected. Audio may be silent, too noisy, or too short — please re-record.",
+            )
         raise HTTPException(503, "No transcription service available. Configure GROQ_API_KEY or OPENAI_API_KEY.")
     # Use model-detected language when user did not specify one
     detected_language = detected_lang_model if language in ("unknown", "auto", "") else language
