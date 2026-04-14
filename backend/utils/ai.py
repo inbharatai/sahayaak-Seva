@@ -1097,14 +1097,26 @@ _EXTRACT_PROMPTS = {
         "Date:\n"
         '  - Proposed_Visit_Date must be YYYY-MM-DD format\n'
         '  - Parse relative dates ("next Monday", "আগামী সোমবার", "अगले सोमवार") relative to today\n\n'
-        "IMPORTANT: ALL output values MUST be in English/ASCII. Never return Bengali or Hindi text in enum fields.\n\n"
+        "CRITICAL OUTPUT LANGUAGE RULE:\n"
+        "  ALL output values — BOTH enum fields AND free-text fields (rha_name, branch_name, village_name,\n"
+        "  household_number, patient_name, patient_illness) — MUST be written in English/Roman script ONLY.\n"
+        "  NEVER return Devanagari (हिन्दी), Bengali (বাংলা), or any non-Latin script in any field value.\n"
+        "  Apply these transformations:\n"
+        '    - Transliterate Indian names phonetically: "राम कुमार" → "Ram Kumar", "মিতালি দাস" → "Mitali Das", '
+        '"সুন্দরবন" → "Sundarban", "हरिपुर" → "Haripur"\n'
+        '    - Translate illness descriptions to English: "बुखार और खांसी" → "fever and cough", '
+        '"জ্বর ও মাথা ঘোরা" → "fever and dizziness", "घुटने का दर्द" → "knee pain"\n'
+        '    - Household numbers: convert spoken or Indic-script numerals to ASCII digits (e.g., "চৌদ্দ" → "14", "पंद्रह" → "15")\n'
+        "  This rule is ABSOLUTE — the consuming system does not accept non-Roman characters in any field.\n\n"
         "Field definitions (read carefully before extracting):\n"
         '  - rha_name: the health worker doing the recording — the SPEAKER\'s name. '
         'If they say "my name is ...", "I am ...", "this is ... speaking", that is rha_name, NOT the patient.\n'
         '  - rha_email: the SPEAKER\'s own email address. Reconstruct from spoken form ("at" → @, "dot" → .). Lowercase only.\n'
-        '  - branch_name: the RHA worker\'s clinic or branch (e.g., "I work at Kalabari branch").\n'
+        '  - branch_name: the RHA worker\'s clinic or branch (e.g., "I work at Kalabari branch"). Transliterate to Roman script.\n'
         '  - patient_name / patient_*: the PATIENT being visited — never the speaker. '
-        'Patient is usually introduced as "patient is ...", "today I visited ...", "she is ...".\n\n'
+        'Patient is usually introduced as "patient is ...", "today I visited ...", "she is ...". Transliterate name to Roman script.\n'
+        '  - village_name / household_number: Transliterate village names phonetically; household numbers as ASCII digits only.\n'
+        '  - patient_illness: Translate to plain English medical description (e.g., "fever, cough, chest pain").\n\n'
         "Return JSON with EXACTLY these 17 keys and no others:\n"
         "{\n"
         '  "rha_name": "speaker\'s name, string or null",\n'
@@ -1484,13 +1496,13 @@ def extract_from_transcript(
 
         try:
             parsed = json.loads(raw)
-        except json.JSONDecodeError:
+        except json.JSONDecodeError as exc:
             return {
-                "success": True,
-                "extracted_data": {"raw_text": raw},
+                "success": False,
+                "extracted_data": {},
                 "workflow_type": mode,
                 "confidence": "low",
-                "error": None,
+                "error": f"AI returned invalid JSON: {exc.msg}",
             }
 
         # Guard against AI leaking confidence strings ("high"/"low") into field values.

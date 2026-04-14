@@ -74,7 +74,7 @@ export default function AuditPage() {
     return 'bg-gray-100 text-gray-700';
   }
 
-  const dateLocale = locale === 'asm' ? 'as' : locale === 'od' ? 'or' : locale;
+  const dateLocale = locale;
 
   function formatTimestamp(iso: string): string {
     try {

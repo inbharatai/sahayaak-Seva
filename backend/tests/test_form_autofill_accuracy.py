@@ -95,7 +95,7 @@ def test_form_autofill_overall_accuracy():
     print("OVERALL AUTOFILL ACCURACY REPORT")
     print("=" * 60)
     for cid, c, t in case_scores:
-        bar = "█" * int(c / t * 20)
+        bar = "#" * int(c / t * 20)
         print(f"  {cid:<30} {c:>2}/{t:<2}  {c/t*100:5.0f}%  {bar}")
     print("-" * 60)
     print(f"  {'TOTAL':<30} {total_correct:>2}/{total_fields:<2}  {overall_pct:5.0f}%")

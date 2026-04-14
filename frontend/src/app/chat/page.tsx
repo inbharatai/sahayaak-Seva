@@ -162,18 +162,9 @@ export default function ChatPage() {
               onChange={(e) => setTargetLang(e.target.value)}
               className="border dark:border-gray-600 rounded-lg px-2 py-1.5 text-sm bg-white dark:bg-gray-800 dark:text-gray-100"
             >
-              <option value="hi">हिंदी</option>
               <option value="en">English</option>
-              <option value="ta">தமிழ்</option>
-              <option value="te">తెలుగు</option>
-              <option value="kn">ಕನ್ನಡ</option>
-              <option value="mr">मराठी</option>
+              <option value="hi">हिंदी</option>
               <option value="bn">বাংলা</option>
-              <option value="gu">ગુજરાતી</option>
-              <option value="ml">മലയാളം</option>
-              <option value="pa">ਪੰਜਾਬੀ</option>
-              <option value="or">ଓଡ଼ିଆ</option>
-              <option value="as">অসমীয়া</option>
             </select>
             <button onClick={handleTranslate} className="px-3 py-1.5 bg-seva-500 text-white rounded-lg text-sm hover:bg-seva-600">
               {t('chat.translate')}

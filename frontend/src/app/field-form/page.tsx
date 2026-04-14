@@ -29,10 +29,6 @@ const TREATMENT_OPTIONS = [
 ] as const;
 const YN_OPTIONS = ['Y', 'N'] as const;
 
-interface FieldConfidence {
-  [key: string]: 'high' | 'low';
-}
-
 interface FormData {
   response_id: string;
   date_time: string;
@@ -125,7 +121,6 @@ export default function FieldFormPage() {
   const chunksRef = useRef<Blob[]>([]);
 
   const [form, setForm] = useState<FormData>(emptyForm);
-  const [confidence, setConfidence] = useState<FieldConfidence>({});
   const [transcript, setTranscript] = useState('');
   const [voiceFilled, setVoiceFilled] = useState(false);
 
@@ -140,8 +135,6 @@ export default function FieldFormPage() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [saved, setSaved] = useState(false);
-
-  const hasConfidence = Object.keys(confidence).length > 0;
 
   // Pre-fill system fields on mount
   useEffect(() => {
@@ -255,7 +248,6 @@ export default function FieldFormPage() {
         return updated;
       });
 
-      setConfidence({});
       setVoiceFilled(true);
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : t('field_form.process_error'));
@@ -340,7 +332,6 @@ export default function FieldFormPage() {
 
   function handleNewForm() {
     setForm(emptyForm());
-    setConfidence({});
     setTranscript('');
     setVoiceFilled(false);
     setSaved(false);
@@ -359,54 +350,70 @@ export default function FieldFormPage() {
   // ---- Export / Share helpers ----
 
   function buildFormText(): string {
+    const dash = '—';
     const lines = [
-      `PATIENT FIELD FORM`,
-      `─────────────────────────`,
-      `Response ID: ${form.response_id}`,
-      `Date & Time: ${form.date_time}`,
-      `RHA Email: ${form.rha_email || '—'}`,
-      `RHA Name: ${form.rha_name || '—'}`,
-      `Branch: ${form.branch_name || '—'}`,
-      `Geo Location: ${form.geo_location || '—'}`,
-      ``,
-      `PATIENT INFORMATION`,
-      `Village: ${form.village_name || '—'}`,
-      `Household #: ${form.household_number || '—'}`,
-      `Name: ${form.patient_name || '—'}`,
-      `Gender: ${form.patient_gender || '—'}`,
-      `Age: ${form.patient_age || '—'}`,
-      `Mobile: ${form.patient_mobile_number || '—'}`,
-      `Present/Absent: ${form.present_absent || '—'}`,
-      ``,
-      `MEDICAL`,
-      `Under Treatment: ${form.under_treatment || '—'}`,
-      `Aware of RHCF: ${form.aware_of_rhcf || '—'}`,
-      `Illness: ${form.patient_illness || '—'}`,
-      `Eye Test: ${form.eye_test || '—'}`,
-      `BP Reading: ${form.bp_reading || '—'}`,
-      `Sugar Test: ${form.sugar_test || '—'}`,
-      `Proposed Visit: ${form.proposed_visit_date || '—'}`,
-      ``,
-      `— RHCF Seva`,
+      t('field_form.export_heading'),
+      '─────────────────────────',
+      `${t('field_form.response_id')}: ${form.response_id}`,
+      `${t('field_form.date_time')}: ${form.date_time}`,
+      `${t('field_form.rha_email')}: ${form.rha_email || dash}`,
+      `${t('field_form.rha_name')}: ${form.rha_name || dash}`,
+      `${t('field_form.branch_name')}: ${form.branch_name || dash}`,
+      `${t('field_form.geo_location')}: ${form.geo_location || dash}`,
+      '',
+      t('field_form.export_section_patient'),
+      `${t('field_form.village_name')}: ${form.village_name || dash}`,
+      `${t('field_form.household_number')}: ${form.household_number || dash}`,
+      `${t('field_form.patient_name')}: ${form.patient_name || dash}`,
+      `${t('field_form.patient_gender')}: ${form.patient_gender || dash}`,
+      `${t('field_form.patient_age')}: ${form.patient_age || dash}`,
+      `${t('field_form.patient_mobile')}: ${form.patient_mobile_number || dash}`,
+      `${t('field_form.present_absent')}: ${form.present_absent || dash}`,
+      '',
+      t('field_form.export_section_medical'),
+      `${t('field_form.under_treatment')}: ${form.under_treatment || dash}`,
+      `${t('field_form.aware_rhcf')}: ${form.aware_of_rhcf || dash}`,
+      `${t('field_form.patient_illness')}: ${form.patient_illness || dash}`,
+      `${t('field_form.eye_test')}: ${form.eye_test || dash}`,
+      `${t('field_form.bp_reading')}: ${form.bp_reading || dash}`,
+      `${t('field_form.sugar_test')}: ${form.sugar_test || dash}`,
+      `${t('field_form.label_next_visit')}: ${form.proposed_visit_date || dash}`,
+      '',
+      t('field_form.export_footer'),
     ];
     return lines.join('\n');
   }
 
   async function handleExportPdf() {
+    const dash = '—';
     const name = form.patient_name || 'patient';
-    await exportTextToPdf(`field-form-${name}-${Date.now()}`, 'Patient Field Form', [
-      { heading: 'Worker & System', body: `RHA: ${form.rha_name || '—'}\nEmail: ${form.rha_email || '—'}\nBranch: ${form.branch_name || '—'}\nGPS: ${form.geo_location || '—'}\nDate: ${form.date_time}` },
-      { heading: 'Patient', body: `Name: ${form.patient_name || '—'}\nVillage: ${form.village_name || '—'}\nHousehold: ${form.household_number || '—'}\nGender: ${form.patient_gender || '—'}\nAge: ${form.patient_age || '—'}\nMobile: ${form.patient_mobile_number || '—'}\nPresent: ${form.present_absent || '—'}` },
-      { heading: 'Medical', body: `Treatment: ${form.under_treatment || '—'}\nAware RHCF: ${form.aware_of_rhcf || '—'}\nIllness: ${form.patient_illness || '—'}\nEye Test: ${form.eye_test || '—'}\nBP: ${form.bp_reading || '—'}\nSugar: ${form.sugar_test || '—'}\nNext Visit: ${form.proposed_visit_date || '—'}` },
-    ], locale);
+    await exportTextToPdf(
+      `field-form-${name}-${Date.now()}`,
+      t('field_form.share_title'),
+      [
+        {
+          heading: t('field_form.export_section_worker'),
+          body: `${t('field_form.rha_name')}: ${form.rha_name || dash}\n${t('field_form.rha_email')}: ${form.rha_email || dash}\n${t('field_form.branch_name')}: ${form.branch_name || dash}\n${t('field_form.label_gps')}: ${form.geo_location || dash}\n${t('field_form.label_date')}: ${form.date_time}`,
+        },
+        {
+          heading: t('field_form.export_section_patient'),
+          body: `${t('field_form.patient_name')}: ${form.patient_name || dash}\n${t('field_form.village_name')}: ${form.village_name || dash}\n${t('field_form.household_number')}: ${form.household_number || dash}\n${t('field_form.patient_gender')}: ${form.patient_gender || dash}\n${t('field_form.patient_age')}: ${form.patient_age || dash}\n${t('field_form.patient_mobile')}: ${form.patient_mobile_number || dash}\n${t('field_form.present_absent')}: ${form.present_absent || dash}`,
+        },
+        {
+          heading: t('field_form.export_section_medical'),
+          body: `${t('field_form.under_treatment')}: ${form.under_treatment || dash}\n${t('field_form.aware_rhcf')}: ${form.aware_of_rhcf || dash}\n${t('field_form.patient_illness')}: ${form.patient_illness || dash}\n${t('field_form.eye_test')}: ${form.eye_test || dash}\n${t('field_form.bp_reading')}: ${form.bp_reading || dash}\n${t('field_form.sugar_test')}: ${form.sugar_test || dash}\n${t('field_form.label_next_visit')}: ${form.proposed_visit_date || dash}`,
+        },
+      ],
+      locale,
+    );
   }
 
   function handleShareWhatsApp() {
-    shareToWhatsApp('Patient Field Form', buildFormText());
+    shareToWhatsApp(t('field_form.share_title'), buildFormText());
   }
 
   function handleShareEmail() {
-    const subject = encodeURIComponent(`Patient Field Form — ${form.patient_name || 'Unknown'} — ${form.date_time}`);
+    const subject = encodeURIComponent(`${t('field_form.share_title')} — ${form.patient_name || '—'} — ${form.date_time}`);
     const body = encodeURIComponent(buildFormText());
     window.open(`mailto:?subject=${subject}&body=${body}`, '_self');
   }
@@ -420,8 +427,7 @@ export default function FieldFormPage() {
   function fieldClass(key: string, base = ''): string {
     const validationFail = validateForm(form).some((i) => i.field === key);
     if (validationFail) return `${base} border-red-400 bg-red-50`;
-    if (voiceFilled && hasConfidence && confidence[key] === 'low') return `${base} border-amber-400 bg-amber-50`;
-    if (voiceFilled && hasConfidence && confidence[key] === 'high') return `${base} border-green-400 bg-green-50`;
+    if (voiceFilled) return `${base} border-green-400 bg-green-50`;
     return base;
   }
 
@@ -544,11 +550,12 @@ export default function FieldFormPage() {
           </details>
         )}
 
-        {/* Confidence Legend */}
-        {voiceFilled && hasConfidence && (
+        {voiceFilled && (
           <div className="flex flex-wrap gap-4 text-xs text-gray-500">
-            <span className="flex items-center gap-1"><span className="w-3 h-3 rounded border-2 border-green-400 bg-green-50 inline-block" /> {t('field_form.confident')}</span>
-            <span className="flex items-center gap-1"><span className="w-3 h-3 rounded border-2 border-amber-400 bg-amber-50 inline-block" /> {t('field_form.uncertain')}</span>
+            <span className="flex items-center gap-1">
+              <span className="w-3 h-3 rounded border-2 border-green-400 bg-green-50 inline-block" />
+              {t('field_form.confident')}
+            </span>
           </div>
         )}
       </div>
