@@ -5,7 +5,7 @@ import logging
 from datetime import date
 from fastapi import APIRouter, UploadFile, File, Form, HTTPException, Query
 from typing import Optional
-from utils.ai import chat_completion, ai_complete, _sanitize_external, get_client, get_groq_client, extract_from_transcript
+from utils.ai import chat_completion, ai_complete, _sanitize_external, get_client, get_groq_client, extract_from_transcript, translate_text
 from utils.audit import log_action
 from models import ExtractRequest
 from database import get_db
@@ -37,6 +37,7 @@ _AUDIO_MAGIC_PATTERNS = [
 ]
 
 _SUPPORTED_STT_LANGUAGES = {"en", "hi", "bn"}
+_LANGUAGE_NAMES = {"en": "English", "hi": "Hindi", "bn": "Bengali", "unknown": "Auto"}
 
 
 def _is_valid_audio_bytes(content: bytes) -> bool:
@@ -178,8 +179,109 @@ CRITICAL INSTRUCTIONS:
 - Format phone numbers: group digits clearly
 """.strip()
 
+_SURVEY_PROMPT = """
+This is a community health worker recording a structured health survey interview.
+Expected content includes spoken questions and answers about:
 
-def _build_whisper_prompt(language: str | None, translate_to_english: bool, context: str = "") -> str:
+1. Respondent identity — name, age, gender, family role
+2. Location — village, ward, branch, community, beneficiary group
+3. Health topics — symptoms, nutrition, vaccination, pregnancy, child care, sanitation, medicine use
+4. Survey responses — question and answer pairs, yes/no answers, quantities, dates, follow-up needs
+5. Key findings — problems raised, risks mentioned, requests for support, action items
+
+CRITICAL INSTRUCTIONS:
+- Only transcribe words you clearly hear.
+- NEVER invent, guess, summarize, or hallucinate missing speech.
+- Preserve question-and-answer wording as spoken.
+- Code-switching between Bengali, Hindi, and English is normal.
+- Keep names, places, phone numbers, dates, and measurements accurate.
+- If a segment is unclear, skip it instead of fabricating text.
+""".strip()
+
+_FEEDBACK_PROMPT = """
+This is a community health worker recording patient or beneficiary feedback.
+Expected content includes spoken comments about:
+
+1. Respondent identity — name, family member, patient, caregiver
+2. Facility or service mentioned — clinic, camp, worker visit, medicine delivery, test, treatment
+3. Satisfaction or dissatisfaction — what was good, what failed, complaints, delays, rude behavior, missing service
+4. Requested improvements — follow-up, escalation, callback, revisit, additional support
+5. Sentiment cues — positive, negative, mixed, urgent concerns
+
+CRITICAL INSTRUCTIONS:
+- Only transcribe words you clearly hear.
+- NEVER invent, guess, summarize, or hallucinate missing speech.
+- Preserve complaints, praise, and requests exactly as spoken.
+- Code-switching between Bengali, Hindi, and English is normal.
+- Keep names, places, service names, phone numbers, and dates accurate.
+- If a segment is unclear, skip it instead of fabricating text.
+""".strip()
+
+_PRESCRIPTION_PROMPT = """
+This is a doctor-patient consultation or prescription dictation being recorded for drafting a prescription.
+Expected content includes:
+
+1. Patient identity — name, age, sex, complaints, duration of illness
+2. Symptoms and findings — fever, cough, pain, weakness, blood pressure, sugar, temperature, SPO2, pulse
+3. Diagnosis or assessment — provisional diagnosis, differential, clinical impression
+4. Medications — medicine names, strength, dosage, frequency, duration, route, instructions
+5. Investigations and advice — lab tests, scans, follow-up date, referral, dietary advice, rest, precautions
+
+CRITICAL INSTRUCTIONS:
+- Only transcribe words you clearly hear.
+- NEVER invent, guess, summarize, or hallucinate missing speech.
+- Preserve medicine names, numbers, strengths, dates, and clinical values exactly.
+- Code-switching between Bengali, Hindi, and English is normal.
+- If medication spelling is uncertain, keep the closest heard form and do not fabricate a known brand.
+- If a segment is unclear, skip it instead of fabricating text.
+""".strip()
+
+_GENERAL_TRANSCRIBE_PROMPT = """
+This is a community health worker field recording.
+Expected content may include health discussions, symptoms, survey answers, prescriptions, reminders, names, places, phone numbers, and visit notes.
+
+CRITICAL INSTRUCTIONS:
+- Only transcribe words you clearly hear.
+- NEVER invent, guess, or hallucinate missing speech.
+- Code-switching between Bengali, Hindi, and English is normal.
+- Keep names, places, numbers, dates, and medical values accurate.
+- If audio is unclear, skip that segment instead of fabricating text.
+- When the speaker says an email address, format it correctly with @ and dots.
+""".strip()
+
+
+def _normalize_voice_context(context: str | None) -> str:
+    normalized = (context or "").strip().lower().replace("-", "_")
+    return {
+        "patient_form": "patient_form",
+        "field_form": "patient_form",
+        "survey": "survey",
+        "feedback": "feedback",
+        "prescription": "prescription",
+        "transcribe": "transcribe",
+        "general": "transcribe",
+    }.get(normalized, normalized)
+
+
+def _resolve_transcription_prompt_context(mode: str | None, context: str | None) -> tuple[str, str]:
+    normalized_context = _normalize_voice_context(context)
+    normalized_mode = _normalize_voice_context(mode)
+
+    if normalized_context in {"patient_form", "survey", "feedback", "prescription", "transcribe"}:
+        return normalized_context, ""
+
+    if normalized_mode in {"patient_form", "survey", "feedback", "prescription", "transcribe"}:
+        return normalized_mode, (context or "").strip()
+
+    return normalized_context or "transcribe", (context or "").strip()
+
+
+def _build_whisper_prompt(
+    language: str | None,
+    translate_to_english: bool,
+    context: str = "",
+    context_hint: str = "",
+) -> str:
     """
     Build a context-aware prompt for Whisper to reduce hallucination.
     
@@ -188,18 +290,18 @@ def _build_whisper_prompt(language: str | None, translate_to_english: bool, cont
         translate_to_english: Whether to translate output to English
         context: "patient_form" for field-form, empty for general transcription
     """
-    # Use field-form specific prompt when context is patient_form
-    if context == "patient_form":
+    normalized_context = _normalize_voice_context(context)
+
+    if normalized_context == "patient_form":
         prompt_parts = [_FIELD_FORM_PROMPT]
+    elif normalized_context == "survey":
+        prompt_parts = [_SURVEY_PROMPT]
+    elif normalized_context == "feedback":
+        prompt_parts = [_FEEDBACK_PROMPT]
+    elif normalized_context == "prescription":
+        prompt_parts = [_PRESCRIPTION_PROMPT]
     else:
-        prompt_parts = [
-            "Community health worker field conversation.",
-            "Expected languages are Bengali, Hindi, or English.",
-            "Do not invent words or sentences when audio is unclear.",
-            "Prefer omission over guessing.",
-            "When the speaker says an email address, format it correctly with @ symbol.",
-            "Example: 'ritu004 at gmail dot com' should be 'ritu004@gmail.com'.",
-        ]
+        prompt_parts = [_GENERAL_TRANSCRIBE_PROMPT]
 
     # Language guidance
     if language == "bn":
@@ -210,9 +312,34 @@ def _build_whisper_prompt(language: str | None, translate_to_english: bool, cont
         prompt_parts.append("The primary spoken language is English.")
 
     if translate_to_english:
-        prompt_parts.append("Translate all speech to clean English. Keep proper nouns (names, places) in closest English spelling.")
+        prompt_parts.append(
+            "Focus on accurate recognition of names, places, numbers, phone numbers, BP values, and branch or village names."
+        )
+
+    safe_context_hint = _sanitize_external(context_hint, max_chars=1200).strip() if context_hint else ""
+    if safe_context_hint:
+        prompt_parts.append(f"Additional recording context: {safe_context_hint}")
+        prompt_parts.append("Use this only as vocabulary guidance. Do not add words that are not actually spoken in the audio.")
 
     return " ".join(prompt_parts)
+
+
+def _translate_transcript_to_english(text: str, detected_language: str | None) -> str:
+    if not text:
+        return text
+
+    language_code = (detected_language or "unknown").lower()
+    if language_code == "en":
+        return text
+
+    result = translate_text(
+        text,
+        _LANGUAGE_NAMES.get(language_code, "Auto"),
+        "English",
+        quality_mode="literal",
+    )
+    translated = result.get("translated_text", "").strip()
+    return translated or text
 
 
 def _extract_detected_language(result, fallback_language: str | None) -> str:
@@ -232,6 +359,7 @@ def _transcribe_with_whisper(
     language: str = "unknown",
     translate_to_english: bool = False,
     context: str = "",
+    context_hint: str = "",
 ):
     """
     Transcribe audio bytes using Groq Whisper Large V3 (primary)
@@ -249,7 +377,7 @@ def _transcribe_with_whisper(
     """
     suffix = os.path.splitext(filename)[1] or ".webm"
     whisper_lang = _normalize_stt_language(language)
-    prompt = _build_whisper_prompt(whisper_lang, translate_to_english, context)
+    prompt = _build_whisper_prompt(whisper_lang, translate_to_english, context, context_hint)
 
     tmp_path = None
     try:
@@ -268,16 +396,15 @@ def _transcribe_with_whisper(
                         "temperature": 0,
                         "prompt": prompt,
                     }
-                    if translate_to_english:
-                        result = groq.audio.translations.create(**kwargs)
-                    else:
-                        if whisper_lang:
-                            kwargs["language"] = whisper_lang
-                        kwargs["response_format"] = "verbose_json"
-                        result = groq.audio.transcriptions.create(**kwargs)
+                    if whisper_lang:
+                        kwargs["language"] = whisper_lang
+                    kwargs["response_format"] = "verbose_json"
+                    result = groq.audio.transcriptions.create(**kwargs)
                 text = _postprocess_transcript(result.text.strip())
                 if text:
                     detected = _extract_detected_language(result, whisper_lang)
+                    if translate_to_english:
+                        text = _translate_transcript_to_english(text, detected)
                     return text, "groq-whisper-large-v3", detected
             except Exception as exc:
                 logger.warning("Groq Whisper failed: %s", str(exc))
@@ -293,16 +420,15 @@ def _transcribe_with_whisper(
                         "temperature": 0,
                         "prompt": prompt,
                     }
-                    if translate_to_english:
-                        result = ai.audio.translations.create(**kwargs)
-                    else:
-                        if whisper_lang:
-                            kwargs["language"] = whisper_lang
-                        kwargs["response_format"] = "verbose_json"
-                        result = ai.audio.transcriptions.create(**kwargs)
+                    if whisper_lang:
+                        kwargs["language"] = whisper_lang
+                    kwargs["response_format"] = "verbose_json"
+                    result = ai.audio.transcriptions.create(**kwargs)
                 text = _postprocess_transcript(result.text.strip())
                 if text:
                     detected = _extract_detected_language(result, whisper_lang)
+                    if translate_to_english:
+                        text = _translate_transcript_to_english(text, detected)
                     return text, "openai-whisper-1", detected
             except Exception as exc:
                 logger.warning("OpenAI Whisper failed: %s", str(exc))
@@ -547,6 +673,7 @@ async def transcribe_long_audio(
     with_diarization: bool = Form(False),
     num_speakers: int = Form(2),
     mode: str = Form("transcribe"),
+    context: str = Form(""),
 ):
     """
     Transcribe longer audio using Groq Whisper Large V3 Turbo (primary)
@@ -561,11 +688,15 @@ async def transcribe_long_audio(
     if len(content) > 25 * 1024 * 1024:
         raise HTTPException(400, "File too large (max 25MB)")
 
+    prompt_context, prompt_context_hint = _resolve_transcription_prompt_context(mode, context)
+
     text, engine, detected_lang_model = _transcribe_with_whisper(
         content,
         file.filename or "audio.wav",
         language=language,
         translate_to_english=translate_to_english,
+        context=prompt_context,
+        context_hint=prompt_context_hint,
     )
     if not text:
         raise HTTPException(503, "No transcription service available. Configure GROQ_API_KEY or OPENAI_API_KEY.")
@@ -613,7 +744,11 @@ async def transcribe_long_audio(
             except (json.JSONDecodeError, ValueError):
                 pass  # diarization failed — return plain transcript
 
-    log_action("voice_transcribe_long", "voice", details=f"{engine},diarize={with_diarization}")
+    log_action(
+        "voice_transcribe_long",
+        "voice",
+        details=f"{engine},mode={prompt_context},diarize={with_diarization}",
+    )
     return {
         "job_id": "",
         "transcript": text,

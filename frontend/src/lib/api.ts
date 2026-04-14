@@ -174,13 +174,14 @@ export const voiceAPI = {
     if (opts.translate_to_english !== undefined) fields.translate_to_english = String(opts.translate_to_english);
     return uploadFile<import('./types').ConversationResult>('/api/voice/conversation', file, fields);
   },
-  transcribeLong: (file: File, opts: { language?: string; translate_to_english?: boolean; with_diarization?: boolean; num_speakers?: number; mode?: string } = {}) => {
+  transcribeLong: (file: File, opts: { language?: string; translate_to_english?: boolean; with_diarization?: boolean; num_speakers?: number; mode?: string; context?: string } = {}) => {
     const fields: Record<string, string> = {};
     if (opts.language) fields.language = opts.language;
     if (opts.translate_to_english !== undefined) fields.translate_to_english = String(opts.translate_to_english);
     if (opts.with_diarization !== undefined) fields.with_diarization = String(opts.with_diarization);
     if (opts.num_speakers) fields.num_speakers = String(opts.num_speakers);
     if (opts.mode) fields.mode = opts.mode;
+    if (opts.context) fields.context = opts.context;
     return uploadFile<TranscribeLongResult>('/api/voice/transcribe-long', file, fields);
   },
   extract: (transcript: string, mode: ExtractionMode, context?: string) =>

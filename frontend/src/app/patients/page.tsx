@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { patientsAPI, reportsAPI } from '@/lib/api';
 import { addToOfflineQueue, isOnline } from '@/lib/offline';
 import { useTranslation } from '@/lib/i18n';
@@ -51,26 +51,29 @@ export default function PatientsPage() {
   const [prescriptions, setPrescriptions] = useState<Prescription[]>([]);
   const [rxLoading, setRxLoading] = useState(false);
 
-  useEffect(() => { loadPatients(); loadStats(); loadAlerts(); }, []);
-
-  async function loadPatients() {
+  const loadPatients = useCallback(async () => {
     try {
       const data = await patientsAPI.list(typeFilter === 'all' ? undefined : typeFilter);
       setPatients(data);
     } catch (e) { console.error('Failed to load patients:', e); }
     finally { setLoading(false); }
-  }
+  }, [typeFilter]);
 
-  async function loadStats() {
+  const loadStats = useCallback(async () => {
     try { setStats(await patientsAPI.stats()); } catch { /* optional */ }
-  }
+  }, []);
 
-  async function loadAlerts() {
+  const loadAlerts = useCallback(async () => {
     try {
       const res = await patientsAPI.alerts();
       setAlerts(res.alerts || []);
     } catch { /* optional */ }
-  }
+  }, []);
+
+  useEffect(() => {
+    void loadStats();
+    void loadAlerts();
+  }, [loadAlerts, loadStats]);
 
   async function togglePatientDetail(patientId: number) {
     if (expandedPatientId === patientId) {
@@ -98,9 +101,8 @@ export default function PatientsPage() {
 
   useEffect(() => {
     setLoading(true);
-    loadPatients();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [typeFilter]);
+    void loadPatients();
+  }, [loadPatients]);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();

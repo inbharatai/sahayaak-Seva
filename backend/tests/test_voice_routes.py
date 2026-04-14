@@ -148,7 +148,7 @@ def test_transcribe_long_returns_diarized_segments(monkeypatch):
     monkeypatch.setattr(
         voice,
         "_transcribe_with_whisper",
-        lambda content, filename="audio.wav", language="unknown", translate_to_english=False, context="": ("Worker: How are you? Patient: I feel better.", "openai-whisper-1", "en"),
+        lambda content, filename="audio.wav", language="unknown", translate_to_english=False, context="", context_hint="": ("Worker: How are you? Patient: I feel better.", "openai-whisper-1", "en"),
     )
     monkeypatch.setattr(
         voice,
@@ -176,6 +176,97 @@ def test_transcribe_long_returns_diarized_segments(monkeypatch):
     assert len(body["segments"]) == 2
     assert body["segments"][0]["speaker"] == "Speaker 1"
     assert body["segments"][1]["text"] == "I feel better."
+
+
+def test_transcribe_long_uses_survey_context_and_hint(monkeypatch):
+    captured = {}
+
+    def fake_transcribe(content, filename="audio.wav", language="unknown", translate_to_english=False, context="", context_hint=""):
+        captured["context"] = context
+        captured["context_hint"] = context_hint
+        return ("Survey response about immunization delay.", "groq-whisper-large-v3", "bn")
+
+    monkeypatch.setattr(voice, "_transcribe_with_whisper", fake_transcribe)
+
+    res = client.post(
+        "/api/voice/transcribe-long",
+        headers=HEADERS,
+        files=_audio_upload(filename="survey.wav"),
+        data={
+            "language": "bn",
+            "translate_to_english": "true",
+            "mode": "survey",
+            "context": "Village immunization follow-up with mothers group.",
+        },
+    )
+
+    assert res.status_code == 200
+    body = res.json()
+    assert body["transcript"] == "Survey response about immunization delay."
+    assert captured["context"] == "survey"
+    assert captured["context_hint"] == "Village immunization follow-up with mothers group."
+
+
+def test_transcribe_long_uses_prescription_context_and_hint(monkeypatch):
+    captured = {}
+
+    def fake_transcribe(content, filename="audio.wav", language="unknown", translate_to_english=False, context="", context_hint=""):
+        captured["context"] = context
+        captured["context_hint"] = context_hint
+        return ("Take paracetamol 650 milligram twice daily for three days.", "groq-whisper-large-v3", "hi")
+
+    monkeypatch.setattr(voice, "_transcribe_with_whisper", fake_transcribe)
+
+    res = client.post(
+        "/api/voice/transcribe-long",
+        headers=HEADERS,
+        files=_audio_upload(filename="prescription.wav"),
+        data={
+            "language": "hi",
+            "translate_to_english": "true",
+            "mode": "prescription",
+            "context": "Doctor follow-up visit. Previous history mentions gastritis and no penicillin allergy.",
+        },
+    )
+
+    assert res.status_code == 200
+    body = res.json()
+    assert body["transcript"] == "Take paracetamol 650 milligram twice daily for three days."
+    assert captured["context"] == "prescription"
+    assert captured["context_hint"].startswith("Doctor follow-up visit.")
+
+
+def test_build_whisper_prompt_survey_context_includes_anti_hallucination_rules():
+    from routers.voice import _build_whisper_prompt
+
+    prompt = _build_whisper_prompt(
+        "bn",
+        translate_to_english=True,
+        context="survey",
+        context_hint="Village sanitation survey about drinking water.",
+    )
+
+    assert "structured health survey interview" in prompt
+    assert "question and answer pairs" in prompt
+    assert "NEVER invent" in prompt
+    assert "Village sanitation survey about drinking water." in prompt
+    assert "Do not add words" in prompt
+
+
+def test_build_whisper_prompt_prescription_context_includes_medication_guidance():
+    from routers.voice import _build_whisper_prompt
+
+    prompt = _build_whisper_prompt(
+        "hi",
+        translate_to_english=True,
+        context="prescription",
+        context_hint="Known diabetic patient with prior CBC and LFT reports.",
+    )
+
+    assert "doctor-patient consultation" in prompt
+    assert "Preserve medicine names" in prompt
+    assert "Known diabetic patient with prior CBC and LFT reports." in prompt
+    assert "NEVER invent" in prompt
 
 
 def test_extract_from_voice_transcript_sanitizes_and_returns_structured_data(monkeypatch):
@@ -306,3 +397,114 @@ def test_build_whisper_prompt_patient_form_context():
     # Verify anti-hallucination instructions
     assert "NEVER invent" in prompt or "hallucinate" in prompt
     assert "unclear" in prompt.lower()
+
+
+def test_normalize_patient_form_extracted_data_maps_multilingual_values():
+    from utils.ai import _normalize_patient_form_extracted_data
+
+    result = _normalize_patient_form_extracted_data(
+        {
+            "rha_name": "  Priya Devi  ",
+            "branch_name": "Gopalpur",
+            "village_name": "Haripur",
+            "household_number": " २० ",
+            "patient_name": "Sita Begum",
+            "patient_gender": "মহিলা",
+            "patient_age": "०35 years",
+            "patient_mobile_number": "+91 98765 43210",
+            "present_absent": "উপস্থিত",
+            "under_treatment": "other treatment",
+            "aware_of_rhcf": "জানে না",
+            "patient_illness": "fever and cough",
+            "eye_test": "করা হয়েছে",
+            "bp_reading": "120 over 80 mmHg",
+            "sugar_test": "১১০ mg/dL",
+            "proposed_visit_date": "২০২৬-০৪-২৫",
+        }
+    )
+
+    assert result["patient_gender"] == "Female"
+    assert result["patient_age"] == "35"
+    assert result["patient_mobile_number"] == "9876543210"
+    assert result["present_absent"] == "Present"
+    assert result["under_treatment"] == "Others"
+    assert result["aware_of_rhcf"] == "N"
+    assert result["eye_test"] == "Y"
+    assert result["bp_reading"] == "120/80"
+    assert result["sugar_test"] == "110"
+    assert result["proposed_visit_date"] == "2026-04-25"
+
+
+def test_normalize_patient_form_extracted_data_nulls_invalid_values():
+    from utils.ai import _normalize_patient_form_extracted_data
+
+    result = _normalize_patient_form_extracted_data(
+        {
+            "rha_name": "not mentioned",
+            "branch_name": "unknown",
+            "village_name": " ",
+            "household_number": None,
+            "patient_name": "null",
+            "patient_gender": "maybe",
+            "patient_age": "high",
+            "patient_mobile_number": "1234",
+            "present_absent": "unclear",
+            "under_treatment": "uncertain",
+            "aware_of_rhcf": "perhaps",
+            "patient_illness": "n/a",
+            "eye_test": "unknown",
+            "bp_reading": "normal",
+            "sugar_test": "low",
+            "proposed_visit_date": "tomorrow",
+        }
+    )
+
+    assert all(value is None for value in result.values())
+
+
+def test_transcribe_with_whisper_transcribes_before_translation(monkeypatch):
+    captured = {"groq_mode": None, "translated_from": None}
+
+    class FakeResult:
+        text = "আমার নাম রিতুরাজ গোস্বামী"
+        language = "bn"
+
+    class FakeTranscriptions:
+        def create(self, **kwargs):
+            captured["groq_mode"] = "transcriptions"
+            return FakeResult()
+
+    class FakeTranslations:
+        def create(self, **kwargs):
+            captured["groq_mode"] = "translations"
+            return FakeResult()
+
+    class FakeAudio:
+        transcriptions = FakeTranscriptions()
+        translations = FakeTranslations()
+
+    class FakeGroq:
+        audio = FakeAudio()
+
+    monkeypatch.setattr(voice, "get_groq_client", lambda: FakeGroq())
+    monkeypatch.setattr(voice, "get_client", lambda: None)
+
+    def fake_translate(text, source_lang, target_lang, quality_mode="natural"):
+        captured["translated_from"] = source_lang
+        return {"translated_text": "My name is Rituraj Goswami."}
+
+    monkeypatch.setattr(voice, "translate_text", fake_translate)
+
+    text, engine, detected = voice._transcribe_with_whisper(
+        VALID_AUDIO,
+        filename="sample.webm",
+        language="bn",
+        translate_to_english=True,
+        context="patient_form",
+    )
+
+    assert captured["groq_mode"] == "transcriptions"
+    assert captured["translated_from"] == "Bengali"
+    assert text == "My name is Rituraj Goswami."
+    assert engine == "groq-whisper-large-v3"
+    assert detected == "bn"

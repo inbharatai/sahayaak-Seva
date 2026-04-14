@@ -142,6 +142,8 @@ export default function FieldFormPage() {
   const [error, setError] = useState('');
   const [saved, setSaved] = useState(false);
 
+  const hasConfidence = Object.keys(confidence).length > 0;
+
   // Pre-fill system fields on mount
   useEffect(() => {
     const wp = getWorkerProfile();
@@ -159,16 +161,6 @@ export default function FieldFormPage() {
   }, [geo.coords]);
 
   // Accept transcript handoff from /transcribe page
-  useEffect(() => {
-    try {
-      const handoff = sessionStorage.getItem('transcribe_handoff');
-      if (handoff) {
-        setTranscript(handoff);
-        sessionStorage.removeItem('transcribe_handoff');
-      }
-    } catch { /* SSR or quota */ }
-  }, []);
-
   const setField = useCallback((key: keyof FormData, value: string) => {
     setForm((f) => ({ ...f, [key]: value }));
   }, []);
@@ -221,35 +213,12 @@ export default function FieldFormPage() {
     processAudio(file);
   }
 
-  // ---- Transcribe + Extract Pipeline ----
-
-  async function processAudio(file: File) {
-    setError('');
-    setTranscribing(true);
-
+  const applyExtractedTranscript = useCallback(async (text: string) => {
+    setExtracting(true);
     try {
-      // Step 1: Transcribe to English with strict supported language routing and field-form context
-      const transcribeResult = await voiceAPI.transcribe(file, {
-        language: getSupportedTranscriptionLanguage(locale),
-        translate_to_english: true,
-        context: 'patient_form',
-      });
-      const text = transcribeResult.text || '';
-      if (!text.trim()) {
-        setError(t('field_form.empty_transcript'));
-        setTranscribing(false);
-        return;
-      }
-      setTranscript(text);
-      setTranscribing(false);
-
-      // Step 2: Extract structured fields
-      setExtracting(true);
       const extractResult = await voiceAPI.extract(text, 'patient_form');
       const data = extractResult.extracted_data || {};
-      const conf: FieldConfidence = (data.field_confidence as FieldConfidence) || {};
 
-      // Map extracted data into form fields
       setForm((f) => {
         const updated = { ...f };
         const fieldMap: Record<string, keyof FormData> = {
@@ -274,9 +243,7 @@ export default function FieldFormPage() {
         for (const [extractKey, formKey] of Object.entries(fieldMap)) {
           const val = data[extractKey];
           if (val !== null && val !== undefined) {
-            // Don't overwrite system-filled fields if AI returns them empty
             const str = indicToAscii(String(val));
-            // Only overwrite worker fields if form is empty or new data is non-empty
             if (formKey === 'rha_name' || formKey === 'branch_name') {
               if (!updated[formKey] && str) updated[formKey] = str;
             } else {
@@ -287,8 +254,48 @@ export default function FieldFormPage() {
         return updated;
       });
 
-      setConfidence(conf);
+      setConfidence({});
       setVoiceFilled(true);
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : t('field_form.process_error'));
+    } finally {
+      setExtracting(false);
+    }
+  }, [t]);
+
+  useEffect(() => {
+    try {
+      const handoff = sessionStorage.getItem('transcribe_handoff');
+      if (handoff) {
+        setTranscript(handoff);
+        sessionStorage.removeItem('transcribe_handoff');
+        void applyExtractedTranscript(handoff);
+      }
+    } catch { /* SSR or quota */ }
+  }, [applyExtractedTranscript]);
+
+  // ---- Transcribe + Extract Pipeline ----
+
+  async function processAudio(file: File) {
+    setError('');
+    setTranscribing(true);
+
+    try {
+      // Step 1: Transcribe to English with strict supported language routing and field-form context
+      const transcribeResult = await voiceAPI.transcribe(file, {
+        language: getSupportedTranscriptionLanguage(locale),
+        translate_to_english: true,
+        context: 'patient_form',
+      });
+      const text = transcribeResult.text || '';
+      if (!text.trim()) {
+        setError(t('field_form.empty_transcript'));
+        setTranscribing(false);
+        return;
+      }
+      setTranscript(text);
+      setTranscribing(false);
+      await applyExtractedTranscript(text);
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : t('field_form.process_error'));
     } finally {
@@ -412,8 +419,8 @@ export default function FieldFormPage() {
   function fieldClass(key: string, base = ''): string {
     const validationFail = validateForm(form).some((i) => i.field === key);
     if (validationFail) return `${base} border-red-400 bg-red-50`;
-    if (voiceFilled && confidence[key] === 'low') return `${base} border-amber-400 bg-amber-50`;
-    if (voiceFilled && confidence[key] === 'high') return `${base} border-green-400 bg-green-50`;
+    if (voiceFilled && hasConfidence && confidence[key] === 'low') return `${base} border-amber-400 bg-amber-50`;
+    if (voiceFilled && hasConfidence && confidence[key] === 'high') return `${base} border-green-400 bg-green-50`;
     return base;
   }
 
@@ -537,7 +544,7 @@ export default function FieldFormPage() {
         )}
 
         {/* Confidence Legend */}
-        {voiceFilled && (
+        {voiceFilled && hasConfidence && (
           <div className="flex flex-wrap gap-4 text-xs text-gray-500">
             <span className="flex items-center gap-1"><span className="w-3 h-3 rounded border-2 border-green-400 bg-green-50 inline-block" /> {t('field_form.confident')}</span>
             <span className="flex items-center gap-1"><span className="w-3 h-3 rounded border-2 border-amber-400 bg-amber-50 inline-block" /> {t('field_form.uncertain')}</span>

@@ -77,9 +77,10 @@ function SurveyPageInner() {
     setError('');
     try {
       const res = await voiceAPI.transcribeLong(audioFile, {
-        mode: 'transcribe',
+        mode: isFeedback ? 'feedback' : 'survey',
         language: getSupportedTranscriptionLanguage(locale),
         translate_to_english: true,
+        context: context || undefined,
       });
       setTranscript(res.transcript);
       setTranslatedTranscript('');

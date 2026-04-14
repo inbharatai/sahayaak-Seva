@@ -73,12 +73,16 @@ export default function PrescriptionPage() {
     setTranscribing(true);
     setError('');
     try {
+      const transcriptionContext = [context, historyOcrText && `--- HISTORICAL REPORTS ---\n${historyOcrText}`]
+        .filter(Boolean)
+        .join('\n\n');
       const res = await voiceAPI.transcribeLong(audioFile, {
-        mode: 'transcribe',
+        mode: 'prescription',
         language: getSupportedTranscriptionLanguage(locale),
         translate_to_english: true,
         with_diarization: true,
         num_speakers: 2,
+        context: transcriptionContext || undefined,
       });
       setTranscript(res.transcript);
       recorder.clearRecording();

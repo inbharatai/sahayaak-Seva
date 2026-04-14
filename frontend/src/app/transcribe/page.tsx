@@ -98,7 +98,7 @@ export default function TranscribePage() {
         {t('transcribe_title') || 'Long Audio Transcription'}
       </h1>
       <p className="text-gray-600 dark:text-gray-400">
-        {t('transcribe_desc') || 'Transcribe recordings up to 25MB (~15-20 min) with Groq Whisper Large V3 Turbo. Supports 99+ languages including all Indian languages.'}
+        {t('transcribe_desc') || 'Transcribe recordings up to 25MB (~15-20 min) with Whisper Large V3. Supported languages in this workflow: Bengali, Hindi, and English.'}
       </p>
 
       {/* Upload & Config */}

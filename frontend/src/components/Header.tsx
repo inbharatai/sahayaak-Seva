@@ -1,5 +1,6 @@
 'use client';
 
+import Image from 'next/image';
 import { useEffect, useState } from 'react';
 import { isOnline, getOfflineQueue, syncOfflineData } from '@/lib/offline';
 import { getQueuedAudioCount, processAudioQueue } from '@/lib/audioQueue';
@@ -89,7 +90,7 @@ export default function Header({ onMenuToggle }: { onMenuToggle: () => void }) {
           </button>
           <div className="flex items-center gap-3 rounded-2xl border border-amber-100 dark:border-gray-600 bg-gradient-to-r from-white via-amber-50 to-white dark:from-gray-800 dark:via-gray-800 dark:to-gray-800 px-2.5 py-1.5 shadow-sm">
             <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white dark:bg-gray-700 ring-1 ring-amber-200 dark:ring-gray-600 shadow-[0_6px_18px_rgba(245,158,11,0.24)] dark:shadow-none">
-              <img src="/icons/rhcf-logo.jpeg" alt={t('app.name')} width={40} height={40} className="h-10 w-10 rounded-xl object-contain" />
+              <Image src="/icons/rhcf-logo.jpeg" alt={t('app.name')} width={40} height={40} className="h-10 w-10 rounded-xl object-contain" />
             </div>
             <div className="min-w-0">
               <h2 className="text-base font-bold leading-tight text-gray-900 dark:text-gray-100 sm:text-lg">{t('app.name')}</h2>

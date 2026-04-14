@@ -1,8 +1,10 @@
 import os
 import io
 import json
+import re
 import time
 import base64
+from datetime import date
 from openai import OpenAI
 from groq import Groq
 from dotenv import load_dotenv
@@ -1121,6 +1123,238 @@ _EXTRACT_PROMPTS = {
     ),
 }
 
+_NULLISH_TEXT_VALUES = {
+    "",
+    "na",
+    "n/a",
+    "none",
+    "null",
+    "nil",
+    "unknown",
+    "unclear",
+    "not mentioned",
+    "not provided",
+    "not specified",
+}
+
+_INDIC_DIGIT_TRANSLATION = str.maketrans(
+    "०१२३४५६७८९০১২৩৪৫৬৭৮৯",
+    "01234567890123456789",
+)
+
+_PATIENT_FORM_EXPECTED_KEYS = {
+    "rha_name", "branch_name", "village_name", "household_number",
+    "patient_name", "patient_gender", "patient_age", "patient_mobile_number",
+    "present_absent", "under_treatment", "aware_of_rhcf", "patient_illness",
+    "eye_test", "bp_reading", "sugar_test", "proposed_visit_date",
+}
+
+_PATIENT_FORM_ENUM_MAPPINGS = {
+    "patient_gender": {
+        "male": "Male",
+        "m": "Male",
+        "पुरुष": "Male",
+        "लड़का": "Male",
+        "आदमी": "Male",
+        "ছেলে": "Male",
+        "পুরুষ": "Male",
+        "female": "Female",
+        "f": "Female",
+        "महिला": "Female",
+        "लड़की": "Female",
+        "औरत": "Female",
+        "মহিলা": "Female",
+        "মেয়ে": "Female",
+        "other": "Other",
+        "अन्य": "Other",
+        "অন্য": "Other",
+    },
+    "present_absent": {
+        "present": "Present",
+        "present hai": "Present",
+        "উপস্থিত": "Present",
+        "আছে": "Present",
+        "मौजूद": "Present",
+        "उपस्थित": "Present",
+        "absent": "Absent",
+        "অনুপস্থিত": "Absent",
+        "নেই": "Absent",
+        "अनुपस्थित": "Absent",
+        "गैरहाज़िर": "Absent",
+        "नहीं है": "Absent",
+    },
+    "under_treatment": {
+        "rhcf": "RHCF",
+        "আরএইচসিএফ": "RHCF",
+        "आरएचसीएफ": "RHCF",
+        "others": "Others",
+        "other": "Others",
+        "other treatment": "Others",
+        "অন্য চিকিৎসা": "Others",
+        "अन्य इलाज": "Others",
+        "no": "No",
+        "no treatment": "No",
+        "চিকিৎসা নেই": "No",
+        "इलाज नहीं": "No",
+    },
+    "aware_of_rhcf": {
+        "y": "Y",
+        "yes": "Y",
+        "true": "Y",
+        "haan": "Y",
+        "ha": "Y",
+        "ji": "Y",
+        "হ্যাঁ": "Y",
+        "জি": "Y",
+        "জানে": "Y",
+        "हाँ": "Y",
+        "पता है": "Y",
+        "n": "N",
+        "no": "N",
+        "false": "N",
+        "nahi": "N",
+        "না": "N",
+        "জানে না": "N",
+        "नहीं": "N",
+        "पता नहीं": "N",
+    },
+    "eye_test": {
+        "y": "Y",
+        "yes": "Y",
+        "done": "Y",
+        "done yes": "Y",
+        "হ্যাঁ": "Y",
+        "করা হয়েছে": "Y",
+        "हाँ": "Y",
+        "किया गया": "Y",
+        "n": "N",
+        "no": "N",
+        "not done": "N",
+        "না": "N",
+        "হয়নি": "N",
+        "নেই": "N",
+        "नहीं": "N",
+        "नहीं किया": "N",
+    },
+}
+
+
+def _normalize_ascii_digits(value: str) -> str:
+    return value.translate(_INDIC_DIGIT_TRANSLATION)
+
+
+def _is_nullish_text(value: str) -> bool:
+    return value.strip().lower() in _NULLISH_TEXT_VALUES
+
+
+def _clean_extracted_scalar(value) -> str | None:
+    if value is None:
+        return None
+    cleaned = _normalize_ascii_digits(str(value))
+    cleaned = re.sub(r"\s+", " ", cleaned).strip(" \t\n\r,;:-")
+    if not cleaned or _is_nullish_text(cleaned):
+        return None
+    return cleaned
+
+
+def _normalize_patient_form_enum(field: str, value) -> str | None:
+    cleaned = _clean_extracted_scalar(value)
+    if not cleaned:
+        return None
+    normalized = re.sub(r"[\s_\-]+", " ", cleaned).strip().lower()
+    mapping = _PATIENT_FORM_ENUM_MAPPINGS[field]
+    if normalized in mapping:
+        return mapping[normalized]
+    return None
+
+
+def _normalize_patient_form_bp(value) -> str | None:
+    cleaned = _clean_extracted_scalar(value)
+    if not cleaned:
+        return None
+    match = re.search(r"(\d{2,3})\s*(?:/|over)\s*(\d{2,3})", cleaned.lower())
+    if not match:
+        return None
+    systolic = int(match.group(1))
+    diastolic = int(match.group(2))
+    if 60 <= systolic <= 260 and 30 <= diastolic <= 160:
+        return f"{systolic}/{diastolic}"
+    return None
+
+
+def _normalize_patient_form_phone(value) -> str | None:
+    cleaned = _clean_extracted_scalar(value)
+    if not cleaned:
+        return None
+    digits = re.sub(r"\D", "", cleaned)
+    if len(digits) == 12 and digits.startswith("91"):
+        digits = digits[2:]
+    elif len(digits) == 11 and digits.startswith("0"):
+        digits = digits[1:]
+    if len(digits) == 10:
+        return digits
+    return None
+
+
+def _normalize_patient_form_age(value) -> str | None:
+    cleaned = _clean_extracted_scalar(value)
+    if not cleaned:
+        return None
+    match = re.search(r"\d{1,3}", cleaned)
+    if not match:
+        return None
+    age_value = int(match.group(0))
+    if 0 <= age_value <= 150:
+        return str(age_value)
+    return None
+
+
+def _normalize_patient_form_sugar(value) -> str | None:
+    cleaned = _clean_extracted_scalar(value)
+    if not cleaned:
+        return None
+    match = re.search(r"\d{2,3}", cleaned)
+    if not match:
+        return None
+    sugar_value = int(match.group(0))
+    if 20 <= sugar_value <= 700:
+        return str(sugar_value)
+    return None
+
+
+def _normalize_patient_form_date(value) -> str | None:
+    cleaned = _clean_extracted_scalar(value)
+    if not cleaned:
+        return None
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", cleaned):
+        return None
+    try:
+        date.fromisoformat(cleaned)
+    except ValueError:
+        return None
+    return cleaned
+
+
+def _normalize_patient_form_extracted_data(parsed: dict) -> dict:
+    normalized = {key: None for key in _PATIENT_FORM_EXPECTED_KEYS}
+    for key in _PATIENT_FORM_EXPECTED_KEYS:
+        value = parsed.get(key)
+        if key in _PATIENT_FORM_ENUM_MAPPINGS:
+            normalized[key] = _normalize_patient_form_enum(key, value)
+        elif key == "patient_age":
+            normalized[key] = _normalize_patient_form_age(value)
+        elif key == "patient_mobile_number":
+            normalized[key] = _normalize_patient_form_phone(value)
+        elif key == "bp_reading":
+            normalized[key] = _normalize_patient_form_bp(value)
+        elif key == "sugar_test":
+            normalized[key] = _normalize_patient_form_sugar(value)
+        elif key == "proposed_visit_date":
+            normalized[key] = _normalize_patient_form_date(value)
+        else:
+            normalized[key] = _clean_extracted_scalar(value)
+    return normalized
+
 
 def extract_from_transcript(
     transcript: str,
@@ -1164,7 +1398,7 @@ def extract_from_transcript(
             "error": f"Unknown extraction mode: {mode}",
         }
 
-    sanitized = _sanitize_external(transcript, max_chars=15000)
+    sanitized = _sanitize_external(transcript, max_chars=20000)
     context_block = ""
     if context:
         context_block = f"\n\nAdditional context:\n{_sanitize_external(context, max_chars=2000)}\n"
@@ -1200,7 +1434,7 @@ def extract_from_transcript(
                     {"role": "system", "content": system},
                     {"role": "user", "content": full_prompt},
                 ],
-                max_tokens=4000,
+                max_tokens=6000,
                 temperature=0.1,
             )
 
@@ -1251,6 +1485,7 @@ def extract_from_transcript(
                 if isinstance(value, str) and value.lower() in _CONFIDENCE_LEAK_VALUES:
                     if key not in _ENUM_FIELDS:
                         parsed[key] = None
+            parsed = _normalize_patient_form_extracted_data(parsed)
 
         return {
             "success": True,

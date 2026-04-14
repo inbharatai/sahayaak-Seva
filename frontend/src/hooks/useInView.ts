@@ -11,35 +11,39 @@ interface UseInViewOptions {
 export function useInView(options: UseInViewOptions = {}) {
   const ref = useRef<HTMLDivElement>(null);
   const [isInView, setIsInView] = useState(false);
+  const threshold = options.threshold ?? 0.1;
+  const rootMargin = options.margin ?? '0px';
+  const once = options.once ?? false;
 
   useEffect(() => {
     const observer = new IntersectionObserver(
       ([entry]) => {
         if (entry.isIntersecting) {
           setIsInView(true);
-          if (options.once && ref.current) {
+          if (once && ref.current) {
             observer.unobserve(ref.current);
           }
-        } else if (!options.once) {
+        } else if (!once) {
           setIsInView(false);
         }
       },
       {
-        threshold: options.threshold ?? 0.1,
-        rootMargin: options.margin ?? '0px',
+        threshold,
+        rootMargin,
       }
     );
 
-    if (ref.current) {
-      observer.observe(ref.current);
+    const currentRef = ref.current;
+    if (currentRef) {
+      observer.observe(currentRef);
     }
 
     return () => {
-      if (ref.current) {
-        observer.unobserve(ref.current);
+      if (currentRef) {
+        observer.unobserve(currentRef);
       }
     };
-  }, [options]);
+  }, [once, rootMargin, threshold]);
 
   return { ref, isInView };
 }
