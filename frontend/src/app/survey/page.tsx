@@ -5,7 +5,6 @@ import { useSearchParams } from 'next/navigation';
 import { voiceAPI, reportsAPI, translationAPI } from '@/lib/api';
 import { useTranslation } from '@/lib/i18n';
 import { useAudioRecorder } from '@/hooks/useAudioRecorder';
-import { getSupportedTranscriptionLanguage } from '@/lib/transcription';
 import type { SurveyResult, SurveyQA, FeedbackResult, FeedbackPoint } from '@/lib/types';
 
 type SurveyMode = 'survey' | 'feedback';
@@ -18,7 +17,7 @@ const SENTIMENT_COLORS: Record<string, string> = {
 };
 
 function SurveyPageInner() {
-  const { t, locale } = useTranslation();
+  const { t } = useTranslation();
   const searchParams = useSearchParams();
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -76,10 +75,12 @@ function SurveyPageInner() {
     setTranscribing(true);
     setError('');
     try {
+      // Preserve spoken language (Bengali stays Bengali, mixed stays mixed).
+      // User can translate on-demand via the "Translate to English" button below.
+      // No language lock — Whisper auto-detects for better accuracy on code-switched audio.
       const res = await voiceAPI.transcribeLong(audioFile, {
         mode: isFeedback ? 'feedback' : 'survey',
-        language: getSupportedTranscriptionLanguage(locale),
-        translate_to_english: true,
+        translate_to_english: false,
         context: context || undefined,
       });
       setTranscript(res.transcript);
