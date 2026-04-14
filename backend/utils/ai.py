@@ -25,14 +25,18 @@ def get_client():
     # Re-read env vars in case the worker started before .env was loaded
     if not API_KEY:
         API_KEY = os.getenv("OPENAI_API_KEY", "")
-    if client is None and API_KEY:
-        try:
-            client = OpenAI(api_key=API_KEY)
-        except Exception:
-            client = False
-    if client is False:
+    # If we already have a working client, return it immediately
+    if client is not None and client is not False:
+        return client
+    if not API_KEY:
         return None
-    return client
+    try:
+        client = OpenAI(api_key=API_KEY)
+        return client
+    except Exception:
+        # Do NOT cache the failure — allow retry on next call in case of transient error
+        client = None
+        return None
 
 
 def get_groq_client():
@@ -40,14 +44,18 @@ def get_groq_client():
     global groq_client, GROQ_API_KEY
     if not GROQ_API_KEY:
         GROQ_API_KEY = os.getenv("GROQ_API_KEY", "")
-    if groq_client is None and GROQ_API_KEY:
-        try:
-            groq_client = Groq(api_key=GROQ_API_KEY)
-        except Exception:
-            groq_client = False
-    if groq_client is False:
+    # If we already have a working client, return it immediately
+    if groq_client is not None and groq_client is not False:
+        return groq_client
+    if not GROQ_API_KEY:
         return None
-    return groq_client
+    try:
+        groq_client = Groq(api_key=GROQ_API_KEY)
+        return groq_client
+    except Exception:
+        # Do NOT cache the failure — allow retry on next call in case of transient error
+        groq_client = None
+        return None
 
 
 # ─── Retry helper ─────────────────────────────────────────────────────────────

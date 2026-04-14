@@ -316,9 +316,16 @@ export default function FieldFormPage() {
 
     setSaving(true);
     try {
+      // Enum fields must be null (not empty string) when not selected — Pydantic rejects ""
+      const toNullIfEmpty = (v: string) => v.trim() || null;
       const payload = {
         ...form,
         patient_age: form.patient_age ? parseInt(form.patient_age, 10) : null,
+        patient_gender: toNullIfEmpty(form.patient_gender),
+        present_absent: toNullIfEmpty(form.present_absent),
+        under_treatment: toNullIfEmpty(form.under_treatment),
+        aware_of_rhcf: toNullIfEmpty(form.aware_of_rhcf),
+        eye_test: toNullIfEmpty(form.eye_test),
         transcript: transcript || null,
       };
 
