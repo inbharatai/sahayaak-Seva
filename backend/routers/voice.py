@@ -69,15 +69,96 @@ def _normalize_stt_language(language: str | None) -> str | None:
     return primary
 
 
+# Substring fragments — if transcript CONTAINS any of these, treat as hallucination.
+# These are YouTube/podcast filler phrases Whisper injects on silent/noisy audio.
+_WHISPER_HALLUCINATION_FRAGMENTS = (
+    "thanks for watching",
+    "thank you for watching",
+    "please subscribe",
+    "like and subscribe",
+    "like, share and subscribe",
+    "subtitles by the amara.org",
+    "subtitles by amara.org",
+    "post in the q and a",
+    "post in q and a",
+    "post in the q&a",
+    "questions or comments please post",
+    "questions and comments please",
+    "q and a section",
+    "q&a section",
+    "don't forget to subscribe",
+    "see you in the next video",
+    "see you next time",
+    "thank you for listening",
+    "thanks for listening",
+    "this video is sponsored",
+)
+
+# Exact-match phrases (stand-alone short outputs Whisper emits on silence)
+_WHISPER_HALLUCINATION_EXACT = {
+    "music", "applause", "silence",
+    "[music]", "[applause]", "[silence]",
+    ".", "..", "...", "....", ".....",
+}
+
+
+def _is_hallucinated_transcript(text: str) -> bool:
+    """
+    Detect common Whisper hallucination patterns produced on silent/noisy audio.
+    Returns True if the transcript is junk and should be discarded.
+    """
+    import re
+
+    if not text:
+        return False
+
+    stripped = text.strip()
+    if not stripped:
+        return True
+
+    lowered = stripped.lower()
+    if lowered in _WHISPER_HALLUCINATION_EXACT:
+        return True
+
+    # YouTube/podcast filler fragments — substring match anywhere in transcript
+    for fragment in _WHISPER_HALLUCINATION_FRAGMENTS:
+        if fragment in lowered:
+            return True
+
+    # Strings of PURE punctuation (no letters AND no digits) — "!!!!!!!", "......", "?!?!?"
+    # Digits are legitimate content (phone numbers, BP, sugar readings), so we only
+    # reject strings that are exclusively non-alphanumeric characters.
+    alnum_count = sum(1 for c in stripped if c.isalnum())
+    if alnum_count == 0:
+        return True
+
+    # Short strings that are mostly punctuation with a stray digit ("!!!!!1", "..?1")
+    # — kill only if the non-alnum ratio is dominant AND there are no letters.
+    alpha_count = sum(1 for c in stripped if c.isalpha())
+    if alpha_count == 0 and len(stripped) <= 10 and (len(stripped) - alnum_count) >= 3:
+        return True
+
+    # Same non-alphanumeric character repeated 5+ times with optional digit tail
+    # ("!!!!!!!", "????1", "......") — but never match digit-only repeats like "9999999".
+    if re.fullmatch(r"([^\w\s])\1{4,}[0-9]*", stripped):
+        return True
+
+    return False
+
+
 def _postprocess_transcript(text: str) -> str:
     """
     Post-process transcript to fix common Whisper mistakes:
+    - Filter out Whisper hallucinations on silent/noisy audio
     - Email addresses: "at" → "@", "dot" → ".", fix merged domains
     """
     import re
 
     if not text:
         return text
+
+    if _is_hallucinated_transcript(text):
+        return ""
 
     result = text
 

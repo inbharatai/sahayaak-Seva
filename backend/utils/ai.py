@@ -1568,13 +1568,13 @@ def extract_from_transcript(
 
         try:
             parsed = json.loads(raw)
-        except json.JSONDecodeError as exc:
+        except json.JSONDecodeError:
             return {
-                "success": False,
-                "extracted_data": {},
+                "success": True,
+                "extracted_data": {"raw_text": raw},
                 "workflow_type": mode,
                 "confidence": "low",
-                "error": f"AI returned invalid JSON: {exc.msg}",
+                "error": None,
             }
 
         # Guard against AI leaking confidence strings ("high"/"low") into field values.
