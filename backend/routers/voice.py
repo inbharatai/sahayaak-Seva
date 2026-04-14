@@ -142,7 +142,8 @@ This is a community health worker (RHA/ASHA) recording patient visit data in a f
 Expected form fields with Bengali/Hindi/English variants:
 
 1. RHA_Name / আরএইচএ নাম / आरएचए नाम — the health worker's name
-2. Branch_Name / শাখার নাম / शाखा का नाम — clinic or branch name (e.g., Kalabari, Bengalpur)
+2. RHA_Email / আরএইচএ ইমেইল / आरएचए ईमेल — the health worker's email address (e.g., "priya at gmail dot com" → priya@gmail.com)
+3. Branch_Name / শাখার নাম / शाखा का नाम — clinic or branch name (e.g., Kalabari, Bengalpur)
 3. Village_Name / গ্রামের নাম / गांव का नाम — village where patient lives
 4. Household_Number / বাড়ি নম্বর / घर नंबर — house or household number
 5. Patient_Name / রোগীর নাম / मरीज़ का नाम — full name of patient

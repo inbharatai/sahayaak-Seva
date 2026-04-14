@@ -5,7 +5,6 @@ import { voiceAPI, fieldSurveyAPI } from '@/lib/api';
 import { nowIST } from '@/lib/timezone';
 import { useTranslation } from '@/lib/i18n';
 import { getAudioExtension, getBestMimeType } from '@/hooks/useAudioRecorder';
-import { getSupportedTranscriptionLanguage } from '@/lib/transcription';
 import { useGeoLocation } from '@/hooks/useGeoLocation';
 import { getWorkerProfile } from '@/lib/settings';
 import { isOnline, addToOfflineQueue } from '@/lib/offline';
@@ -223,6 +222,7 @@ export default function FieldFormPage() {
         const updated = { ...f };
         const fieldMap: Record<string, keyof FormData> = {
           rha_name: 'rha_name',
+          rha_email: 'rha_email',
           branch_name: 'branch_name',
           village_name: 'village_name',
           household_number: 'household_number',
@@ -244,7 +244,8 @@ export default function FieldFormPage() {
           const val = data[extractKey];
           if (val !== null && val !== undefined) {
             const str = indicToAscii(String(val));
-            if (formKey === 'rha_name' || formKey === 'branch_name') {
+            if (formKey === 'rha_name' || formKey === 'rha_email' || formKey === 'branch_name') {
+              // Worker-profile fields: only fill if the user hasn't already set them.
               if (!updated[formKey] && str) updated[formKey] = str;
             } else {
               updated[formKey] = str;
@@ -281,9 +282,9 @@ export default function FieldFormPage() {
     setTranscribing(true);
 
     try {
-      // Step 1: Transcribe to English with strict supported language routing and field-form context
+      // Step 1: Transcribe with Whisper auto-detect (spoken language ≠ UI locale on many devices).
+      // translate_to_english=true ensures the transcript is English regardless of what was spoken.
       const transcribeResult = await voiceAPI.transcribe(file, {
-        language: getSupportedTranscriptionLanguage(locale),
         translate_to_english: true,
         context: 'patient_form',
       });

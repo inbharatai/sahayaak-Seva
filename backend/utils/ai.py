@@ -1098,9 +1098,17 @@ _EXTRACT_PROMPTS = {
         '  - Proposed_Visit_Date must be YYYY-MM-DD format\n'
         '  - Parse relative dates ("next Monday", "আগামী সোমবার", "अगले सोमवार") relative to today\n\n'
         "IMPORTANT: ALL output values MUST be in English/ASCII. Never return Bengali or Hindi text in enum fields.\n\n"
-        "Return JSON with EXACTLY these 16 keys and no others:\n"
+        "Field definitions (read carefully before extracting):\n"
+        '  - rha_name: the health worker doing the recording — the SPEAKER\'s name. '
+        'If they say "my name is ...", "I am ...", "this is ... speaking", that is rha_name, NOT the patient.\n'
+        '  - rha_email: the SPEAKER\'s own email address. Reconstruct from spoken form ("at" → @, "dot" → .). Lowercase only.\n'
+        '  - branch_name: the RHA worker\'s clinic or branch (e.g., "I work at Kalabari branch").\n'
+        '  - patient_name / patient_*: the PATIENT being visited — never the speaker. '
+        'Patient is usually introduced as "patient is ...", "today I visited ...", "she is ...".\n\n'
+        "Return JSON with EXACTLY these 17 keys and no others:\n"
         "{\n"
-        '  "rha_name": "string or null",\n'
+        '  "rha_name": "speaker\'s name, string or null",\n'
+        '  "rha_email": "speaker\'s lowercase email address or null",\n'
         '  "branch_name": "string or null",\n'
         '  "village_name": "string or null",\n'
         '  "household_number": "string or null",\n'
@@ -1119,7 +1127,10 @@ _EXTRACT_PROMPTS = {
         "}\n\n"
         "Use null for any field not mentioned in the transcript.\n"
         "Do NOT fabricate data — only extract what is actually spoken.\n"
-        "Do NOT add any extra keys beyond the 16 listed above."
+        "Do NOT add any extra keys beyond the 17 listed above.\n\n"
+        "Email extraction:\n"
+        '  - If the speaker says their email (e.g., "priya at gmail dot com"), reconstruct it as "priya@gmail.com".\n'
+        "  - Always lowercase. Never fabricate — if no email was spoken, return null.\n"
     ),
 }
 
@@ -1143,7 +1154,7 @@ _INDIC_DIGIT_TRANSLATION = str.maketrans(
 )
 
 _PATIENT_FORM_EXPECTED_KEYS = {
-    "rha_name", "branch_name", "village_name", "household_number",
+    "rha_name", "rha_email", "branch_name", "village_name", "household_number",
     "patient_name", "patient_gender", "patient_age", "patient_mobile_number",
     "present_absent", "under_treatment", "aware_of_rhcf", "patient_illness",
     "eye_test", "bp_reading", "sugar_test", "proposed_visit_date",
@@ -1282,6 +1293,25 @@ def _normalize_patient_form_bp(value) -> str | None:
     return None
 
 
+_EMAIL_REGEX = re.compile(r"^[a-z0-9._%+\-]+@[a-z0-9.\-]+\.[a-z]{2,}$")
+
+
+def _normalize_patient_form_email(value) -> str | None:
+    cleaned = _clean_extracted_scalar(value)
+    if not cleaned:
+        return None
+    candidate = cleaned.lower().strip().strip(".,;:")
+    # Spoken-form reconstruction must happen BEFORE whitespace collapse.
+    candidate = re.sub(r"\s+at\s+", "@", candidate)
+    candidate = re.sub(r"\s+dot\s+", ".", candidate)
+    candidate = re.sub(r"\s*@\s*", "@", candidate)
+    candidate = re.sub(r"\s*\.\s*", ".", candidate)
+    candidate = re.sub(r"\s+", "", candidate)
+    if _EMAIL_REGEX.match(candidate):
+        return candidate
+    return None
+
+
 def _normalize_patient_form_phone(value) -> str | None:
     cleaned = _clean_extracted_scalar(value)
     if not cleaned:
@@ -1345,6 +1375,8 @@ def _normalize_patient_form_extracted_data(parsed: dict) -> dict:
             normalized[key] = _normalize_patient_form_age(value)
         elif key == "patient_mobile_number":
             normalized[key] = _normalize_patient_form_phone(value)
+        elif key == "rha_email":
+            normalized[key] = _normalize_patient_form_email(value)
         elif key == "bp_reading":
             normalized[key] = _normalize_patient_form_bp(value)
         elif key == "sugar_test":
@@ -1403,8 +1435,10 @@ def extract_from_transcript(
     if context:
         context_block = f"\n\nAdditional context:\n{_sanitize_external(context, max_chars=2000)}\n"
 
+    today_iso = date.today().isoformat()
     full_prompt = (
         f"{prompt_template}\n\n"
+        f"Today's date is {today_iso}. Resolve relative dates (today, tomorrow, next Monday, etc.) against this.\n\n"
         f"Transcript:{context_block}\n"
         f"---\n{sanitized}\n---\n\n"
         "Respond with ONLY the JSON object. No markdown fences, no commentary."
@@ -1470,12 +1504,7 @@ def extract_from_transcript(
                 "eye_test": {"Y", "N"},
             }
             # Drop any unexpected extra keys (like field_confidence) before returning
-            _EXPECTED_KEYS = {
-                "rha_name", "branch_name", "village_name", "household_number",
-                "patient_name", "patient_gender", "patient_age", "patient_mobile_number",
-                "present_absent", "under_treatment", "aware_of_rhcf", "patient_illness",
-                "eye_test", "bp_reading", "sugar_test", "proposed_visit_date",
-            }
+            _EXPECTED_KEYS = _PATIENT_FORM_EXPECTED_KEYS
             for key in list(parsed.keys()):
                 if key not in _EXPECTED_KEYS:
                     del parsed[key]
