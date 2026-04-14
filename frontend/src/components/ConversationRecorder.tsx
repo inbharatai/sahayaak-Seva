@@ -1,10 +1,11 @@
 'use client';
 
 import { useState, useRef, useCallback, useEffect } from 'react';
-import { voiceAPI } from '@/lib/api';
+import { reportsAPI, voiceAPI } from '@/lib/api';
 import { getAudioExtension, getBestMimeType } from '@/hooks/useAudioRecorder';
 import { useTranslation } from '@/lib/i18n';
 import { getSupportedTranscriptionLanguage } from '@/lib/transcription';
+import { buildRecordedAudioDiagnostics, captureTrackSettings, getAudioCaptureConstraints, type AudioTrackSettingsSnapshot } from '@/lib/audioDiagnostics';
 import type { ConversationResult } from '@/lib/types';
 
 interface ConversationRecorderProps {
@@ -31,6 +32,8 @@ export default function ConversationRecorder({
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const trackSettingsRef = useRef<AudioTrackSettingsSnapshot | undefined>(undefined);
+  const elapsedRef = useRef(0);
 
   // Cleanup on unmount
   useEffect(() => {
@@ -53,7 +56,8 @@ export default function ConversationRecorder({
     setResult(null);
     chunksRef.current = [];
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: getAudioCaptureConstraints() });
+      trackSettingsRef.current = captureTrackSettings(stream);
       const mimeType = getBestMimeType();
       const mr = new MediaRecorder(stream, mimeType ? { mimeType } : {});
       mediaRecorderRef.current = mr;
@@ -76,6 +80,12 @@ export default function ConversationRecorder({
 
         const ext = getAudioExtension(recordedMimeType);
         const file = new File([blob], `conversation-${Date.now()}.${ext}`, { type: recordedMimeType });
+        const audioDiagnostics = await buildRecordedAudioDiagnostics({
+          blob,
+          mimeType: recordedMimeType,
+          durationSeconds: elapsedRef.current,
+          trackSettings: trackSettingsRef.current,
+        });
         setProcessing(true);
         setRecording(false);
 
@@ -86,6 +96,7 @@ export default function ConversationRecorder({
             target_language: locale,
             language: getSupportedTranscriptionLanguage(locale),
             translate_to_english: true,
+            audio_metadata: audioDiagnostics,
           });
           setResult(res);
           onComplete?.(res);
@@ -98,8 +109,10 @@ export default function ConversationRecorder({
       mr.start(1000); // collect chunks every second
       setRecording(true);
       setElapsed(0);
+      elapsedRef.current = 0;
       timerRef.current = setInterval(() => {
-        setElapsed(prev => prev + 1);
+        elapsedRef.current += 1;
+        setElapsed(elapsedRef.current);
       }, 1000);
     } catch {
       setError(t('conversation.mic_denied'));
@@ -111,6 +124,42 @@ export default function ConversationRecorder({
       mediaRecorderRef.current.stop();
     }
   }, []);
+
+  const saveReviewedConversation = useCallback(async () => {
+    if (!result) return;
+    setProcessing(true);
+    setError('');
+    try {
+      const report = await reportsAPI.createReport({
+        report_type: 'conversation',
+        title: `Field Conversation — ${subjectName} (${result.detected_language_name})`,
+        content: JSON.stringify({
+          type: 'conversation',
+          transcript: result.transcript,
+          raw_transcript: result.raw_transcript,
+          normalized_transcript: result.normalized_transcript,
+          summary: result.summary,
+          detected_language: result.detected_language,
+          warnings: result.warnings || [],
+          audio_diagnostics: result.audio_diagnostics || null,
+          trace_id: result.trace_id,
+          reviewed_manually: true,
+        }),
+        children_count: childId ? 1 : 0,
+        mothers_count: motherId ? 1 : 0,
+        visits_count: 1,
+        worker_name: '',
+        report_date: new Date().toISOString().split('T')[0],
+      });
+      const updated = { ...result, report_id: report.id, requires_review: false, save_allowed: true };
+      setResult(updated);
+      onComplete?.(updated);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : t('conversation.failed'));
+    } finally {
+      setProcessing(false);
+    }
+  }, [childId, motherId, onComplete, result, subjectName, t]);
 
   return (
     <div className="mt-3">
@@ -209,6 +258,18 @@ export default function ConversationRecorder({
               <p className="text-xs text-emerald-600">
                 {t('conversation.saved_to_reports')} (#{result.report_id})
               </p>
+            )}
+
+            {result.requires_review && !result.report_id && (
+              <div className="space-y-2">
+                <p className="text-xs text-amber-700 whitespace-pre-wrap">{(result.warnings || []).join(', ')}</p>
+                <button
+                  onClick={saveReviewedConversation}
+                  className="px-3 py-2 bg-amber-600 text-white rounded-lg text-xs font-semibold hover:bg-amber-700"
+                >
+                  Save Reviewed Conversation
+                </button>
+              </div>
             )}
           </div>
         </div>

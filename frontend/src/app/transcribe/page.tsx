@@ -3,6 +3,7 @@
 import { useEffect, useState, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { voiceAPI, translationAPI } from '@/lib/api';
+import { buildUploadedAudioDiagnostics } from '@/lib/audioDiagnostics';
 import { useTranslation } from '@/lib/i18n';
 import { useAudioRecorder } from '@/hooks/useAudioRecorder';
 import { getSupportedTranscriptionLanguage, type SupportedTranscriptionLanguage } from '@/lib/transcription';
@@ -41,11 +42,13 @@ export default function TranscribePage() {
     setResult(null);
 
     try {
+      const audioMetadata = file ? await buildUploadedAudioDiagnostics(audioFile) : recorder.audioDiagnostics || undefined;
       const res = await voiceAPI.transcribeLong(audioFile, {
         language,
         translate_to_english: true,
         with_diarization: withDiarization,
         num_speakers: withDiarization ? numSpeakers : undefined,
+        audio_metadata: audioMetadata,
       });
       setResult(res);
       setEnglishText('');
@@ -87,6 +90,10 @@ export default function TranscribePage() {
 
   function sendToWorkflow(path: string) {
     if (!result) return;
+    if (result.requires_review || (result.warnings?.length ?? 0) > 0) {
+      setError((result.warnings || [t('errors.transcription_failed')]).join(', '));
+      return;
+    }
     const text = englishText || result.transcript;
     try { sessionStorage.setItem('transcribe_handoff', text); } catch { /* quota */ }
     router.push(path);
@@ -203,6 +210,12 @@ export default function TranscribePage() {
       {error && (
         <div className="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg p-4">
           <p className="text-red-700 dark:text-red-400">{error}</p>
+        </div>
+      )}
+
+      {result?.warnings && result.warnings.length > 0 && (
+        <div className="bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-lg p-4">
+          <p className="text-amber-700 dark:text-amber-300 text-sm break-words">{result.warnings.join(', ')}</p>
         </div>
       )}
 

@@ -3,6 +3,7 @@ import json
 import tempfile
 import logging
 from datetime import date
+from uuid import uuid4
 from fastapi import APIRouter, UploadFile, File, Form, HTTPException, Query
 from typing import Optional
 from utils.ai import chat_completion, ai_complete, _sanitize_external, get_client, get_groq_client, extract_from_transcript, translate_text
@@ -331,6 +332,54 @@ CRITICAL INSTRUCTIONS:
 - When the speaker says an email address, format it correctly with @ and dots.
 """.strip()
 
+_WHISPER_CONTEXT_PROMPTS = {
+    "patient_form": (
+        "Community health worker patient form recording. Expected fields: RHA_Name, RHA_Email, Branch_Name, Village_Name, "
+        "Household_Number, Patient_Name, Patient_Gender, Patient_Age, Patient_Mobile_Number, Present_Absent, Under_Treatment, "
+        "Aware_of_RHCF, Patient_Illness, Eye_Test, BP_Reading, Sugar_Test, Proposed_Visit_Date. Bengali/Hindi terms may include নাম, গ্রাম, বয়স. "
+        "Preserve names, places, phone numbers, BP, sugar, and dates exactly. NEVER invent missing words. If audio is unclear, skip it."
+    ),
+    "survey": (
+        "This is a structured health survey interview. Expect question and answer pairs about respondent name, age, location, household size, "
+        "health concerns, immunization, nutrition, water, sanitation, schemes, and follow-up needs. NEVER invent missing words."
+    ),
+    "feedback": (
+        "Healthcare feedback interview. Expect respondent name, facility or service, complaints, compliments, suggestions, "
+        "wait times, medicine availability, service gaps, and escalation issues."
+    ),
+    "prescription": (
+        "This is a doctor-patient consultation. Expect patient name, age, gender, symptoms, diagnosis, medicine names, dosages, "
+        "frequencies, durations, investigations, advice, follow-up, and referral. Preserve medicine names and numbers exactly. NEVER invent missing details."
+    ),
+    "transcribe": _GENERAL_TRANSCRIBE_PROMPT,
+}
+
+
+def _fit_whisper_prompt(prompt_parts: list[str], max_chars: int = 850) -> str:
+    prompt = " ".join(part.strip() for part in prompt_parts if part and part.strip())
+    if len(prompt) <= max_chars:
+        return prompt
+
+    trimmed_parts: list[str] = []
+    remaining = max_chars
+    for index, part in enumerate(prompt_parts):
+        clean = part.strip()
+        if not clean or remaining <= 0:
+            continue
+        separator = 1 if trimmed_parts else 0
+        allowance = remaining - separator
+        if allowance <= 0:
+            break
+        if len(clean) > allowance:
+            clean = clean[:allowance].rstrip(" ,.;:-")
+        if clean:
+            trimmed_parts.append(clean)
+            remaining = max_chars - len(" ".join(trimmed_parts))
+        if len(clean) < len(part.strip()):
+            break
+
+    return " ".join(trimmed_parts)
+
 
 def _normalize_voice_context(context: str | None) -> str:
     normalized = (context or "").strip().lower().replace("-", "_")
@@ -374,16 +423,10 @@ def _build_whisper_prompt(
     """
     normalized_context = _normalize_voice_context(context)
 
-    if normalized_context == "patient_form":
-        prompt_parts = [_FIELD_FORM_PROMPT]
-    elif normalized_context == "survey":
-        prompt_parts = [_SURVEY_PROMPT]
-    elif normalized_context == "feedback":
-        prompt_parts = [_FEEDBACK_PROMPT]
-    elif normalized_context == "prescription":
-        prompt_parts = [_PRESCRIPTION_PROMPT]
-    else:
-        prompt_parts = [_GENERAL_TRANSCRIBE_PROMPT]
+    prompt_parts = [
+        _WHISPER_CONTEXT_PROMPTS.get(normalized_context, _GENERAL_TRANSCRIBE_PROMPT),
+        "Only transcribe words you clearly hear. Never invent missing speech. Bengali, Hindi, English, and mixed speech are normal.",
+    ]
 
     # Language guidance
     if language == "bn":
@@ -403,7 +446,7 @@ def _build_whisper_prompt(
         prompt_parts.append(f"Additional recording context: {safe_context_hint}")
         prompt_parts.append("Use this only as vocabulary guidance. Do not add words that are not actually spoken in the audio.")
 
-    return " ".join(prompt_parts)
+    return _fit_whisper_prompt(prompt_parts)
 
 
 def _translate_transcript_to_english(text: str, detected_language: str | None) -> str:
@@ -433,6 +476,200 @@ def _extract_detected_language(result, fallback_language: str | None) -> str:
     return fallback_language or "unknown"
 
 
+def _parse_audio_metadata(raw: str | None) -> dict:
+    if not raw:
+        return {"warnings": []}
+    try:
+        parsed = json.loads(raw)
+    except (TypeError, ValueError, json.JSONDecodeError):
+        return {"warnings": ["audio_metadata_invalid"]}
+
+    if not isinstance(parsed, dict):
+        return {"warnings": ["audio_metadata_invalid"]}
+
+    diagnostics = {
+        "captureSource": parsed.get("captureSource"),
+        "browser": parsed.get("browser"),
+        "os": parsed.get("os"),
+        "isMobile": bool(parsed.get("isMobile", False)),
+        "isIOS": bool(parsed.get("isIOS", False)),
+        "isAndroid": bool(parsed.get("isAndroid", False)),
+        "mimeType": parsed.get("mimeType"),
+        "byteSize": parsed.get("byteSize"),
+        "durationSeconds": parsed.get("durationSeconds"),
+        "trackSettings": parsed.get("trackSettings") if isinstance(parsed.get("trackSettings"), dict) else {},
+        "warnings": [],
+    }
+
+    duration = diagnostics.get("durationSeconds")
+    sample_rate = diagnostics["trackSettings"].get("sampleRate")
+    channel_count = diagnostics["trackSettings"].get("channelCount")
+    mime_type = str(diagnostics.get("mimeType") or "")
+
+    if isinstance(duration, (int, float)) and duration < 2:
+        diagnostics["warnings"].append("audio_too_short")
+    if isinstance(sample_rate, (int, float)) and sample_rate < 16000:
+        diagnostics["warnings"].append("low_sample_rate")
+    if isinstance(channel_count, (int, float)) and channel_count > 1:
+        diagnostics["warnings"].append("stereo_input")
+    if diagnostics.get("isIOS") and mime_type.startswith("audio/webm"):
+        diagnostics["warnings"].append("ios_webm_capture")
+    if diagnostics.get("isAndroid") and mime_type.startswith("audio/mp4"):
+        diagnostics["warnings"].append("android_mp4_capture")
+
+    return diagnostics
+
+
+def _merge_review_signals(transcription: dict, audio_diagnostics: dict) -> tuple[list[str], bool]:
+    warnings = list(dict.fromkeys((transcription.get("warnings") or []) + (audio_diagnostics.get("warnings") or [])))
+    severe_audio_warnings = {"audio_too_short", "low_sample_rate"}
+    requires_review = bool(transcription.get("requires_review")) or any(w in severe_audio_warnings for w in warnings)
+    return warnings, requires_review
+
+
+def _finalize_transcription_result(
+    raw_text: str,
+    engine: str,
+    result,
+    requested_language: str | None,
+    translate_to_english: bool,
+) -> dict:
+    raw_text = (raw_text or "").strip()
+    detected_language = _extract_detected_language(result, requested_language)
+    normalized_text = _postprocess_transcript(raw_text)
+    warnings: list[str] = []
+
+    if raw_text and not normalized_text:
+        warnings.append("hallucination_filtered")
+
+    final_text = normalized_text
+    translation_applied = False
+    if normalized_text and translate_to_english and detected_language != "en":
+        translated_text = _translate_transcript_to_english(normalized_text, detected_language).strip()
+        if not translated_text or translated_text == normalized_text:
+            warnings.append("translation_unavailable")
+            final_text = normalized_text
+        else:
+            translation_applied = True
+            final_text = translated_text
+
+    if requested_language and detected_language not in {requested_language, "unknown"}:
+        warnings.append("language_mismatch")
+
+    requires_review = bool(warnings)
+
+    return {
+        "text": final_text,
+        "raw_text": raw_text,
+        "normalized_text": normalized_text,
+        "engine": engine,
+        "detected_language": detected_language,
+        "requested_language": requested_language or "unknown",
+        "translation_applied": translation_applied,
+        "warnings": warnings,
+        "requires_review": requires_review,
+    }
+
+
+def _transcribe_with_whisper_detailed(
+    content: bytes,
+    filename: str = "audio.webm",
+    language: str = "unknown",
+    translate_to_english: bool = False,
+    context: str = "",
+    context_hint: str = "",
+):
+    """
+    Transcribe audio bytes using Groq Whisper Large V3 (primary)
+    with OpenAI Whisper-1 as fallback, preserving raw and normalized transcript stages.
+    """
+    suffix = os.path.splitext(filename)[1] or ".webm"
+    whisper_lang = _normalize_stt_language(language)
+    prompt = _build_whisper_prompt(whisper_lang, translate_to_english, context, context_hint)
+
+    tmp_path = None
+    engine_responded = False
+    last_raw_text = ""
+    try:
+        with tempfile.NamedTemporaryFile(suffix=suffix, delete=False) as tmp:
+            tmp.write(content)
+            tmp_path = tmp.name
+
+        groq = get_groq_client()
+        if groq:
+            try:
+                with open(tmp_path, "rb") as audio_file:
+                    kwargs = {
+                        "model": "whisper-large-v3",
+                        "file": audio_file,
+                        "temperature": 0,
+                        "prompt": prompt,
+                    }
+                    if whisper_lang:
+                        kwargs["language"] = whisper_lang
+                    kwargs["response_format"] = "verbose_json"
+                    result = groq.audio.transcriptions.create(**kwargs)
+                last_raw_text = (getattr(result, "text", "") or "").strip()
+                if last_raw_text:
+                    engine_responded = True
+                detailed = _finalize_transcription_result(
+                    last_raw_text,
+                    "groq-whisper-large-v3",
+                    result,
+                    whisper_lang,
+                    translate_to_english,
+                )
+                if detailed["text"]:
+                    return detailed
+            except Exception as exc:
+                logger.warning("Groq Whisper failed: %s", str(exc))
+
+        ai = get_client()
+        if ai:
+            try:
+                with open(tmp_path, "rb") as audio_file:
+                    kwargs = {
+                        "model": "whisper-1",
+                        "file": audio_file,
+                        "temperature": 0,
+                        "prompt": prompt,
+                    }
+                    kwargs["response_format"] = "verbose_json"
+                    result = ai.audio.transcriptions.create(**kwargs)
+                last_raw_text = (getattr(result, "text", "") or "").strip()
+                if last_raw_text:
+                    engine_responded = True
+                detailed = _finalize_transcription_result(
+                    last_raw_text,
+                    "openai-whisper-1",
+                    result,
+                    whisper_lang,
+                    translate_to_english,
+                )
+                if detailed["text"]:
+                    return detailed
+            except Exception as exc:
+                logger.warning("OpenAI Whisper failed: %s", str(exc))
+
+        return {
+            "text": "",
+            "raw_text": last_raw_text,
+            "normalized_text": "",
+            "engine": "no_speech_detected" if engine_responded else "none",
+            "detected_language": whisper_lang or "unknown",
+            "requested_language": whisper_lang or "unknown",
+            "translation_applied": False,
+            "warnings": ["hallucination_filtered"] if engine_responded and last_raw_text else (["engine_unavailable"] if not engine_responded else []),
+            "requires_review": True,
+        }
+    finally:
+        if tmp_path:
+            try:
+                os.unlink(tmp_path)
+            except OSError:
+                pass
+
+
 # ── Helper: Whisper STT (Groq primary, OpenAI fallback) ─────────────────────
 
 def _transcribe_with_whisper(
@@ -457,78 +694,82 @@ def _transcribe_with_whisper(
     Returns:
         (text, engine, detected_language) tuple.
     """
-    suffix = os.path.splitext(filename)[1] or ".webm"
-    whisper_lang = _normalize_stt_language(language)
-    prompt = _build_whisper_prompt(whisper_lang, translate_to_english, context, context_hint)
+    detailed = _transcribe_with_whisper_detailed(
+        content,
+        filename=filename,
+        language=language,
+        translate_to_english=translate_to_english,
+        context=context,
+        context_hint=context_hint,
+    )
+    return detailed["text"], detailed["engine"], detailed["detected_language"]
 
-    tmp_path = None
-    engine_responded = False  # Track whether any STT engine returned output (even if filtered)
-    try:
-        with tempfile.NamedTemporaryFile(suffix=suffix, delete=False) as tmp:
-            tmp.write(content)
-            tmp_path = tmp.name
 
-        # --- Try Groq Whisper first with the higher-accuracy multilingual model ---
-        groq = get_groq_client()
-        if groq:
-            try:
-                with open(tmp_path, "rb") as audio_file:
-                    kwargs = {
-                        "model": "whisper-large-v3",
-                        "file": audio_file,
-                        "temperature": 0,
-                        "prompt": prompt,
-                    }
-                    if whisper_lang:
-                        kwargs["language"] = whisper_lang
-                    kwargs["response_format"] = "verbose_json"
-                    result = groq.audio.transcriptions.create(**kwargs)
-                if result.text and result.text.strip():
-                    engine_responded = True
-                text = _postprocess_transcript(result.text.strip())
-                if text:
-                    detected = _extract_detected_language(result, whisper_lang)
-                    if translate_to_english:
-                        text = _translate_transcript_to_english(text, detected)
-                    return text, "groq-whisper-large-v3", detected
-            except Exception as exc:
-                logger.warning("Groq Whisper failed: %s", str(exc))
+_ORIGINAL_TRANSCRIBE_WITH_WHISPER = _transcribe_with_whisper
 
-        # --- Fallback: OpenAI Whisper ---
-        ai = get_client()
-        if ai:
-            try:
-                with open(tmp_path, "rb") as audio_file:
-                    kwargs = {
-                        "model": "whisper-1",
-                        "file": audio_file,
-                        "temperature": 0,
-                        "prompt": prompt,
-                    }
-                    if whisper_lang:
-                        kwargs["language"] = whisper_lang
-                    kwargs["response_format"] = "verbose_json"
-                    result = ai.audio.transcriptions.create(**kwargs)
-                if result.text and result.text.strip():
-                    engine_responded = True
-                text = _postprocess_transcript(result.text.strip())
-                if text:
-                    detected = _extract_detected_language(result, whisper_lang)
-                    if translate_to_english:
-                        text = _translate_transcript_to_english(text, detected)
-                    return text, "openai-whisper-1", detected
-            except Exception as exc:
-                logger.warning("OpenAI Whisper failed: %s", str(exc))
 
-        # Engine responded but output was filtered → distinguish from "no engine configured"
-        engine_label = "no_speech_detected" if engine_responded else "none"
-        return "", engine_label, whisper_lang or "unknown"
-    finally:
-        if tmp_path:
-            try:
-                os.unlink(tmp_path)
-            except OSError:
-                pass
+def _coerce_transcription_result(result, requested_language: str, translate_to_english: bool) -> dict:
+    if isinstance(result, dict):
+        return result
+
+    if isinstance(result, tuple) and len(result) == 3:
+        text, engine, detected_language = result
+        normalized_text = _postprocess_transcript((text or "").strip()) if text else ""
+        final_text = normalized_text or (text or "")
+        return {
+            "text": final_text,
+            "raw_text": (text or "").strip(),
+            "normalized_text": normalized_text,
+            "engine": engine,
+            "detected_language": detected_language or requested_language or "unknown",
+            "requested_language": requested_language or "unknown",
+            # Tuple compatibility path cannot prove translation happened, so keep this false.
+            "translation_applied": False,
+            "warnings": [],
+            "requires_review": False,
+        }
+
+    raise RuntimeError("Unexpected transcription result format")
+
+
+def _invoke_transcription(
+    content: bytes,
+    filename: str = "audio.webm",
+    language: str = "unknown",
+    translate_to_english: bool = False,
+    context: str = "",
+    context_hint: str = "",
+) -> dict:
+    current_impl = globals().get("_transcribe_with_whisper")
+    if current_impl is not _ORIGINAL_TRANSCRIBE_WITH_WHISPER:
+        try:
+            result = current_impl(
+                content,
+                filename=filename,
+                language=language,
+                translate_to_english=translate_to_english,
+                context=context,
+                context_hint=context_hint,
+            )
+        except TypeError:
+            result = current_impl(
+                content,
+                filename=filename,
+                language=language,
+                translate_to_english=translate_to_english,
+                context=context,
+            )
+        requested_language = _normalize_stt_language(language)
+        return _coerce_transcription_result(result, requested_language or "unknown", translate_to_english)
+
+    return _transcribe_with_whisper_detailed(
+        content,
+        filename=filename,
+        language=language,
+        translate_to_english=translate_to_english,
+        context=context,
+        context_hint=context_hint,
+    )
 
 
 # ── STT: Groq Whisper (primary) + OpenAI Whisper (fallback) ─────────────────
@@ -539,6 +780,7 @@ async def transcribe_audio(
     language: str = Form("unknown"),
     translate_to_english: bool = Form(False),
     context: str = Form(""),
+    audio_metadata: str = Form(""),
 ):
     """
     Transcribe audio using Groq Whisper Large V3 (primary) or OpenAI Whisper (fallback).
@@ -558,36 +800,73 @@ async def transcribe_audio(
     if len(content) > 25 * 1024 * 1024:
         raise HTTPException(status_code=400, detail="File too large (max 25MB)")
 
-    text, engine, detected_language = _transcribe_with_whisper(
+    trace_id = uuid4().hex
+    audio_diagnostics = _parse_audio_metadata(audio_metadata)
+    transcription = _invoke_transcription(
         content,
         file.filename or "audio.webm",
         language,
         translate_to_english=translate_to_english,
         context=context,
     )
+    text = transcription["text"]
+    engine = transcription["engine"]
+    detected_language = transcription["detected_language"]
+    warnings, requires_review = _merge_review_signals(transcription, audio_diagnostics)
     if text:
-        log_action("voice_transcribe", "voice", details=f"{engine},ctx={context or 'general'}")
+        log_action(
+            "voice_transcribe",
+            "voice",
+            details=f"{engine},ctx={context or 'general'},trace={trace_id},warnings={','.join(warnings) or 'none'},browser={audio_diagnostics.get('browser') or 'unknown'}",
+        )
         return {
             "text": text,
+            "raw_text": transcription["raw_text"],
+            "normalized_text": transcription["normalized_text"],
             "engine": engine,
             "detected_language": detected_language,
+            "requested_language": transcription["requested_language"],
             "translated_to_english": translate_to_english,
+            "translation_applied": transcription["translation_applied"],
+            "warnings": warnings,
+            "requires_review": requires_review,
+            "audio_diagnostics": audio_diagnostics,
+            "trace_id": trace_id,
         }
 
     if engine == "no_speech_detected":
         return {
             "text": "",
+            "raw_text": transcription["raw_text"],
+            "normalized_text": transcription["normalized_text"],
             "engine": engine,
             "detected_language": detected_language,
+            "requested_language": transcription["requested_language"],
             "error": "No clear speech detected. Audio may be silent, too noisy, or too short — please re-record.",
+            "warnings": warnings,
+            "requires_review": True,
+            "audio_diagnostics": audio_diagnostics,
+            "trace_id": trace_id,
         }
-    return {"text": "", "engine": "none", "error": "No STT engine available (configure GROQ_API_KEY or OPENAI_API_KEY)"}
+    return {
+        "text": "",
+        "raw_text": transcription["raw_text"],
+        "normalized_text": transcription["normalized_text"],
+        "engine": "none",
+        "detected_language": detected_language,
+        "requested_language": transcription["requested_language"],
+        "error": "No STT engine available (configure GROQ_API_KEY or OPENAI_API_KEY)",
+        "warnings": warnings,
+        "requires_review": True,
+        "audio_diagnostics": audio_diagnostics,
+        "trace_id": trace_id,
+    }
 
 
 # ── Voice Ask (transcribe + AI answer) ───────────────────────────────────────
 
 @router.post("/ask")
-async def voice_ask(file: UploadFile = File(...), language: str = Form("unknown")):
+async def voice_ask(file: UploadFile = File(...), language: str = Form("unknown"), audio_metadata: str = Form("")):
     """Transcribe audio question and return AI answer."""
     content = await file.read()
 
@@ -597,14 +876,26 @@ async def voice_ask(file: UploadFile = File(...), language: str = Form("unknown"
     if len(content) > 25 * 1024 * 1024:
         raise HTTPException(status_code=400, detail="File too large (max 25MB)")
 
-    text, engine, _ = _transcribe_with_whisper(content, file.filename or "audio.webm", language)
+    trace_id = uuid4().hex
+    audio_diagnostics = _parse_audio_metadata(audio_metadata)
+    transcription = _invoke_transcription(content, file.filename or "audio.webm", language)
+    text = transcription["text"]
+    engine = transcription["engine"]
+    warnings, _ = _merge_review_signals(transcription, audio_diagnostics)
     if not text:
         msg = (
             "No clear speech detected. Please re-record."
             if engine == "no_speech_detected"
             else "Could not transcribe audio."
         )
-        return {"question": "", "answer": msg, "transcript_engine": engine}
+        return {
+            "question": "",
+            "answer": msg,
+            "transcript_engine": engine,
+            "warnings": warnings,
+            "audio_diagnostics": audio_diagnostics,
+            "trace_id": trace_id,
+        }
 
     answer = chat_completion(text)
 
@@ -612,6 +903,11 @@ async def voice_ask(file: UploadFile = File(...), language: str = Form("unknown"
         "question": text,
         "answer": answer["response"],
         "transcript_engine": engine,
+        "raw_text": transcription["raw_text"],
+        "normalized_text": transcription["normalized_text"],
+        "warnings": warnings,
+        "audio_diagnostics": audio_diagnostics,
+        "trace_id": trace_id,
     }
 
 
@@ -631,6 +927,7 @@ async def record_conversation(
     target_language: str = Form("en"),
     language: str = Form("unknown"),
     translate_to_english: bool = Form(True),
+    audio_metadata: str = Form(""),
 ):
     """
     Record a field conversation: transcribe audio via OpenAI Whisper,
@@ -648,12 +945,18 @@ async def record_conversation(
     transcript_text = ""
     engine = "none"
 
-    text, engine, detected_language = _transcribe_with_whisper(
+    trace_id = uuid4().hex
+    audio_diagnostics = _parse_audio_metadata(audio_metadata)
+    transcription = _invoke_transcription(
         content,
         file.filename or "audio.webm",
         language,
         translate_to_english=translate_to_english,
     )
+    text = transcription["text"]
+    engine = transcription["engine"]
+    detected_language = transcription["detected_language"]
+    warnings, requires_review = _merge_review_signals(transcription, audio_diagnostics)
     if not text:
         raise HTTPException(503, "No transcription service available (configure GROQ_API_KEY or OPENAI_API_KEY)")
     transcript_text = text
@@ -734,11 +1037,43 @@ async def record_conversation(
         "summary": summary,
         "detected_language": detected_language,
         "detected_language_name": detected_lang_name,
+        "raw_transcript": transcription["raw_text"],
+        "normalized_transcript": transcription["normalized_text"],
+        "requested_language": transcription["requested_language"],
         "child_id": child_id,
         "mother_id": mother_id,
         "worker_name": worker_name,
         "engine": engine,
+        "translation_applied": transcription["translation_applied"],
+        "warnings": warnings,
+        "audio_diagnostics": audio_diagnostics,
+        "trace_id": trace_id,
     }, ensure_ascii=False)
+
+    if requires_review:
+        log_action(
+            "create_conversation_blocked",
+            "report",
+            details=f"trace={trace_id},warnings={','.join(warnings) or 'none'},lang={detected_language}",
+        )
+        return {
+            "transcript": transcript_text,
+            "detected_language": detected_language,
+            "detected_language_name": detected_lang_name,
+            "summary": summary,
+            "report_id": None,
+            "engine": engine,
+            "raw_transcript": transcription["raw_text"],
+            "normalized_transcript": transcription["normalized_text"],
+            "requested_language": transcription["requested_language"],
+            "translation_applied": transcription["translation_applied"],
+            "warnings": warnings,
+            "audio_diagnostics": audio_diagnostics,
+            "trace_id": trace_id,
+            "requires_review": True,
+            "save_allowed": False,
+            "save_blocked_reason": "conversation_review_required",
+        }
 
     with get_db() as conn:
         cursor = conn.execute(
@@ -761,6 +1096,15 @@ async def record_conversation(
         "summary": summary,
         "report_id": report_id,
         "engine": engine,
+        "raw_transcript": transcription["raw_text"],
+        "normalized_transcript": transcription["normalized_text"],
+        "requested_language": transcription["requested_language"],
+        "translation_applied": transcription["translation_applied"],
+        "warnings": warnings,
+        "audio_diagnostics": audio_diagnostics,
+        "trace_id": trace_id,
+        "requires_review": False,
+        "save_allowed": True,
     }
 
 
@@ -775,6 +1119,7 @@ async def transcribe_long_audio(
     num_speakers: int = Form(2),
     mode: str = Form("transcribe"),
     context: str = Form(""),
+    audio_metadata: str = Form(""),
 ):
     """
     Transcribe longer audio using Groq Whisper Large V3 Turbo (primary)
@@ -791,7 +1136,9 @@ async def transcribe_long_audio(
 
     prompt_context, prompt_context_hint = _resolve_transcription_prompt_context(mode, context)
 
-    text, engine, detected_lang_model = _transcribe_with_whisper(
+    trace_id = uuid4().hex
+    audio_diagnostics = _parse_audio_metadata(audio_metadata)
+    transcription = _invoke_transcription(
         content,
         file.filename or "audio.wav",
         language=language,
@@ -799,6 +1146,9 @@ async def transcribe_long_audio(
         context=prompt_context,
         context_hint=prompt_context_hint,
     )
+    text = transcription["text"]
+    engine = transcription["engine"]
+    detected_lang_model = transcription["detected_language"]
     if not text:
         if engine == "no_speech_detected":
             raise HTTPException(
@@ -808,6 +1158,7 @@ async def transcribe_long_audio(
         raise HTTPException(503, "No transcription service available. Configure GROQ_API_KEY or OPENAI_API_KEY.")
     # Use model-detected language when user did not specify one
     detected_language = detected_lang_model if language in ("unknown", "auto", "") else language
+    warnings, requires_review = _merge_review_signals(transcription, audio_diagnostics)
 
     segments = []
 
@@ -853,15 +1204,23 @@ async def transcribe_long_audio(
     log_action(
         "voice_transcribe_long",
         "voice",
-        details=f"{engine},mode={prompt_context},diarize={with_diarization}",
+        details=f"{engine},mode={prompt_context},diarize={with_diarization},trace={trace_id},warnings={','.join(warnings) or 'none'},browser={audio_diagnostics.get('browser') or 'unknown'}",
     )
     return {
         "job_id": "",
         "transcript": text,
+        "raw_transcript": transcription["raw_text"],
+        "normalized_transcript": transcription["normalized_text"],
         "segments": segments,
         "detected_language": detected_language,
+        "requested_language": transcription["requested_language"],
         "engine": engine,
         "status": "completed",
+        "translation_applied": transcription["translation_applied"],
+        "warnings": warnings,
+        "requires_review": requires_review,
+        "audio_diagnostics": audio_diagnostics,
+        "trace_id": trace_id,
     }
 
 
@@ -883,6 +1242,7 @@ async def extract_from_voice_transcript(request: ExtractRequest):
     sanitized_transcript = _sanitize_external(request.transcript, max_chars=15000)
     sanitized_context = _sanitize_external(request.context, max_chars=2000) if request.context else ""
 
+    trace_id = uuid4().hex
     result = extract_from_transcript(
         transcript=sanitized_transcript,
         mode=request.mode,
@@ -892,13 +1252,20 @@ async def extract_from_voice_transcript(request: ExtractRequest):
     if not result["success"]:
         raise HTTPException(500, result.get("error", "Extraction failed"))
 
-    log_action("voice_extract", "voice", details=f"mode={request.mode}")
+    log_action(
+        "voice_extract",
+        "voice",
+        details=f"mode={request.mode},confidence={result['confidence']},trace={trace_id},review={result.get('requires_review', False)}",
+    )
 
     return {
         "extracted_data": result["extracted_data"],
         "workflow_type": result["workflow_type"],
         "confidence": result["confidence"],
         "editable": True,
+        "validation_issues": result.get("validation_issues", []),
+        "requires_review": result.get("requires_review", False),
+        "trace_id": trace_id,
     }
 
 

@@ -1,3 +1,6 @@
+import type { AudioCaptureDiagnostics } from './audioDiagnostics';
+export type { AudioCaptureDiagnostics, AudioTrackSettingsSnapshot } from './audioDiagnostics';
+
 // Shared TypeScript types for the application
 
 export interface Visit {
@@ -101,6 +104,8 @@ export interface Document {
   created_at: string;
   download_url?: string | null;
   ai_analysis?: string | null;
+  requires_review?: boolean;
+  review_reasons?: string[];
 }
 
 export interface Memory {
@@ -171,6 +176,16 @@ export interface ConversationResult {
   summary: string;
   report_id: number | null;
   engine: string;
+  raw_transcript?: string;
+  normalized_transcript?: string;
+  requested_language?: string;
+  translation_applied?: boolean;
+  warnings?: string[];
+  audio_diagnostics?: AudioCaptureDiagnostics;
+  trace_id?: string;
+  requires_review?: boolean;
+  save_allowed?: boolean;
+  save_blocked_reason?: string;
 }
 
 export interface PendingAlert {
@@ -193,10 +208,18 @@ export interface TranscriptSegment {
 export interface TranscribeLongResult {
   job_id: string;
   transcript: string;
+  raw_transcript?: string;
+  normalized_transcript?: string;
   segments: TranscriptSegment[];
   detected_language: string;
+  requested_language?: string;
   engine: string;
   status: string;
+  translation_applied?: boolean;
+  warnings?: string[];
+  requires_review?: boolean;
+  audio_diagnostics?: AudioCaptureDiagnostics;
+  trace_id?: string;
 }
 
 // --- Structured Extraction ---
@@ -207,6 +230,9 @@ export interface ExtractResult {
   workflow_type: ExtractionMode;
   confidence: string;
   editable: boolean;
+  validation_issues?: string[];
+  requires_review?: boolean;
+  trace_id?: string;
 }
 
 // --- Prescription Draft ---

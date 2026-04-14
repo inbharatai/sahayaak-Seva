@@ -1472,6 +1472,362 @@ def _normalize_patient_form_extracted_data(parsed: dict) -> dict:
     return normalized
 
 
+_SUPPORTED_PIPELINE_LANGUAGES = {"en", "hi", "bn"}
+_SURVEY_URGENCY_VALUES = {"low", "medium", "high"}
+_FEEDBACK_URGENCY_VALUES = {"low", "medium", "high", "critical"}
+_FEEDBACK_SENTIMENT_VALUES = {"positive", "neutral", "negative", "mixed"}
+_FEEDBACK_POINT_SENTIMENT_VALUES = {"positive", "neutral", "negative"}
+_IMPORTANCE_VALUES = {"high", "medium", "low"}
+_PRESCRIPTION_URGENCY_VALUES = {"routine", "soon", "urgent", "emergency"}
+_MEDICATION_CONFIDENCE_VALUES = {"high", "medium", "low"}
+_PRESCRIPTION_ROUTE_VALUES = {
+    "oral", "injection", "topical", "ophthalmic", "otic", "nasal", "inhalation", "rectal",
+    "injection (im)", "injection (iv)", "injection (sc)",
+}
+
+
+def _contains_non_latin_script(value: str) -> bool:
+    return bool(re.search(r"[\u0980-\u09ff\u0900-\u097f]", value or ""))
+
+
+def _normalize_text_list(value, *, drop_non_latin: bool = False) -> list[str]:
+    if not isinstance(value, list):
+        return []
+
+    normalized: list[str] = []
+    for item in value:
+        cleaned = _clean_extracted_scalar(item)
+        if not cleaned:
+            continue
+        if drop_non_latin and _contains_non_latin_script(cleaned):
+            continue
+        normalized.append(cleaned)
+    return normalized
+
+
+def _normalize_languages_detected(value) -> list[str]:
+    if not isinstance(value, list):
+        return []
+
+    normalized: list[str] = []
+    for item in value:
+        lang = _clean_extracted_scalar(item)
+        if not lang:
+            continue
+        lang = lang.lower().split("-", 1)[0].split("_", 1)[0]
+        if lang in _SUPPORTED_PIPELINE_LANGUAGES and lang not in normalized:
+            normalized.append(lang)
+    return normalized
+
+
+def _normalize_bool(value) -> bool:
+    if isinstance(value, bool):
+        return value
+    cleaned = _clean_extracted_scalar(value)
+    if not cleaned:
+        return False
+    normalized = cleaned.lower()
+    return normalized in {"true", "yes", "y", "1", "required", "needed"}
+
+
+def _normalize_enum_value(value, allowed: set[str]) -> str | None:
+    cleaned = _clean_extracted_scalar(value)
+    if not cleaned:
+        return None
+    lowered = cleaned.lower()
+    return lowered if lowered in allowed else None
+
+
+def _normalize_score(value, minimum: int = 0, maximum: int = 100) -> int | None:
+    cleaned = _clean_extracted_scalar(value)
+    if not cleaned:
+        return None
+    match = re.search(r"\d{1,3}", cleaned)
+    if not match:
+        return None
+    parsed = int(match.group(0))
+    if minimum <= parsed <= maximum:
+        return parsed
+    return None
+
+
+def _normalize_gender_loose(value) -> str | None:
+    cleaned = _clean_extracted_scalar(value)
+    if not cleaned:
+        return None
+    normalized = cleaned.lower()
+    if normalized in {"male", "m", "boy", "man"}:
+        return "Male"
+    if normalized in {"female", "f", "girl", "woman"}:
+        return "Female"
+    if normalized in {"other", "non-binary", "non binary"}:
+        return "Other"
+    return None
+
+
+def _normalize_age_string(value) -> str | None:
+    return _normalize_patient_form_age(value)
+
+
+def _normalize_survey_qa(value) -> list[dict]:
+    if not isinstance(value, list):
+        return []
+
+    normalized: list[dict] = []
+    for item in value:
+        if not isinstance(item, dict):
+            continue
+        question = _clean_extracted_scalar(item.get("question"))
+        answer = _clean_extracted_scalar(item.get("answer"))
+        if not question and not answer:
+            continue
+        normalized.append({
+            "question": question or "",
+            "answer": answer or "",
+        })
+    return normalized
+
+
+def _normalize_survey_extracted_data(parsed: dict) -> tuple[dict, list[str]]:
+    issues: list[str] = []
+    normalized = {
+        "respondent_name": _clean_extracted_scalar(parsed.get("respondent_name")),
+        "respondent_age": _normalize_age_string(parsed.get("respondent_age")),
+        "respondent_gender": _normalize_gender_loose(parsed.get("respondent_gender")),
+        "location": _clean_extracted_scalar(parsed.get("location")),
+        "household_size": _normalize_score(parsed.get("household_size"), minimum=1, maximum=50),
+        "questions_and_answers": _normalize_survey_qa(parsed.get("questions_and_answers")),
+        "key_findings": _normalize_text_list(parsed.get("key_findings")),
+        "health_concerns": _normalize_text_list(parsed.get("health_concerns")),
+        "nutrition_indicators": {
+            "immunization_status": _clean_extracted_scalar((parsed.get("nutrition_indicators") or {}).get("immunization_status")) if isinstance(parsed.get("nutrition_indicators"), dict) else None,
+            "breastfeeding": _clean_extracted_scalar((parsed.get("nutrition_indicators") or {}).get("breastfeeding")) if isinstance(parsed.get("nutrition_indicators"), dict) else None,
+            "muac": _clean_extracted_scalar((parsed.get("nutrition_indicators") or {}).get("muac")) if isinstance(parsed.get("nutrition_indicators"), dict) else None,
+            "weight": _clean_extracted_scalar((parsed.get("nutrition_indicators") or {}).get("weight")) if isinstance(parsed.get("nutrition_indicators"), dict) else None,
+            "height": _clean_extracted_scalar((parsed.get("nutrition_indicators") or {}).get("height")) if isinstance(parsed.get("nutrition_indicators"), dict) else None,
+        },
+        "wash_indicators": {
+            "water_source": _clean_extracted_scalar((parsed.get("wash_indicators") or {}).get("water_source")) if isinstance(parsed.get("wash_indicators"), dict) else None,
+            "sanitation_type": _clean_extracted_scalar((parsed.get("wash_indicators") or {}).get("sanitation_type")) if isinstance(parsed.get("wash_indicators"), dict) else None,
+            "handwashing_practice": _clean_extracted_scalar((parsed.get("wash_indicators") or {}).get("handwashing_practice")) if isinstance(parsed.get("wash_indicators"), dict) else None,
+            "cooking_fuel": _clean_extracted_scalar((parsed.get("wash_indicators") or {}).get("cooking_fuel")) if isinstance(parsed.get("wash_indicators"), dict) else None,
+        },
+        "socioeconomic_indicators": parsed.get("socioeconomic_indicators") if isinstance(parsed.get("socioeconomic_indicators"), dict) else {},
+        "government_schemes": _normalize_text_list(parsed.get("government_schemes")),
+        "follow_up_needed": _normalize_bool(parsed.get("follow_up_needed")),
+        "follow_up_reason": _clean_extracted_scalar(parsed.get("follow_up_reason")),
+        "urgency": _normalize_enum_value(parsed.get("urgency"), _SURVEY_URGENCY_VALUES) or "low",
+        "languages_detected": _normalize_languages_detected(parsed.get("languages_detected")),
+        "summary": _clean_extracted_scalar(parsed.get("summary")),
+    }
+
+    if parsed.get("respondent_age") and normalized["respondent_age"] is None:
+        issues.append("respondent_age_invalid")
+    if parsed.get("respondent_gender") and normalized["respondent_gender"] is None:
+        issues.append("respondent_gender_invalid")
+    if parsed.get("household_size") and normalized["household_size"] is None:
+        issues.append("household_size_invalid")
+    if parsed.get("questions_and_answers") and not normalized["questions_and_answers"]:
+        issues.append("questions_and_answers_invalid")
+    if parsed.get("urgency") and _normalize_enum_value(parsed.get("urgency"), _SURVEY_URGENCY_VALUES) is None:
+        issues.append("urgency_invalid")
+    if any(_contains_non_latin_script(value) for value in [normalized["respondent_name"], normalized["location"], normalized["summary"], normalized["follow_up_reason"]] if value):
+        issues.append("survey_contains_non_english_script")
+
+    return normalized, issues
+
+
+def _normalize_feedback_points(value) -> list[dict]:
+    if not isinstance(value, list):
+        return []
+
+    normalized: list[dict] = []
+    for item in value:
+        if not isinstance(item, dict):
+            continue
+        topic = _clean_extracted_scalar(item.get("topic"))
+        detail = _clean_extracted_scalar(item.get("detail"))
+        sentiment = _normalize_enum_value(item.get("sentiment"), _FEEDBACK_POINT_SENTIMENT_VALUES) or "neutral"
+        importance = _normalize_enum_value(item.get("importance"), _IMPORTANCE_VALUES) or "medium"
+        if not topic and not detail:
+            continue
+        normalized.append({
+            "topic": topic,
+            "sentiment": sentiment,
+            "detail": detail,
+            "importance": importance,
+        })
+    return normalized
+
+
+def _normalize_feedback_extracted_data(parsed: dict) -> tuple[dict, list[str]]:
+    issues: list[str] = []
+    normalized = {
+        "respondent_name": _clean_extracted_scalar(parsed.get("respondent_name")),
+        "facility_or_service": _clean_extracted_scalar(parsed.get("facility_or_service")),
+        "facility_type": _clean_extracted_scalar(parsed.get("facility_type")),
+        "date_of_service": _normalize_patient_form_date(parsed.get("date_of_service")),
+        "overall_sentiment": _normalize_enum_value(parsed.get("overall_sentiment"), _FEEDBACK_SENTIMENT_VALUES) or "neutral",
+        "sentiment_score": _normalize_score(parsed.get("sentiment_score"), minimum=0, maximum=100),
+        "feedback_points": _normalize_feedback_points(parsed.get("feedback_points")),
+        "complaints": _normalize_text_list(parsed.get("complaints")),
+        "compliments": _normalize_text_list(parsed.get("compliments")),
+        "suggestions": _normalize_text_list(parsed.get("suggestions")),
+        "service_gaps": _normalize_text_list(parsed.get("service_gaps")),
+        "urgency": _normalize_enum_value(parsed.get("urgency"), _FEEDBACK_URGENCY_VALUES) or "low",
+        "requires_escalation": _normalize_bool(parsed.get("requires_escalation")),
+        "escalation_reason": _clean_extracted_scalar(parsed.get("escalation_reason")),
+        "languages_detected": _normalize_languages_detected(parsed.get("languages_detected")),
+        "summary": _clean_extracted_scalar(parsed.get("summary")),
+        "impact_stories": _normalize_text_list(parsed.get("impact_stories")),
+        "impact_score": _normalize_score(parsed.get("impact_score"), minimum=0, maximum=100),
+    }
+
+    if parsed.get("date_of_service") and normalized["date_of_service"] is None:
+        issues.append("date_of_service_invalid")
+    if parsed.get("overall_sentiment") and _normalize_enum_value(parsed.get("overall_sentiment"), _FEEDBACK_SENTIMENT_VALUES) is None:
+        issues.append("overall_sentiment_invalid")
+    if parsed.get("sentiment_score") and normalized["sentiment_score"] is None:
+        issues.append("sentiment_score_invalid")
+    if parsed.get("impact_score") and normalized["impact_score"] is None:
+        issues.append("impact_score_invalid")
+    if parsed.get("urgency") and _normalize_enum_value(parsed.get("urgency"), _FEEDBACK_URGENCY_VALUES) is None:
+        issues.append("feedback_urgency_invalid")
+    if parsed.get("feedback_points") and not normalized["feedback_points"]:
+        issues.append("feedback_points_invalid")
+    if any(_contains_non_latin_script(value) for value in [normalized["respondent_name"], normalized["facility_or_service"], normalized["summary"], normalized["escalation_reason"]] if value):
+        issues.append("feedback_contains_non_english_script")
+
+    return normalized, issues
+
+
+def _normalize_vital_signs(value) -> dict:
+    source = value if isinstance(value, dict) else {}
+    return {
+        "bp": _normalize_patient_form_bp(source.get("bp")) if source.get("bp") is not None else None,
+        "pulse": _clean_extracted_scalar(source.get("pulse")),
+        "temperature": _clean_extracted_scalar(source.get("temperature")),
+        "spo2": _clean_extracted_scalar(source.get("spo2")),
+        "weight": _clean_extracted_scalar(source.get("weight")),
+        "height": _clean_extracted_scalar(source.get("height")),
+        "blood_sugar": _clean_extracted_scalar(source.get("blood_sugar")),
+    }
+
+
+def _normalize_medications(value) -> tuple[list[dict], list[str]]:
+    issues: list[str] = []
+    if not isinstance(value, list):
+        return [], issues
+
+    normalized: list[dict] = []
+    for index, item in enumerate(value):
+        if not isinstance(item, dict):
+            issues.append(f"medication_{index}_invalid")
+            continue
+        name = _clean_extracted_scalar(item.get("name"))
+        dosage = _clean_extracted_scalar(item.get("dosage"))
+        frequency = _clean_extracted_scalar(item.get("frequency"))
+        duration = _clean_extracted_scalar(item.get("duration"))
+        route = _clean_extracted_scalar(item.get("route")) or "oral"
+        instructions = _clean_extracted_scalar(item.get("instructions"))
+        confidence = _normalize_enum_value(item.get("confidence"), _MEDICATION_CONFIDENCE_VALUES) or "low"
+
+        if route.lower() not in _PRESCRIPTION_ROUTE_VALUES:
+            route = "oral"
+            issues.append(f"medication_{index}_route_normalized")
+
+        if not name:
+            issues.append(f"medication_{index}_name_missing")
+            continue
+
+        if _contains_non_latin_script(name):
+            issues.append(f"medication_{index}_name_not_english")
+
+        normalized.append({
+            "name": name,
+            "dosage": dosage,
+            "frequency": frequency,
+            "duration": duration,
+            "route": route,
+            "instructions": instructions,
+            "confidence": confidence,
+        })
+    return normalized, issues
+
+
+def _normalize_historical_comparison(value) -> dict | None:
+    if not isinstance(value, dict):
+        return None
+    return {
+        "anomalies": _normalize_text_list(value.get("anomalies")),
+        "improvements": _normalize_text_list(value.get("improvements")),
+        "concerns": _normalize_text_list(value.get("concerns")),
+    }
+
+
+def _normalize_prescription_extracted_data(parsed: dict) -> tuple[dict, list[str]]:
+    med_list, med_issues = _normalize_medications(parsed.get("medications"))
+    issues = list(med_issues)
+    normalized = {
+        "patient_name": _clean_extracted_scalar(parsed.get("patient_name")),
+        "patient_age": _normalize_age_string(parsed.get("patient_age")),
+        "patient_gender": _normalize_gender_loose(parsed.get("patient_gender")),
+        "vital_signs": _normalize_vital_signs(parsed.get("vital_signs")),
+        "chief_complaints": _normalize_text_list(parsed.get("chief_complaints")),
+        "history_of_present_illness": _clean_extracted_scalar(parsed.get("history_of_present_illness")),
+        "past_medical_history": _clean_extracted_scalar(parsed.get("past_medical_history")),
+        "family_history": _clean_extracted_scalar(parsed.get("family_history")),
+        "allergy_history": _clean_extracted_scalar(parsed.get("allergy_history")),
+        "examination_findings": _normalize_text_list(parsed.get("examination_findings")),
+        "diagnosis": _clean_extracted_scalar(parsed.get("diagnosis")),
+        "differential_diagnosis": _normalize_text_list(parsed.get("differential_diagnosis")),
+        "medications": med_list,
+        "investigations_ordered": _normalize_text_list(parsed.get("investigations_ordered")),
+        "advice": _normalize_text_list(parsed.get("advice")),
+        "follow_up": _clean_extracted_scalar(parsed.get("follow_up")),
+        "referral": _clean_extracted_scalar(parsed.get("referral")),
+        "red_flags": _normalize_text_list(parsed.get("red_flags")),
+        "urgency": _normalize_enum_value(parsed.get("urgency"), _PRESCRIPTION_URGENCY_VALUES) or "routine",
+        "languages_detected": _normalize_languages_detected(parsed.get("languages_detected")),
+        "summary": _clean_extracted_scalar(parsed.get("summary")),
+        "disclaimer": _clean_extracted_scalar(parsed.get("disclaimer")) or "DRAFT — must be reviewed and signed by a licensed physician before use",
+        "historical_comparison": _normalize_historical_comparison(parsed.get("historical_comparison")),
+    }
+
+    if parsed.get("patient_age") and normalized["patient_age"] is None:
+        issues.append("patient_age_invalid")
+    if parsed.get("patient_gender") and normalized["patient_gender"] is None:
+        issues.append("patient_gender_invalid")
+    if isinstance(parsed.get("vital_signs"), dict) and parsed.get("vital_signs", {}).get("bp") and normalized["vital_signs"]["bp"] is None:
+        issues.append("bp_invalid")
+    if parsed.get("urgency") and _normalize_enum_value(parsed.get("urgency"), _PRESCRIPTION_URGENCY_VALUES) is None:
+        issues.append("prescription_urgency_invalid")
+    if any(_contains_non_latin_script(value) for value in [normalized["patient_name"], normalized["diagnosis"], normalized["summary"], normalized["follow_up"], normalized["referral"]] if value):
+        issues.append("prescription_contains_non_english_script")
+
+    return normalized, issues
+
+
+def _validate_extracted_data(mode: str, parsed: dict) -> tuple[dict, list[str]]:
+    if mode == "patient_form":
+        return _normalize_patient_form_extracted_data(parsed), []
+    if mode == "survey":
+        return _normalize_survey_extracted_data(parsed)
+    if mode == "feedback":
+        return _normalize_feedback_extracted_data(parsed)
+    if mode == "prescription":
+        return _normalize_prescription_extracted_data(parsed)
+    return parsed, []
+
+
+def _confidence_from_validation_issues(validation_issues: list[str]) -> str:
+    if not validation_issues:
+        return "high"
+    if len(validation_issues) <= 2:
+        return "medium"
+    return "low"
+
+
 def extract_from_transcript(
     transcript: str,
     mode: str,
@@ -1574,6 +1930,8 @@ def extract_from_transcript(
                 "extracted_data": {"raw_text": raw},
                 "workflow_type": mode,
                 "confidence": "low",
+                "validation_issues": ["invalid_json_from_model"],
+                "requires_review": True,
                 "error": None,
             }
 
@@ -1598,13 +1956,20 @@ def extract_from_transcript(
                 if isinstance(value, str) and value.lower() in _CONFIDENCE_LEAK_VALUES:
                     if key not in _ENUM_FIELDS:
                         parsed[key] = None
-            parsed = _normalize_patient_form_extracted_data(parsed)
+        validation_issues: list[str] = []
+        if isinstance(parsed, dict):
+            parsed, validation_issues = _validate_extracted_data(mode, parsed)
+
+        confidence = _confidence_from_validation_issues(validation_issues)
+        requires_review = bool(validation_issues)
 
         return {
             "success": True,
             "extracted_data": parsed,
             "workflow_type": mode,
-            "confidence": "high",
+            "confidence": confidence,
+            "validation_issues": validation_issues,
+            "requires_review": requires_review,
             "error": None,
         }
 

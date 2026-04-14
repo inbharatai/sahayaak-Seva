@@ -144,6 +144,32 @@ def test_conversation_creates_report_with_transcript_and_summary(monkeypatch):
     assert payload["mother_id"] == mother_id
 
 
+def test_conversation_blocks_auto_save_when_audio_requires_review(monkeypatch):
+    monkeypatch.setattr(
+        voice,
+        "_transcribe_with_whisper",
+        lambda content, filename="audio.webm", language="unknown", translate_to_english=False, context="": ("Mother reports dizziness for two days.", "groq-whisper-large-v3", "en"),
+    )
+    monkeypatch.setattr(voice, "ai_complete", lambda *args, **kwargs: "Structured summary")
+
+    res = client.post(
+        "/api/voice/conversation",
+        headers=HEADERS,
+        files=_audio_upload(),
+        data={
+            "target_language": "en",
+            "audio_metadata": json.dumps({"durationSeconds": 1, "browser": "Safari", "isIOS": True}),
+        },
+    )
+
+    assert res.status_code == 200
+    body = res.json()
+    assert body["report_id"] is None
+    assert body["requires_review"] is True
+    assert body["save_allowed"] is False
+    assert "audio_too_short" in body["warnings"]
+
+
 def test_transcribe_long_returns_diarized_segments(monkeypatch):
     monkeypatch.setattr(
         voice,
@@ -508,3 +534,75 @@ def test_transcribe_with_whisper_transcribes_before_translation(monkeypatch):
     assert text == "My name is Rituraj Goswami."
     assert engine == "groq-whisper-large-v3"
     assert detected == "bn"
+
+
+def test_normalize_survey_extracted_data_flags_non_english_and_bad_household_size():
+    from utils.ai import _normalize_survey_extracted_data
+
+    parsed, issues = _normalize_survey_extracted_data(
+        {
+            "respondent_name": "রিনা",
+            "respondent_age": "৩২",
+            "respondent_gender": "female",
+            "location": "Haripur",
+            "household_size": "many",
+            "questions_and_answers": [{"question": "Water source", "answer": "Handpump"}],
+            "urgency": "medium",
+            "summary": "Beneficiary reports safe drinking water.",
+        }
+    )
+
+    assert parsed["respondent_age"] == "32"
+    assert parsed["respondent_gender"] == "Female"
+    assert parsed["household_size"] is None
+    assert "household_size_invalid" in issues
+    assert "survey_contains_non_english_script" in issues
+
+
+def test_normalize_feedback_extracted_data_clamps_schema_and_scores():
+    from utils.ai import _normalize_feedback_extracted_data
+
+    parsed, issues = _normalize_feedback_extracted_data(
+        {
+            "respondent_name": "Asha",
+            "overall_sentiment": "negative",
+            "sentiment_score": "110",
+            "feedback_points": [{"topic": "medicine", "sentiment": "negative", "detail": "stock out", "importance": "high"}],
+            "urgency": "critical",
+            "impact_score": "65",
+            "summary": "Services were delayed.",
+        }
+    )
+
+    assert parsed["overall_sentiment"] == "negative"
+    assert parsed["impact_score"] == 65
+    assert parsed["sentiment_score"] is None
+    assert parsed["feedback_points"][0]["importance"] == "high"
+    assert "sentiment_score_invalid" in issues
+
+
+def test_normalize_prescription_extracted_data_flags_missing_medicine_name():
+    from utils.ai import _normalize_prescription_extracted_data
+
+    parsed, issues = _normalize_prescription_extracted_data(
+        {
+            "patient_name": "Rahim",
+            "patient_age": "45 years",
+            "patient_gender": "male",
+            "vital_signs": {"bp": "120 over 80"},
+            "medications": [
+                {"name": None, "dosage": "500 mg", "frequency": "BD", "duration": "5 days", "route": "oral", "instructions": "after food", "confidence": "high"},
+                {"name": "Paracetamol", "dosage": "500 mg", "frequency": "BD", "duration": "5 days", "route": "oral", "instructions": "after food", "confidence": "high"},
+            ],
+            "urgency": "soon",
+            "summary": "Fever and body ache.",
+            "disclaimer": "DRAFT",
+        }
+    )
+
+    assert parsed["patient_age"] == "45"
+    assert parsed["patient_gender"] == "Male"
+    assert parsed["vital_signs"]["bp"] == "120/80"
+    assert len(parsed["medications"]) == 1
+    assert parsed["medications"][0]["name"] == "Paracetamol"
+    assert "medication_0_name_missing" in issues

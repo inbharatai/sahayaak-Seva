@@ -108,9 +108,17 @@ class DocumentResponse(BaseModel):
     category: Optional[str]
     download_url: Optional[str] = None
     ai_analysis: Optional[str] = None
+    requires_review: bool = False
+    review_reasons: List[str] = []
     related_mother_id: Optional[int]
     related_child_id: Optional[int]
     created_at: Optional[str]
+
+
+class DocumentAnalysisUpdate(BaseModel):
+    analysis: dict = Field(default_factory=dict)
+    reviewed: bool = True
+    edited_fields: List[str] = Field(default_factory=list)
 
 
 # --- Reminders ---

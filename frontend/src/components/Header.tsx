@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { isOnline, getOfflineQueue, syncOfflineData } from '@/lib/offline';
 import { getQueuedAudioCount, processAudioQueue } from '@/lib/audioQueue';
 import { voiceAPI } from '@/lib/api';
+import { buildUploadedAudioDiagnostics } from '@/lib/audioDiagnostics';
 import type { ExtractionMode } from '@/lib/types';
 import { useTranslation } from '@/lib/i18n';
 import { useAuth } from './AuthProvider';
@@ -56,7 +57,11 @@ export default function Header({ onMenuToggle }: { onMenuToggle: () => void }) {
       }
       // Process queued audio recordings with proper transcribe + extract callbacks
       const transcribeFn = async (file: File, language: string) => {
-        const res = await voiceAPI.transcribeLong(file, { language, translate_to_english: true });
+        const res = await voiceAPI.transcribeLong(file, {
+          language,
+          translate_to_english: true,
+          audio_metadata: await buildUploadedAudioDiagnostics(file),
+        });
         return res.transcript;
       };
       const extractFn = async (transcript: string, mode: string, context?: string) => {

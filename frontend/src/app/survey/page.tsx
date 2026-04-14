@@ -3,6 +3,7 @@
 import { useState, useRef, useEffect, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { voiceAPI, reportsAPI, translationAPI } from '@/lib/api';
+import { buildUploadedAudioDiagnostics } from '@/lib/audioDiagnostics';
 import { useTranslation } from '@/lib/i18n';
 import { useAudioRecorder } from '@/hooks/useAudioRecorder';
 import type { SurveyResult, SurveyQA, FeedbackResult, FeedbackPoint } from '@/lib/types';
@@ -75,6 +76,7 @@ function SurveyPageInner() {
     setTranscribing(true);
     setError('');
     try {
+      const audioMetadata = file ? await buildUploadedAudioDiagnostics(audioFile) : recorder.audioDiagnostics || undefined;
       // Preserve spoken language (Bengali stays Bengali, mixed stays mixed).
       // User can translate on-demand via the "Translate to English" button below.
       // No language lock — Whisper auto-detects for better accuracy on code-switched audio.
@@ -82,6 +84,7 @@ function SurveyPageInner() {
         mode: isFeedback ? 'feedback' : 'survey',
         translate_to_english: false,
         context: context || undefined,
+        audio_metadata: audioMetadata,
       });
       setTranscript(res.transcript);
       setTranslatedTranscript('');
@@ -113,6 +116,12 @@ function SurveyPageInner() {
     setError('');
     try {
       const res = await voiceAPI.extract(transcript, mode, context || undefined);
+      if (res.requires_review && (res.validation_issues?.length ?? 0) > 0) {
+        setError(res.validation_issues?.join('; ') || '');
+        setSurveyResult(null);
+        setFeedbackResult(null);
+        return;
+      }
       if (isFeedback) {
         setFeedbackResult(res.extracted_data as unknown as FeedbackResult);
       } else {

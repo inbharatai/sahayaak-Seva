@@ -28,12 +28,12 @@ _MOCK_VISION = {
 }
 
 
-def _scan_doc(filename="test.jpg", category=None):
+def _scan_doc(filename="test.jpg", category=None, mock_vision=None):
     """Helper: POST a minimal JPEG to /api/ocr/scan with mocked AI. Returns response body."""
     data = {}
     if category:
         data["category"] = category
-    with patch("routers.ocr.analyze_image_with_vision", return_value=_MOCK_VISION):
+    with patch("routers.ocr.analyze_image_with_vision", return_value=mock_vision or _MOCK_VISION):
         res = client.post(
             "/api/ocr/scan",
             headers=HEADERS,
@@ -184,6 +184,48 @@ def test_reanalyze_existing_document():
         res = client.post(f"/api/ocr/documents/{doc_id}/analyze", headers=HEADERS)
     assert res.status_code == 200
     assert res.json()["id"] == doc_id
+
+
+def test_update_document_analysis_marks_review_complete():
+    doc = _scan_doc(category="health_record")
+    assert doc["requires_review"] is False
+
+    general_doc = _scan_doc(
+        category="general",
+        mock_vision={
+            "success": True,
+            "analysis": {
+                "document_type": "Miscellaneous Document",
+                "language": "English",
+                "main_subject": "Unclassified record",
+                "readable_text": "Loose handwritten notes.",
+                "summary": "Needs manual verification.",
+                "confidence": "Medium",
+            },
+        },
+    )
+    assert general_doc["requires_review"] is True
+    assert "generic_category" in general_doc["review_reasons"]
+
+    res = client.put(
+        f"/api/ocr/documents/{general_doc['id']}/analysis",
+        headers=HEADERS,
+        json={
+            "analysis": {
+                "document_type": "Health Record",
+                "confidence": "High",
+                "readable_text": "Patient: Test User",
+                "summary": "Reviewed and corrected.",
+            },
+            "reviewed": True,
+            "edited_fields": ["summary"],
+        },
+    )
+
+    assert res.status_code == 200
+    body = res.json()
+    assert body["requires_review"] is False
+    assert body["review_reasons"] == []
 
 
 def test_reanalyze_nonexistent_document():

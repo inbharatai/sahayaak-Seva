@@ -1,0 +1,137 @@
+[
+  {
+    "id": "patient_form_bn_only",
+    "mode": "patient_form",
+    "transcript": "আমার নাম মিতালি দাস। গ্রামের নাম হরিপুর। রোগীর নাম সুনীতা। বয়স ৩২। মোবাইল নম্বর ৯৮৭৬৫৪৩২১০। প্রেসার ১২০ উপর ৮০।",
+    "model_response": {
+      "rha_name": "Mitali Das",
+      "rha_email": null,
+      "branch_name": null,
+      "village_name": "Haripur",
+      "household_number": null,
+      "patient_name": "Sunita",
+      "patient_gender": null,
+      "patient_age": "৩২",
+      "patient_mobile_number": "৯৮৭৬৫৪৩২১০",
+      "present_absent": null,
+      "under_treatment": null,
+      "aware_of_rhcf": null,
+      "patient_illness": null,
+      "eye_test": null,
+      "bp_reading": "১২০/৮০",
+      "sugar_test": null,
+      "proposed_visit_date": null
+    },
+    "expected": {
+      "patient_age": "32",
+      "patient_mobile_number": "9876543210",
+      "bp_reading": "120/80",
+      "patient_name": "Sunita"
+    },
+    "expected_confidence": "high"
+  },
+  {
+    "id": "survey_hi_bn_en_mixed",
+    "mode": "survey",
+    "transcript": "Mera naam Rahima. বয়স 28. We use handpump water. बच्चा का immunization pending hai.",
+    "model_response": {
+      "respondent_name": "রহিমা",
+      "respondent_age": "২৮",
+      "respondent_gender": "female",
+      "location": "Haripur",
+      "household_size": "four",
+      "questions_and_answers": [
+        {"question": "Water source", "answer": "Handpump"}
+      ],
+      "key_findings": ["Child immunization pending"],
+      "health_concerns": ["Missed vaccination"],
+      "nutrition_indicators": {"immunization_status": "pending", "breastfeeding": null, "muac": null, "weight": null, "height": null},
+      "wash_indicators": {"water_source": "handpump", "sanitation_type": null, "handwashing_practice": null, "cooking_fuel": null},
+      "socioeconomic_indicators": {},
+      "government_schemes": ["ICDS"],
+      "follow_up_needed": true,
+      "follow_up_reason": "Vaccination pending",
+      "urgency": "medium",
+      "languages_detected": ["hi", "bn", "en"],
+      "summary": "Child immunization is pending."
+    },
+    "expected": {
+      "respondent_age": "28",
+      "location": "Haripur",
+      "urgency": "medium"
+    },
+    "expected_confidence": "medium",
+    "expected_issues": ["respondent_name_invalid_or_non_english"]
+  },
+  {
+    "id": "feedback_bn_en_mixed",
+    "mode": "feedback",
+    "transcript": "Hospital e medicine chhilo na and service was very slow.",
+    "model_response": {
+      "respondent_name": "Asha",
+      "facility_or_service": "PHC",
+      "facility_type": "PHC",
+      "date_of_service": "2026-04-10",
+      "overall_sentiment": "negative",
+      "sentiment_score": 35,
+      "feedback_points": [
+        {"topic": "medicine", "sentiment": "negative", "detail": "stock out", "importance": "high"}
+      ],
+      "complaints": ["Medicine unavailable"],
+      "compliments": [],
+      "suggestions": ["Improve waiting time"],
+      "service_gaps": ["Medicine stock out"],
+      "urgency": "high",
+      "requires_escalation": true,
+      "escalation_reason": "Essential medicines unavailable",
+      "languages_detected": ["bn", "en"],
+      "summary": "Medicines were unavailable and service was slow.",
+      "impact_stories": ["Patient returned without medicines"],
+      "impact_score": 62
+    },
+    "expected": {
+      "overall_sentiment": "negative",
+      "urgency": "high",
+      "impact_score": 62
+    },
+    "expected_confidence": "high"
+  },
+  {
+    "id": "prescription_hi_bn_en_mixed",
+    "mode": "prescription",
+    "transcript": "Patient ka naam Rahim. বয়স 45. Fever and body ache. Dolo 650 din me do baar paanch din.",
+    "model_response": {
+      "patient_name": "Rahim",
+      "patient_age": "৪৫",
+      "patient_gender": "male",
+      "vital_signs": {"bp": "120 over 80", "pulse": null, "temperature": null, "spo2": null, "weight": null, "height": null, "blood_sugar": null},
+      "chief_complaints": ["Fever", "Body ache"],
+      "history_of_present_illness": "Fever since yesterday",
+      "past_medical_history": null,
+      "family_history": null,
+      "allergy_history": null,
+      "examination_findings": [],
+      "diagnosis": "Viral fever",
+      "differential_diagnosis": [],
+      "medications": [
+        {"name": "Dolo 650 (Paracetamol 650mg)", "dosage": "650 mg", "frequency": "Twice daily (BD)", "duration": "5 days", "route": "oral", "instructions": "After food", "confidence": "high"}
+      ],
+      "investigations_ordered": [],
+      "advice": ["Rest", "Hydration"],
+      "follow_up": "Review after 3 days",
+      "referral": null,
+      "red_flags": [],
+      "urgency": "soon",
+      "languages_detected": ["hi", "bn", "en"],
+      "summary": "Viral fever with myalgia.",
+      "disclaimer": "DRAFT — must be reviewed and signed by a licensed physician before use",
+      "historical_comparison": null
+    },
+    "expected": {
+      "patient_age": "45",
+      "urgency": "soon",
+      "medication_name": "Dolo 650 (Paracetamol 650mg)"
+    },
+    "expected_confidence": "high"
+  }
+]

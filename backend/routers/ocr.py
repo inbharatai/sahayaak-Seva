@@ -7,7 +7,7 @@ from fastapi.responses import FileResponse
 from utils.audit import log_action
 from utils.ai import analyze_image_with_vision, _sanitize_external, get_client, VISION_SYSTEM, _with_retry
 from database import get_db
-from models import DocumentResponse
+from models import DocumentAnalysisUpdate, DocumentResponse
 
 router = APIRouter(prefix="/api/ocr", tags=["OCR"])
 UPLOAD_DIR = os.environ.get(
@@ -89,7 +89,35 @@ def _auto_detect_category(analysis: dict) -> str:
 
 def build_document_response(row: dict):
     payload = dict(row)
+    analysis = None
+    review_reasons: list[str] = []
+    if payload.get("ai_analysis"):
+        try:
+            analysis = json.loads(payload["ai_analysis"])
+        except (TypeError, ValueError, json.JSONDecodeError):
+            review_reasons.append("invalid_ai_analysis_json")
+
+    if isinstance(analysis, dict):
+        review_meta = analysis.get("_review") if isinstance(analysis.get("_review"), dict) else {}
+        if review_meta.get("status") == "reviewed":
+            review_reasons = []
+        else:
+            confidence = str(analysis.get("confidence") or "").strip().lower()
+            if confidence and confidence != "high":
+                review_reasons.append("low_ai_confidence")
+            if analysis.get("flags"):
+                review_reasons.append("document_flags_present")
+            readable = analysis.get("readable_text") or analysis.get("raw_text")
+            if not readable:
+                review_reasons.append("missing_readable_text")
+            if payload.get("category") == "general":
+                review_reasons.append("generic_category")
+    elif not payload.get("extracted_text"):
+        review_reasons.append("missing_extracted_text")
+
     payload["download_url"] = f"/api/ocr/documents/{payload['id']}/download"
+    payload["requires_review"] = len(review_reasons) > 0
+    payload["review_reasons"] = review_reasons
     payload.pop("stored_path", None)
     return payload
 
@@ -422,6 +450,33 @@ def reanalyze_document(doc_id: int):
         updated_row = conn.execute("SELECT * FROM documents WHERE id = ?", (doc_id,)).fetchone()
 
     log_action("reanalyze_document", "document", entity_id=doc_id)
+    return build_document_response(dict(updated_row))
+
+
+@router.put("/documents/{doc_id}/analysis", response_model=DocumentResponse)
+def update_document_analysis(doc_id: int, update: DocumentAnalysisUpdate):
+    with get_db() as conn:
+        row = conn.execute("SELECT * FROM documents WHERE id = ?", (doc_id,)).fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="Document not found")
+
+        analysis = dict(update.analysis)
+        analysis["_review"] = {
+            "status": "reviewed" if update.reviewed else "pending",
+            "edited_fields": update.edited_fields,
+        }
+        ai_analysis_json = json.dumps(analysis, ensure_ascii=False)
+        extracted_text = row["extracted_text"]
+        if isinstance(analysis.get("readable_text"), str) and analysis["readable_text"].strip():
+            extracted_text = _sanitize_external(analysis["readable_text"], max_chars=8000)
+
+        conn.execute(
+            "UPDATE documents SET ai_analysis = ?, extracted_text = ? WHERE id = ?",
+            (ai_analysis_json, extracted_text, doc_id),
+        )
+        updated_row = conn.execute("SELECT * FROM documents WHERE id = ?", (doc_id,)).fetchone()
+
+    log_action("update_document_analysis", "document", entity_id=doc_id, details=",".join(update.edited_fields) or "reviewed")
     return build_document_response(dict(updated_row))
 
 

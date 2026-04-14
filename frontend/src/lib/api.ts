@@ -5,6 +5,7 @@ import type {
   Task, EmailItem, EmailSummary, PendingAlert,
   TranscribeLongResult, ExtractResult, ExtractionMode,
   Patient, PatientFormData, PatientStats, PatientAlert, Prescription,
+  AudioCaptureDiagnostics,
 } from './types';
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8005';
@@ -93,6 +94,11 @@ export const scannerAPI = {
   scan: (file: File, category?: string) => uploadFile<Document>('/api/ocr/scan', file, { category: category || 'general' }),
   listDocuments: () => request<Document[]>('/api/ocr/documents'),
   getDocument: (id: number) => request<Document>(`/api/ocr/documents/${id}`),
+  updateDocumentAnalysis: (id: number, analysis: Record<string, unknown>, reviewed = true, edited_fields: string[] = []) =>
+    request<Document>(`/api/ocr/documents/${id}/analysis`, {
+      method: 'PUT',
+      body: JSON.stringify({ analysis, reviewed, edited_fields }),
+    }),
   downloadDocument: async (id: number) => {
     const res = await fetch(`${API_BASE}/api/ocr/documents/${id}/download`, {
       headers: API_KEY ? { 'x-api-key': API_KEY } : undefined,
@@ -152,19 +158,35 @@ export const notesAPI = {
 
 // Voice
 export const voiceAPI = {
-  transcribe: (file: File, opts: { language?: string; translate_to_english?: boolean; context?: string } = {}) => {
+  transcribe: (file: File, opts: { language?: string; translate_to_english?: boolean; context?: string; audio_metadata?: AudioCaptureDiagnostics } = {}) => {
     const fields: Record<string, string> = {};
     if (opts.language) fields.language = opts.language;
     if (opts.translate_to_english !== undefined) fields.translate_to_english = String(opts.translate_to_english);
     if (opts.context) fields.context = opts.context;
-    return uploadFile<{ text: string; engine: string; detected_language?: string; translated_to_english?: boolean }>('/api/voice/transcribe', file, fields);
+    if (opts.audio_metadata) fields.audio_metadata = JSON.stringify(opts.audio_metadata);
+    return uploadFile<{
+      text: string;
+      raw_text?: string;
+      normalized_text?: string;
+      engine: string;
+      detected_language?: string;
+      requested_language?: string;
+      translated_to_english?: boolean;
+      translation_applied?: boolean;
+      warnings?: string[];
+      requires_review?: boolean;
+      audio_diagnostics?: AudioCaptureDiagnostics;
+      trace_id?: string;
+      error?: string;
+    }>('/api/voice/transcribe', file, fields);
   },
-  ask: (file: File, opts: { language?: string } = {}) => {
+  ask: (file: File, opts: { language?: string; audio_metadata?: AudioCaptureDiagnostics } = {}) => {
     const fields: Record<string, string> = {};
     if (opts.language) fields.language = opts.language;
-    return uploadFile<{ question?: string; answer: string }>('/api/voice/ask', file, fields);
+    if (opts.audio_metadata) fields.audio_metadata = JSON.stringify(opts.audio_metadata);
+    return uploadFile<{ question?: string; answer: string; warnings?: string[]; audio_diagnostics?: AudioCaptureDiagnostics; trace_id?: string }>('/api/voice/ask', file, fields);
   },
-  conversation: (file: File, opts: { child_id?: number; mother_id?: number; worker_name?: string; target_language?: string; language?: string; translate_to_english?: boolean } = {}) => {
+  conversation: (file: File, opts: { child_id?: number; mother_id?: number; worker_name?: string; target_language?: string; language?: string; translate_to_english?: boolean; audio_metadata?: AudioCaptureDiagnostics } = {}) => {
     const fields: Record<string, string> = {};
     if (opts.child_id) fields.child_id = String(opts.child_id);
     if (opts.mother_id) fields.mother_id = String(opts.mother_id);
@@ -172,9 +194,10 @@ export const voiceAPI = {
     if (opts.target_language) fields.target_language = opts.target_language;
     if (opts.language) fields.language = opts.language;
     if (opts.translate_to_english !== undefined) fields.translate_to_english = String(opts.translate_to_english);
+    if (opts.audio_metadata) fields.audio_metadata = JSON.stringify(opts.audio_metadata);
     return uploadFile<import('./types').ConversationResult>('/api/voice/conversation', file, fields);
   },
-  transcribeLong: (file: File, opts: { language?: string; translate_to_english?: boolean; with_diarization?: boolean; num_speakers?: number; mode?: string; context?: string } = {}) => {
+  transcribeLong: (file: File, opts: { language?: string; translate_to_english?: boolean; with_diarization?: boolean; num_speakers?: number; mode?: string; context?: string; audio_metadata?: AudioCaptureDiagnostics } = {}) => {
     const fields: Record<string, string> = {};
     if (opts.language) fields.language = opts.language;
     if (opts.translate_to_english !== undefined) fields.translate_to_english = String(opts.translate_to_english);
@@ -182,6 +205,7 @@ export const voiceAPI = {
     if (opts.num_speakers) fields.num_speakers = String(opts.num_speakers);
     if (opts.mode) fields.mode = opts.mode;
     if (opts.context) fields.context = opts.context;
+    if (opts.audio_metadata) fields.audio_metadata = JSON.stringify(opts.audio_metadata);
     return uploadFile<TranscribeLongResult>('/api/voice/transcribe-long', file, fields);
   },
   extract: (transcript: string, mode: ExtractionMode, context?: string) =>

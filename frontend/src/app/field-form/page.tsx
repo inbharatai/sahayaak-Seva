@@ -10,6 +10,7 @@ import { getWorkerProfile } from '@/lib/settings';
 import { isOnline, addToOfflineQueue } from '@/lib/offline';
 import { exportTextToPdf } from '@/lib/pdf';
 import { shareToWhatsApp } from '@/lib/share';
+import { buildRecordedAudioDiagnostics, buildUploadedAudioDiagnostics, captureTrackSettings, getAudioCaptureConstraints, type AudioCaptureDiagnostics, type AudioTrackSettingsSnapshot } from '@/lib/audioDiagnostics';
 
 // ---------- Constants ----------
 
@@ -119,6 +120,8 @@ export default function FieldFormPage() {
   const fileRef = useRef<HTMLInputElement>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
+  const trackSettingsRef = useRef<AudioTrackSettingsSnapshot | undefined>(undefined);
+  const [audioDiagnostics, setAudioDiagnostics] = useState<AudioCaptureDiagnostics | null>(null);
 
   const [form, setForm] = useState<FormData>(emptyForm);
   const [transcript, setTranscript] = useState('');
@@ -161,7 +164,8 @@ export default function FieldFormPage() {
 
   async function startRecording() {
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: getAudioCaptureConstraints() });
+      trackSettingsRef.current = captureTrackSettings(stream);
       const mimeType = getBestMimeType();
       const mr = new MediaRecorder(stream, mimeType ? { mimeType } : {});
       chunksRef.current = [];
@@ -190,7 +194,18 @@ export default function FieldFormPage() {
         const blob = new Blob(chunksRef.current, { type: recordedMimeType });
         const ext = getAudioExtension(recordedMimeType);
         const file = new File([blob], `recording-${Date.now()}.${ext}`, { type: recordedMimeType });
-        processAudio(file);
+        void buildRecordedAudioDiagnostics({
+          blob,
+          mimeType: recordedMimeType,
+          durationSeconds: recordingTime,
+          trackSettings: trackSettingsRef.current,
+        }).then((metadata) => {
+          setAudioDiagnostics(metadata);
+          void processAudio(file, metadata);
+        }).catch(() => {
+          setAudioDiagnostics(null);
+          void processAudio(file);
+        });
         resolve();
       };
       mr.stop();
@@ -202,13 +217,18 @@ export default function FieldFormPage() {
   function handleFileUpload(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
-    processAudio(file);
+    buildUploadedAudioDiagnostics(file).then(setAudioDiagnostics).catch(() => setAudioDiagnostics(null));
+    void processAudio(file);
   }
 
   const applyExtractedTranscript = useCallback(async (text: string) => {
     setExtracting(true);
     try {
       const extractResult = await voiceAPI.extract(text, 'patient_form');
+      if (extractResult.requires_review || (extractResult.validation_issues?.length ?? 0) > 0) {
+        setError((extractResult.validation_issues || []).join('; '));
+        return;
+      }
       const data = extractResult.extracted_data || {};
 
       setForm((f) => {
@@ -269,7 +289,7 @@ export default function FieldFormPage() {
 
   // ---- Transcribe + Extract Pipeline ----
 
-  async function processAudio(file: File) {
+  async function processAudio(file: File, metadataOverride?: AudioCaptureDiagnostics) {
     setError('');
     setTranscribing(true);
 
@@ -279,6 +299,7 @@ export default function FieldFormPage() {
       const transcribeResult = await voiceAPI.transcribe(file, {
         translate_to_english: true,
         context: 'patient_form',
+        audio_metadata: metadataOverride || audioDiagnostics || await buildUploadedAudioDiagnostics(file),
       });
       const text = transcribeResult.text || '';
       if (!text.trim()) {
@@ -287,6 +308,11 @@ export default function FieldFormPage() {
         return;
       }
       setTranscript(text);
+      if (transcribeResult.requires_review || (transcribeResult.warnings?.length ?? 0) > 0) {
+        setError((transcribeResult.warnings || []).join('; '));
+        setTranscribing(false);
+        return;
+      }
       setTranscribing(false);
       await applyExtractedTranscript(text);
     } catch (e: unknown) {

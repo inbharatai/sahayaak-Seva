@@ -35,10 +35,11 @@ function AIAnalysisPanel({
 }: {
   analysis: AIAnalysisValue | null;
   t: (key: string) => string;
-  onFieldsEdited?: (editedFields: Record<string, string>) => void;
+  onFieldsEdited?: (editedFields: Record<string, string>) => Promise<void> | void;
 }) {
   const [edits, setEdits] = useState<Record<string, string>>({});
   const [editing, setEditing] = useState(false);
+  const [saving, setSaving] = useState(false);
 
   if (!analysis) return null;
 
@@ -87,9 +88,15 @@ function AIAnalysisPanel({
 
   const hasEdits = Object.keys(edits).length > 0;
 
-  const handleSaveEdits = () => {
-    setEditing(false);
-    onFieldsEdited?.(edits);
+  const handleSaveEdits = async () => {
+    setSaving(true);
+    try {
+      await onFieldsEdited?.(edits);
+      setEditing(false);
+      setEdits({});
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -163,9 +170,10 @@ function AIAnalysisPanel({
         <div className="flex items-center gap-2">
           <button
             onClick={handleSaveEdits}
+            disabled={saving}
             className="px-4 py-2 bg-seva-600 text-white rounded-lg text-sm font-medium hover:bg-seva-700"
           >
-            {t('scanner.save_corrections')}
+            {saving ? t('common.saving') : t('scanner.save_corrections')}
           </button>
           <button
             onClick={() => { setEdits({}); setEditing(false); }}
@@ -469,6 +477,11 @@ export default function ScannerPage() {
             <button onClick={() => openDocument(null)} className="text-gray-400 hover:text-gray-600 text-sm">✕ {t('scanner.close')}</button>
           </div>
           <div className="text-sm text-gray-500">{t('scanner.file')}: {selectedDoc.filename} | {t('common.category')}: {selectedDoc.category}</div>
+          {selectedDoc.requires_review && (
+            <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
+              {(selectedDoc.review_reasons || []).join(', ')}
+            </div>
+          )}
           <div className="flex flex-wrap gap-2">
             <button
               onClick={() => exportDocumentPdf(selectedDoc)}
@@ -506,8 +519,16 @@ export default function ScannerPage() {
             <AIAnalysisPanel
               analysis={aiAnalysis}
               t={t}
-              onFieldsEdited={(editedFields) => {
-                console.log('Edited fields:', editedFields);
+              onFieldsEdited={async (editedFields) => {
+                if (!selectedDoc || !aiAnalysis || typeof aiAnalysis === 'string' || Array.isArray(aiAnalysis)) return;
+                const merged = { ...(aiAnalysis as Record<string, AIAnalysisValue>) };
+                for (const [key, value] of Object.entries(editedFields)) {
+                  merged[key] = value;
+                }
+                const updated = await scannerAPI.updateDocumentAnalysis(selectedDoc.id, merged as Record<string, unknown>, true, Object.keys(editedFields));
+                openDocument(updated);
+                setDocuments((current) => current.map((doc) => (doc.id === updated.id ? updated : doc)));
+                setToast({ type: 'success', message: t('scanner.save_corrections') });
               }}
             />
           ) : (

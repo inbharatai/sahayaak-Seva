@@ -2,6 +2,7 @@
 
 import { useState, useRef, useEffect } from 'react';
 import { voiceAPI, reportsAPI, scannerAPI, patientsAPI } from '@/lib/api';
+import { buildUploadedAudioDiagnostics } from '@/lib/audioDiagnostics';
 import { useTranslation } from '@/lib/i18n';
 import { exportPrescriptionPdf } from '@/lib/pdf';
 import { getDoctorProfile } from '@/lib/settings';
@@ -73,6 +74,7 @@ export default function PrescriptionPage() {
     setTranscribing(true);
     setError('');
     try {
+      const audioMetadata = file ? await buildUploadedAudioDiagnostics(audioFile) : recorder.audioDiagnostics || undefined;
       const transcriptionContext = [context, historyOcrText && `--- HISTORICAL REPORTS ---\n${historyOcrText}`]
         .filter(Boolean)
         .join('\n\n');
@@ -83,6 +85,7 @@ export default function PrescriptionPage() {
         with_diarization: true,
         num_speakers: 2,
         context: transcriptionContext || undefined,
+        audio_metadata: audioMetadata,
       });
       setTranscript(res.transcript);
       recorder.clearRecording();
@@ -118,6 +121,11 @@ export default function PrescriptionPage() {
     try {
       const fullContext = [context, historyOcrText && `--- HISTORICAL REPORTS ---\n${historyOcrText}`].filter(Boolean).join('\n\n');
       const res = await voiceAPI.extract(transcript, 'prescription', fullContext || undefined);
+      if (res.requires_review && (res.validation_issues?.length ?? 0) > 0) {
+        setError(res.validation_issues?.join('; ') || '');
+        setDraft(null);
+        return;
+      }
       setDraft(res.extracted_data as unknown as PrescriptionDraft);
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : t('errors.extraction_failed'));
