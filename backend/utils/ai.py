@@ -1080,20 +1080,33 @@ _EXTRACT_PROMPTS = {
         '  - If mentions RHCF/আরএইচসিএফ/आरएचसीएफ → "RHCF"\n'
         '  - If mentions other treatment/অন্য চিকিৎসা/अन्य इलाज/दूसरा इलाज → "Others"\n'
         '  - If no treatment/চিকিৎসা নেই/इलाज नहीं → "No"\n\n'
-        "Aware_of_RHCF:\n"
-        '  - Yes/হ্যাঁ/জানে/हाँ/जानते हैं/पता है → "Y"\n'
-        '  - No/না/জানে না/नहीं/नहीं जानते/पता नहीं → "N"\n\n'
+        "Aware_of_RHCF (knowledge / awareness of the RHCF programme):\n"
+        '  - Affirmative → "Y": English "yes/aware/knows"; Bengali "হ্যাঁ/জানে/জানেন"; Hindi "हाँ/जानते हैं/पता है";\n'
+        '    Romanized Banglish/Hinglish "haan/ha/jaane/janen/janta/pata hai"\n'
+        '  - Negative → "N" (CRITICAL — any phrasing that contains a negation word about awareness is "N"):\n'
+        '    English: "no/not aware/does not know/doesn\'t know about RHCF"\n'
+        '    Bengali: "না/জানে না/জানেন না/জানেনা/জানে নি/জানা নেই/RHCF সম্পর্কে জানেন না/RHCF-এর কথা জানেন না"\n'
+        '    Hindi: "नहीं/नहीं जानते/पता नहीं/नहीं पता/नहीं जानता/RHCF के बारे में पता नहीं"\n'
+        '    Romanized: "pata nahi/pata nahin/nahi pata/nahi janta/janta nahi/nahi jaanti/janen na/janena/RHCF ke baare mein pata nahi/RHCF er kotha janen na"\n'
+        '  - If the transcript explicitly says the patient is NOT aware / does NOT know about RHCF in ANY phrasing → return "N", never null.\n\n'
         "Eye_Test:\n"
-        '  - Done/Yes/হ্যাঁ/করা হয়েছে/हाँ/किया गया/हो गया → "Y"\n'
-        '  - Not done/No/না/করা হয়নি/नहीं/नहीं किया/नहीं हुआ → "N"\n\n'
-        "Numbers:\n"
-        '  - Convert Bengali numerals ০১২৩৪৫৬৭৮৯ to 0123456789\n'
-        '  - Convert Hindi/Devanagari numerals ०१२३४५६७८९ to 0123456789\n'
-        '  - Parse spoken numbers in Bengali (e.g., "তিরিশ" → 30) or Hindi (e.g., "तीस" → 30, "एक सौ बीस" → 120)\n'
-        '  - Age must be a whole number\n'
-        '  - Mobile number must be 10 digits (Indian)\n'
-        '  - BP_Reading format: "systolic/diastolic" (e.g., "120/80")\n'
-        '  - Sugar_Test: numeric value in mg/dL\n\n'
+        '  - Done → "Y": English "done/yes/checked"; Bengali "হ্যাঁ/করা হয়েছে/হয়েছে"; Hindi "हाँ/किया गया/हो गया"\n'
+        '  - Not done → "N": English "not done/no/never"; Bengali "না/করা হয়নি/হয়নি/নেই/চোখের পরীক্ষা হয়নি"; '
+        'Hindi "नहीं/नहीं किया/नहीं हुआ"; Romanized "nahi hua/nahi kiya/hoyni/nei/na"\n\n'
+        "Numbers (Bengali / Hindi / Romanized):\n"
+        '  - Convert Bengali numerals ০১২৩৪৫৬৭৮৯ and Devanagari numerals ०१२३४५६७८९ to ASCII 0-9.\n'
+        '  - Parse spoken numbers in any script or romanized form.\n'
+        '  - Tens: "তিরিশ/तीस/tirish/tis" → 30, "পঁয়ত্রিশ/pachtrish" → 35, "চল্লিশ/चालीस/challish/chaalis" → 40, '
+        '"বয়ান্ন/bayanna" → 52, "ষাট/साठ/shat/saath" → 60, "সত্তর/सत्तर/sottor/sattar" → 70, "আশি/अस्सी/ashi/assi" → 80, '
+        '"নব্বই/नब्बे/nobboi/nabbe" → 90.\n'
+        '  - Hundreds with compound: "একশো/एक सौ/eksho/ek sau" → 100, "একশো দশ/ek sau dus/eksho dosh" → 110, '
+        '"একশো বিশ/ek sau bis/eksho bish" → 120, "একশো ত্রিশ/ek sau tees/eksho trish" → 130, '
+        '"এক সৌ পঞ্চাশ/ek sau pachas" → 150, "দুশো/दो सौ/dusho/do sau" → 200.\n'
+        '  - "eksho dosh" is ALWAYS 110 (eksho=100 + dosh=10). Do NOT interpret it as 200 or any other value.\n'
+        '  - Age must be a whole number.\n'
+        '  - Mobile number must be 10 digits (Indian).\n'
+        '  - BP_Reading format: "systolic/diastolic" (e.g., "120/80").\n'
+        '  - Sugar_Test: numeric value in mg/dL.\n\n'
         "Date:\n"
         '  - Proposed_Visit_Date must be YYYY-MM-DD format\n'
         '  - Parse relative dates ("next Monday", "আগামী সোমবার", "अगले सोमवार") relative to today\n\n'
@@ -1112,11 +1125,28 @@ _EXTRACT_PROMPTS = {
         '  - rha_name: the health worker doing the recording — the SPEAKER\'s name. '
         'If they say "my name is ...", "I am ...", "this is ... speaking", that is rha_name, NOT the patient.\n'
         '  - rha_email: the SPEAKER\'s own email address. Reconstruct from spoken form ("at" → @, "dot" → .). Lowercase only.\n'
-        '  - branch_name: the RHA worker\'s clinic or branch (e.g., "I work at Kalabari branch"). Transliterate to Roman script.\n'
+        '  - branch_name: the RHA worker\'s clinic or branch. ALWAYS introduced with one of these markers:\n'
+        '      Bengali: "শাখা/শাখায়" (e.g., "সুন্দরবন শাখায় কাজ করি" → branch="Sundarban")\n'
+        '      Hindi: "शाखा/शाखा से" (e.g., "गोपालपुर शाखा से" → branch="Gopalpur")\n'
+        '      English/Hinglish: "branch", "I work at X branch", "from X branch"\n'
+        '  - village_name: the village being VISITED. ALWAYS introduced with one of these markers:\n'
+        '      Bengali: "গ্রাম/গ্রামের" (e.g., "রামনগর গ্রামের বারো নম্বর বাড়িতে" → village="Ramnagar")\n'
+        '      Hindi: "गांव/गांव का/गाँव" (e.g., "बेलपुर है" after "गाँव का नाम" → village="Belpur")\n'
+        '      English: "village", "in X village"\n'
+        '  - IMPORTANT: branch_name and village_name are DIFFERENT locations. Never put the branch name into '
+        'village_name or vice versa. When in doubt, re-read the sentence for "শাখা/शाखा/branch" vs "গ্রাম/गांव/village" markers.\n'
         '  - patient_name / patient_*: the PATIENT being visited — never the speaker. '
-        'Patient is usually introduced as "patient is ...", "today I visited ...", "she is ...". Transliterate name to Roman script.\n'
-        '  - village_name / household_number: Transliterate village names phonetically; household numbers as ASCII digits only.\n'
+        'Patient is usually introduced as "patient is ...", "today I visited ...", "she is ...".\n'
+        '  - household_number: ASCII digits only (e.g., "চৌদ্দ"/"chaudah"/"१४" → "14").\n'
         '  - patient_illness: Translate to plain English medical description (e.g., "fever, cough, chest pain").\n\n'
+        "Transliteration quality requirements (for all name / place fields):\n"
+        "  - Preserve every vowel exactly as in the source script. Do not substitute vowels.\n"
+        '    Examples: "কমলা" → "Kamala" (NOT "Kumala"); "সুনীতা" → "Sunita" (NOT "Suneeta" or "Sonita");\n'
+        '    "রামলাল" → "Ramlal" (NOT "Rumlal"); "নূর জাহান" → "Noor Jahan" (NOT "Nur Jehan");\n'
+        '    "रामलाल" → "Ramlal"; "फ़ातिमा" → "Fatima"; "সুরেশ" → "Suresh".\n'
+        '  - Map Bengali "অ/আ" → "a", "ই/ঈ" → "i", "উ/ঊ" → "u", "এ" → "e", "ও" → "o".\n'
+        '  - Map Devanagari "अ/आ" → "a", "इ/ई" → "i", "उ/ऊ" → "u", "ए" → "e", "ओ" → "o".\n'
+        "  - Use the conventional English spelling when one exists (Kolkata, Mumbai, Howrah, Malda, Sealdah, Barasat).\n\n"
         "Return JSON with EXACTLY these 17 keys and no others:\n"
         "{\n"
         '  "rha_name": "speaker\'s name, string or null",\n'
@@ -1224,40 +1254,82 @@ _PATIENT_FORM_ENUM_MAPPINGS = {
         "y": "Y",
         "yes": "Y",
         "true": "Y",
+        "aware": "Y",
+        "knows": "Y",
         "haan": "Y",
         "ha": "Y",
         "ji": "Y",
+        "janta": "Y",
+        "jaanta": "Y",
+        "pata hai": "Y",
         "হ্যাঁ": "Y",
         "জি": "Y",
         "জানে": "Y",
+        "জানেন": "Y",
         "हाँ": "Y",
+        "जानता है": "Y",
+        "जानते हैं": "Y",
         "पता है": "Y",
         "n": "N",
         "no": "N",
         "false": "N",
+        "not aware": "N",
+        "doesn't know": "N",
+        "does not know": "N",
         "nahi": "N",
+        "nahin": "N",
+        "nahi janta": "N",
+        "nahin janta": "N",
+        "janta nahi": "N",
+        "nahi jaanti": "N",
+        "pata nahi": "N",
+        "pata nahin": "N",
+        "nahi pata": "N",
+        "janen na": "N",
+        "janena": "N",
         "না": "N",
         "জানে না": "N",
+        "জানেন না": "N",
+        "জানেনা": "N",
+        "জানা নেই": "N",
         "नहीं": "N",
+        "नहीं जानते": "N",
+        "नहीं जानता": "N",
         "पता नहीं": "N",
+        "नहीं पता": "N",
     },
     "eye_test": {
         "y": "Y",
         "yes": "Y",
         "done": "Y",
         "done yes": "Y",
+        "hua": "Y",
+        "ho gaya": "Y",
+        "kiya gaya": "Y",
         "হ্যাঁ": "Y",
+        "হয়েছে": "Y",
         "করা হয়েছে": "Y",
         "हाँ": "Y",
         "किया गया": "Y",
         "n": "N",
         "no": "N",
         "not done": "N",
+        "nahi hua": "N",
+        "nahi kiya": "N",
+        "hoyni": "N",
+        "hoy ni": "N",
+        "kora hoyni": "N",
+        "na kora": "N",
+        "nei": "N",
         "না": "N",
         "হয়নি": "N",
+        "হয় নি": "N",
+        "করা হয়নি": "N",
+        "চোখের পরীক্ষা হয়নি": "N",
         "নেই": "N",
         "नहीं": "N",
         "नहीं किया": "N",
+        "नहीं हुआ": "N",
     },
 }
 
