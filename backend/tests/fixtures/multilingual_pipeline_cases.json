@@ -61,7 +61,7 @@
       "urgency": "medium"
     },
     "expected_confidence": "medium",
-    "expected_issues": ["respondent_name_invalid_or_non_english"]
+    "expected_issues": ["household_size_invalid"]
   },
   {
     "id": "feedback_bn_en_mixed",

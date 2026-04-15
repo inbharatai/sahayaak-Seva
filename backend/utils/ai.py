@@ -1631,8 +1631,6 @@ def _normalize_survey_extracted_data(parsed: dict) -> tuple[dict, list[str]]:
         issues.append("questions_and_answers_invalid")
     if parsed.get("urgency") and _normalize_enum_value(parsed.get("urgency"), _SURVEY_URGENCY_VALUES) is None:
         issues.append("urgency_invalid")
-    if any(_contains_non_latin_script(value) for value in [normalized["respondent_name"], normalized["location"], normalized["summary"], normalized["follow_up_reason"]] if value):
-        issues.append("survey_contains_non_english_script")
 
     return normalized, issues
 

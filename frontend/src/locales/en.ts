@@ -943,6 +943,13 @@ const en = {
     label_date: "Date",
     label_gps: "GPS",
     label_next_visit: "Next Visit",
+    autofill_guide_title: "How to get accurate voice auto-fill",
+    autofill_step_1: "Speak one field at a time, for example: patient name, village, age, mobile number.",
+    autofill_step_2: "Pause briefly between numbers like phone, BP, sugar, and date.",
+    autofill_step_3: "Record in a quiet place and speak clearly at normal speed.",
+    autofill_step_4: "Keep microphone about 15-20 cm from your mouth.",
+    autofill_step_5: "Record for at least 6-8 seconds for better accuracy.",
+    autofill_step_6: "Always review highlighted fields before saving.",
   },
   audit: {
     subtitle: "Complete activity trail — every create, update, and delete action.",

@@ -536,7 +536,7 @@ def test_transcribe_with_whisper_transcribes_before_translation(monkeypatch):
     assert detected == "bn"
 
 
-def test_normalize_survey_extracted_data_flags_non_english_and_bad_household_size():
+def test_normalize_survey_extracted_data_flags_bad_household_size_without_script_penalty():
     from utils.ai import _normalize_survey_extracted_data
 
     parsed, issues = _normalize_survey_extracted_data(
@@ -556,7 +556,7 @@ def test_normalize_survey_extracted_data_flags_non_english_and_bad_household_siz
     assert parsed["respondent_gender"] == "Female"
     assert parsed["household_size"] is None
     assert "household_size_invalid" in issues
-    assert "survey_contains_non_english_script" in issues
+    assert "survey_contains_non_english_script" not in issues
 
 
 def test_normalize_feedback_extracted_data_clamps_schema_and_scores():
@@ -606,3 +606,323 @@ def test_normalize_prescription_extracted_data_flags_missing_medicine_name():
     assert len(parsed["medications"]) == 1
     assert parsed["medications"][0]["name"] == "Paracetamol"
     assert "medication_0_name_missing" in issues
+
+
+# ── _parse_audio_metadata unit tests ─────────────────────────────────────────
+
+
+def test_parse_audio_metadata_empty_string():
+    """No metadata → no warnings."""
+    from routers.voice import _parse_audio_metadata
+
+    result = _parse_audio_metadata("")
+    assert result["warnings"] == []
+
+
+def test_parse_audio_metadata_none():
+    """None metadata → no warnings."""
+    from routers.voice import _parse_audio_metadata
+
+    result = _parse_audio_metadata(None)
+    assert result["warnings"] == []
+
+
+def test_parse_audio_metadata_invalid_json():
+    """Malformed JSON → audio_metadata_invalid warning."""
+    from routers.voice import _parse_audio_metadata
+
+    result = _parse_audio_metadata("{not valid json")
+    assert result["warnings"] == ["audio_metadata_invalid"]
+
+
+def test_parse_audio_metadata_non_dict_json():
+    """Valid JSON that is not an object → audio_metadata_invalid."""
+    from routers.voice import _parse_audio_metadata
+
+    result = _parse_audio_metadata("[1, 2, 3]")
+    assert result["warnings"] == ["audio_metadata_invalid"]
+
+
+def test_parse_audio_metadata_ios_webm_capture():
+    """iOS device + audio/webm MIME → ios_webm_capture (advisory)."""
+    from routers.voice import _parse_audio_metadata
+
+    raw = json.dumps({"isIOS": True, "mimeType": "audio/webm;codecs=opus", "browser": "Safari"})
+    result = _parse_audio_metadata(raw)
+    assert "ios_webm_capture" in result["warnings"]
+    # must NOT include blocking warnings from this condition alone
+    assert "audio_too_short" not in result["warnings"]
+    assert "low_sample_rate" not in result["warnings"]
+
+
+def test_parse_audio_metadata_ios_mp4_no_warning():
+    """iOS + audio/mp4 → no ios_webm_capture (correct codec)."""
+    from routers.voice import _parse_audio_metadata
+
+    raw = json.dumps({"isIOS": True, "mimeType": "audio/mp4", "browser": "Safari"})
+    result = _parse_audio_metadata(raw)
+    assert "ios_webm_capture" not in result["warnings"]
+
+
+def test_parse_audio_metadata_android_mp4_capture():
+    """Android device + audio/mp4 MIME → android_mp4_capture (advisory)."""
+    from routers.voice import _parse_audio_metadata
+
+    raw = json.dumps({"isAndroid": True, "mimeType": "audio/mp4", "browser": "Chrome"})
+    result = _parse_audio_metadata(raw)
+    assert "android_mp4_capture" in result["warnings"]
+    assert "audio_too_short" not in result["warnings"]
+    assert "low_sample_rate" not in result["warnings"]
+
+
+def test_parse_audio_metadata_audio_too_short():
+    """durationSeconds < 2 → audio_too_short (blocking)."""
+    from routers.voice import _parse_audio_metadata
+
+    raw = json.dumps({"durationSeconds": 1, "browser": "Chrome"})
+    result = _parse_audio_metadata(raw)
+    assert "audio_too_short" in result["warnings"]
+
+
+def test_parse_audio_metadata_duration_exactly_two_no_warning():
+    """durationSeconds == 2 → no audio_too_short (boundary value)."""
+    from routers.voice import _parse_audio_metadata
+
+    raw = json.dumps({"durationSeconds": 2.0})
+    result = _parse_audio_metadata(raw)
+    assert "audio_too_short" not in result["warnings"]
+
+
+def test_parse_audio_metadata_low_sample_rate():
+    """trackSettings.sampleRate < 16000 → low_sample_rate (blocking)."""
+    from routers.voice import _parse_audio_metadata
+
+    raw = json.dumps({"trackSettings": {"sampleRate": 8000}})
+    result = _parse_audio_metadata(raw)
+    assert "low_sample_rate" in result["warnings"]
+
+
+def test_parse_audio_metadata_sample_rate_16000_no_warning():
+    """Exactly 16000 Hz → no low_sample_rate (boundary value)."""
+    from routers.voice import _parse_audio_metadata
+
+    raw = json.dumps({"trackSettings": {"sampleRate": 16000}})
+    result = _parse_audio_metadata(raw)
+    assert "low_sample_rate" not in result["warnings"]
+
+
+def test_parse_audio_metadata_stereo_input():
+    """channelCount > 1 → stereo_input (advisory)."""
+    from routers.voice import _parse_audio_metadata
+
+    raw = json.dumps({"trackSettings": {"channelCount": 2}})
+    result = _parse_audio_metadata(raw)
+    assert "stereo_input" in result["warnings"]
+
+
+def test_parse_audio_metadata_multi_warning_ios_short():
+    """iOS WebM + short duration → both ios_webm_capture and audio_too_short."""
+    from routers.voice import _parse_audio_metadata
+
+    raw = json.dumps({"isIOS": True, "mimeType": "audio/webm", "durationSeconds": 0.8})
+    result = _parse_audio_metadata(raw)
+    assert "ios_webm_capture" in result["warnings"]
+    assert "audio_too_short" in result["warnings"]
+
+
+# ── _merge_review_signals unit tests ─────────────────────────────────────────
+
+
+def test_merge_review_signals_ios_webm_capture_is_advisory():
+    """ios_webm_capture alone must NOT trigger requires_review."""
+    from routers.voice import _merge_review_signals
+
+    audio_diag = {"warnings": ["ios_webm_capture"]}
+    transcription = {"warnings": [], "requires_review": False}
+    warnings, requires_review = _merge_review_signals(transcription, audio_diag)
+    assert "ios_webm_capture" in warnings
+    assert requires_review is False
+
+
+def test_merge_review_signals_android_mp4_capture_is_advisory():
+    """android_mp4_capture alone must NOT trigger requires_review."""
+    from routers.voice import _merge_review_signals
+
+    audio_diag = {"warnings": ["android_mp4_capture"]}
+    transcription = {"warnings": [], "requires_review": False}
+    warnings, requires_review = _merge_review_signals(transcription, audio_diag)
+    assert "android_mp4_capture" in warnings
+    assert requires_review is False
+
+
+def test_merge_review_signals_stereo_input_is_advisory():
+    """stereo_input alone must NOT trigger requires_review."""
+    from routers.voice import _merge_review_signals
+
+    audio_diag = {"warnings": ["stereo_input"]}
+    transcription = {"warnings": [], "requires_review": False}
+    warnings, requires_review = _merge_review_signals(transcription, audio_diag)
+    assert "stereo_input" in warnings
+    assert requires_review is False
+
+
+def test_merge_review_signals_audio_too_short_is_blocking():
+    """audio_too_short must set requires_review=True."""
+    from routers.voice import _merge_review_signals
+
+    audio_diag = {"warnings": ["audio_too_short"]}
+    transcription = {"warnings": [], "requires_review": False}
+    warnings, requires_review = _merge_review_signals(transcription, audio_diag)
+    assert "audio_too_short" in warnings
+    assert requires_review is True
+
+
+def test_merge_review_signals_low_sample_rate_is_blocking():
+    """low_sample_rate must set requires_review=True."""
+    from routers.voice import _merge_review_signals
+
+    audio_diag = {"warnings": ["low_sample_rate"]}
+    transcription = {"warnings": [], "requires_review": False}
+    warnings, requires_review = _merge_review_signals(transcription, audio_diag)
+    assert "low_sample_rate" in warnings
+    assert requires_review is True
+
+
+def test_merge_review_signals_transcription_flag_propagates():
+    """transcription.requires_review=True propagates even with no audio warnings."""
+    from routers.voice import _merge_review_signals
+
+    audio_diag = {"warnings": []}
+    transcription = {"warnings": [], "requires_review": True}
+    warnings, requires_review = _merge_review_signals(transcription, audio_diag)
+    assert requires_review is True
+
+
+def test_merge_review_signals_ios_plus_blocking_is_blocking():
+    """ios_webm_capture + audio_too_short → requires_review=True, both warnings present."""
+    from routers.voice import _merge_review_signals
+
+    audio_diag = {"warnings": ["ios_webm_capture", "audio_too_short"]}
+    transcription = {"warnings": [], "requires_review": False}
+    warnings, requires_review = _merge_review_signals(transcription, audio_diag)
+    assert "ios_webm_capture" in warnings
+    assert "audio_too_short" in warnings
+    assert requires_review is True
+
+
+def test_merge_review_signals_deduplicates_warnings():
+    """Same warning in both transcription and audio_diag → deduplicated in result."""
+    from routers.voice import _merge_review_signals
+
+    audio_diag = {"warnings": ["audio_too_short"]}
+    transcription = {"warnings": ["audio_too_short"], "requires_review": True}
+    warnings, _ = _merge_review_signals(transcription, audio_diag)
+    assert warnings.count("audio_too_short") == 1
+
+
+# ── Endpoint-level iOS advisory flow tests ───────────────────────────────────
+
+
+def test_transcribe_ios_webm_metadata_passes_through_as_advisory(monkeypatch):
+    """iOS WebM metadata → transcription succeeds, ios_webm_capture in warnings, requires_review=False."""
+    monkeypatch.setattr(
+        voice,
+        "_transcribe_with_whisper",
+        lambda content, filename="audio.webm", language="unknown", translate_to_english=False, context="": (
+            "asha reported fever for two days",
+            "groq-whisper-large-v3",
+            "en",
+        ),
+    )
+
+    ios_meta = json.dumps({"isIOS": True, "mimeType": "audio/webm;codecs=opus", "browser": "Safari", "durationSeconds": 5})
+    res = client.post(
+        "/api/voice/transcribe",
+        headers=HEADERS,
+        files=_audio_upload(filename="sample.webm"),
+        data={"audio_metadata": ios_meta},
+    )
+
+    assert res.status_code == 200
+    body = res.json()
+    assert body["text"] == "asha reported fever for two days"
+    assert "ios_webm_capture" in body["warnings"]
+    assert body["requires_review"] is False
+    assert body["audio_diagnostics"]["isIOS"] is True
+
+
+def test_transcribe_ios_mp4_metadata_no_advisory_warning(monkeypatch):
+    """iOS + audio/mp4 MIME → no ios_webm_capture warning (recommended codec)."""
+    monkeypatch.setattr(
+        voice,
+        "_transcribe_with_whisper",
+        lambda content, filename="audio.mp4", language="unknown", translate_to_english=False, context="": (
+            "blood pressure was 130 over 80",
+            "groq-whisper-large-v3",
+            "en",
+        ),
+    )
+
+    ios_meta = json.dumps({"isIOS": True, "mimeType": "audio/mp4", "browser": "Safari", "durationSeconds": 6})
+    res = client.post(
+        "/api/voice/transcribe",
+        headers=HEADERS,
+        files=_audio_upload(filename="sample.mp4"),
+        data={"audio_metadata": ios_meta},
+    )
+
+    assert res.status_code == 200
+    body = res.json()
+    assert "ios_webm_capture" not in body["warnings"]
+    assert body["requires_review"] is False
+
+
+def test_transcribe_short_audio_metadata_sets_requires_review(monkeypatch):
+    """audio_too_short metadata → requires_review=True even when transcription succeeds."""
+    monkeypatch.setattr(
+        voice,
+        "_transcribe_with_whisper",
+        lambda content, filename="audio.webm", language="unknown", translate_to_english=False, context="": (
+            "hi",
+            "groq-whisper-large-v3",
+            "en",
+        ),
+    )
+
+    short_meta = json.dumps({"durationSeconds": 0.8, "browser": "Chrome"})
+    res = client.post(
+        "/api/voice/transcribe",
+        headers=HEADERS,
+        files=_audio_upload(),
+        data={"audio_metadata": short_meta},
+    )
+
+    assert res.status_code == 200
+    body = res.json()
+    assert "audio_too_short" in body["warnings"]
+    assert body["requires_review"] is True
+
+
+def test_transcribe_invalid_metadata_json_emits_warning(monkeypatch):
+    """Malformed audio_metadata JSON → audio_metadata_invalid in warnings, transcription still succeeds."""
+    monkeypatch.setattr(
+        voice,
+        "_transcribe_with_whisper",
+        lambda content, filename="audio.webm", language="unknown", translate_to_english=False, context="": (
+            "patient is stable",
+            "groq-whisper-large-v3",
+            "en",
+        ),
+    )
+
+    res = client.post(
+        "/api/voice/transcribe",
+        headers=HEADERS,
+        files=_audio_upload(),
+        data={"audio_metadata": "{corrupted json"},
+    )
+
+    assert res.status_code == 200
+    body = res.json()
+    assert "audio_metadata_invalid" in body["warnings"]
+    assert body["text"] == "patient is stable"

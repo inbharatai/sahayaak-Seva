@@ -4,13 +4,14 @@ import { useState, useRef, useEffect, useCallback } from 'react';
 import { voiceAPI, fieldSurveyAPI } from '@/lib/api';
 import { nowIST } from '@/lib/timezone';
 import { useTranslation } from '@/lib/i18n';
-import { getAudioExtension, getBestMimeType } from '@/hooks/useAudioRecorder';
+import { getAudioExtension, getBestMimeType, resolveRecordedMimeType } from '@/hooks/useAudioRecorder';
 import { useGeoLocation } from '@/hooks/useGeoLocation';
 import { getWorkerProfile } from '@/lib/settings';
 import { isOnline, addToOfflineQueue } from '@/lib/offline';
 import { exportTextToPdf } from '@/lib/pdf';
 import { shareToWhatsApp } from '@/lib/share';
 import { buildRecordedAudioDiagnostics, buildUploadedAudioDiagnostics, captureTrackSettings, getAudioCaptureConstraints, type AudioCaptureDiagnostics, type AudioTrackSettingsSnapshot } from '@/lib/audioDiagnostics';
+import { getSupportedTranscriptionLanguage } from '@/lib/transcription';
 
 // ---------- Constants ----------
 
@@ -29,6 +30,9 @@ const TREATMENT_OPTIONS = [
   { value: 'No', labelKey: 'field_form.treatment_no' },
 ] as const;
 const YN_OPTIONS = ['Y', 'N'] as const;
+const BLOCKING_AUDIO_WARNINGS = new Set(['audio_too_short', 'low_sample_rate', 'audio_metadata_invalid']);
+const MIN_AUDIO_BYTES = 1200;
+const MIN_AUDIO_SECONDS = 2;
 
 interface FormData {
   response_id: string;
@@ -119,6 +123,7 @@ export default function FieldFormPage() {
   const geo = useGeoLocation(true);
   const fileRef = useRef<HTMLInputElement>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const requestedMimeTypeRef = useRef('');
   const chunksRef = useRef<Blob[]>([]);
   const trackSettingsRef = useRef<AudioTrackSettingsSnapshot | undefined>(undefined);
   const [audioDiagnostics, setAudioDiagnostics] = useState<AudioCaptureDiagnostics | null>(null);
@@ -137,6 +142,7 @@ export default function FieldFormPage() {
   const [extracting, setExtracting] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [warning, setWarning] = useState('');
   const [saved, setSaved] = useState(false);
 
   // Pre-fill system fields on mount
@@ -164,9 +170,11 @@ export default function FieldFormPage() {
 
   async function startRecording() {
     try {
+      setWarning('');
       const stream = await navigator.mediaDevices.getUserMedia({ audio: getAudioCaptureConstraints() });
       trackSettingsRef.current = captureTrackSettings(stream);
       const mimeType = getBestMimeType();
+      requestedMimeTypeRef.current = mimeType;
       const mr = new MediaRecorder(stream, mimeType ? { mimeType } : {});
       chunksRef.current = [];
       mr.ondataavailable = (e) => { if (e.data.size > 0) chunksRef.current.push(e.data); };
@@ -190,7 +198,7 @@ export default function FieldFormPage() {
         mr.stream.getTracks().forEach((tk) => tk.stop());
         if (timerRef.current) clearInterval(timerRef.current);
         setRecording(false);
-        const recordedMimeType = mr.mimeType || 'audio/webm';
+        const recordedMimeType = resolveRecordedMimeType(mr.mimeType, requestedMimeTypeRef.current);
         const blob = new Blob(chunksRef.current, { type: recordedMimeType });
         const ext = getAudioExtension(recordedMimeType);
         const file = new File([blob], `recording-${Date.now()}.${ext}`, { type: recordedMimeType });
@@ -217,6 +225,7 @@ export default function FieldFormPage() {
   function handleFileUpload(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
+    setWarning('');
     buildUploadedAudioDiagnostics(file).then(setAudioDiagnostics).catch(() => setAudioDiagnostics(null));
     void processAudio(file);
   }
@@ -287,19 +296,43 @@ export default function FieldFormPage() {
     } catch { /* SSR or quota */ }
   }, [applyExtractedTranscript]);
 
+  const splitWarnings = useCallback((warnings: string[] = []) => {
+    const blocking = warnings.filter((warningCode) => BLOCKING_AUDIO_WARNINGS.has(warningCode));
+    const advisory = warnings.filter((warningCode) => !BLOCKING_AUDIO_WARNINGS.has(warningCode));
+    return { blocking, advisory };
+  }, []);
+
   // ---- Transcribe + Extract Pipeline ----
 
   async function processAudio(file: File, metadataOverride?: AudioCaptureDiagnostics) {
     setError('');
+    setWarning('');
     setTranscribing(true);
 
     try {
+      const diagnostics = metadataOverride || audioDiagnostics || await buildUploadedAudioDiagnostics(file);
+      if (file.size < MIN_AUDIO_BYTES) {
+        setError(t('field_form.empty_transcript'));
+        setTranscribing(false);
+        return;
+      }
+      if (
+        diagnostics.captureSource === 'recorder' &&
+        typeof diagnostics.durationSeconds === 'number' &&
+        diagnostics.durationSeconds < MIN_AUDIO_SECONDS
+      ) {
+        setError(t('field_form.empty_transcript'));
+        setTranscribing(false);
+        return;
+      }
+
       // Step 1: Transcribe with Whisper auto-detect (spoken language ≠ UI locale on many devices).
       // translate_to_english=true ensures the transcript is English regardless of what was spoken.
       const transcribeResult = await voiceAPI.transcribe(file, {
+        language: getSupportedTranscriptionLanguage(locale),
         translate_to_english: true,
         context: 'patient_form',
-        audio_metadata: metadataOverride || audioDiagnostics || await buildUploadedAudioDiagnostics(file),
+        audio_metadata: diagnostics,
       });
       const text = transcribeResult.text || '';
       if (!text.trim()) {
@@ -308,11 +341,13 @@ export default function FieldFormPage() {
         return;
       }
       setTranscript(text);
-      if (transcribeResult.requires_review || (transcribeResult.warnings?.length ?? 0) > 0) {
-        setError((transcribeResult.warnings || []).join('; '));
+      const { blocking, advisory } = splitWarnings(transcribeResult.warnings || []);
+      if (blocking.length > 0) {
+        setError(blocking.join('; '));
         setTranscribing(false);
         return;
       }
+      if (advisory.length > 0) setWarning(advisory.join('; '));
       setTranscribing(false);
       await applyExtractedTranscript(text);
     } catch (e: unknown) {
@@ -362,6 +397,7 @@ export default function FieldFormPage() {
     setVoiceFilled(false);
     setSaved(false);
     setError('');
+    setWarning('');
     // Re-apply worker profile
     const wp = getWorkerProfile();
     setForm((f) => ({
@@ -517,6 +553,17 @@ export default function FieldFormPage() {
       {/* Voice Fill Section */}
       <div className="bg-white dark:bg-gray-800 rounded-xl border dark:border-gray-700 p-5 space-y-4">
         <h2 className="text-lg font-semibold text-gray-800 dark:text-gray-100">{t('field_form.voice_section')}</h2>
+        <div className="rounded-lg border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-900 dark:border-blue-800 dark:bg-blue-900/30 dark:text-blue-100">
+          <p className="font-semibold">{t('field_form.autofill_guide_title')}</p>
+          <ul className="mt-2 list-disc space-y-1 break-words pl-5 text-xs sm:text-sm">
+            <li>{t('field_form.autofill_step_1')}</li>
+            <li>{t('field_form.autofill_step_2')}</li>
+            <li>{t('field_form.autofill_step_3')}</li>
+            <li>{t('field_form.autofill_step_4')}</li>
+            <li>{t('field_form.autofill_step_5')}</li>
+            <li>{t('field_form.autofill_step_6')}</li>
+          </ul>
+        </div>
         <div className="flex flex-wrap gap-3 items-center">
           {!recording ? (
             <button
@@ -737,6 +784,10 @@ export default function FieldFormPage() {
       {/* Error */}
       {error && (
         <div className="bg-red-50 border border-red-200 text-red-700 rounded-lg p-3 text-sm">{error}</div>
+      )}
+
+      {warning && !error && (
+        <div className="bg-amber-50 border border-amber-200 text-amber-700 rounded-lg p-3 text-sm">{warning}</div>
       )}
 
       {/* Actions */}

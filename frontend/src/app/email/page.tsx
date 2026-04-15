@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { useTranslation } from '@/lib/i18n';
 import { emailAPI, voiceAPI } from '@/lib/api';
-import { getAudioExtension, getBestMimeType } from '@/hooks/useAudioRecorder';
+import { getAudioExtension, getBestMimeType, resolveRecordedMimeType } from '@/hooks/useAudioRecorder';
 import { getSupportedTranscriptionLanguage } from '@/lib/transcription';
 import type { EmailItem, EmailFull } from '@/lib/types';
 
@@ -203,7 +203,7 @@ export default function EmailPage() {
       aiChunksRef.current = [];
       mediaRecorder.ondataavailable = (e) => aiChunksRef.current.push(e.data);
       mediaRecorder.onstop = async () => {
-        const recordedMimeType = mediaRecorder.mimeType || mimeType || 'audio/webm';
+        const recordedMimeType = resolveRecordedMimeType(mediaRecorder.mimeType, mimeType);
         const blob = new Blob(aiChunksRef.current, { type: recordedMimeType });
         const ext = getAudioExtension(recordedMimeType);
         const file = new File([blob], `recording-${Date.now()}.${ext}`, { type: recordedMimeType });

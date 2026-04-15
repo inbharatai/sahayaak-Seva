@@ -6,9 +6,12 @@ import { voiceAPI, reportsAPI, translationAPI } from '@/lib/api';
 import { buildUploadedAudioDiagnostics } from '@/lib/audioDiagnostics';
 import { useTranslation } from '@/lib/i18n';
 import { useAudioRecorder } from '@/hooks/useAudioRecorder';
+import { getSupportedTranscriptionLanguage } from '@/lib/transcription';
 import type { SurveyResult, SurveyQA, FeedbackResult, FeedbackPoint } from '@/lib/types';
 
 type SurveyMode = 'survey' | 'feedback';
+const MIN_AUDIO_BYTES = 1200;
+const MIN_AUDIO_SECONDS = 2;
 
 const SENTIMENT_COLORS: Record<string, string> = {
   positive: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400',
@@ -18,7 +21,7 @@ const SENTIMENT_COLORS: Record<string, string> = {
 };
 
 function SurveyPageInner() {
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
   const searchParams = useSearchParams();
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -33,6 +36,7 @@ function SurveyPageInner() {
   const [transcribing, setTranscribing] = useState(false);
   const [transcript, setTranscript] = useState('');
   const [error, setError] = useState('');
+  const [warning, setWarning] = useState('');
   const [saving, setSaving] = useState(false);
   const [savedId, setSavedId] = useState<number | null>(null);
   const [translatedTranscript, setTranslatedTranscript] = useState('');
@@ -75,12 +79,26 @@ function SurveyPageInner() {
     if (!audioFile) return;
     setTranscribing(true);
     setError('');
+    setWarning('');
     try {
       const audioMetadata = file ? await buildUploadedAudioDiagnostics(audioFile) : recorder.audioDiagnostics || undefined;
+      if (audioFile.size < MIN_AUDIO_BYTES) {
+        setError(t('errors.transcription_failed'));
+        return;
+      }
+      if (
+        audioMetadata?.captureSource === 'recorder' &&
+        typeof audioMetadata.durationSeconds === 'number' &&
+        audioMetadata.durationSeconds < MIN_AUDIO_SECONDS
+      ) {
+        setError(t('errors.transcription_failed'));
+        return;
+      }
       // Preserve spoken language (Bengali stays Bengali, mixed stays mixed).
       // User can translate on-demand via the "Translate to English" button below.
       // No language lock — Whisper auto-detects for better accuracy on code-switched audio.
       const res = await voiceAPI.transcribeLong(audioFile, {
+        language: getSupportedTranscriptionLanguage(locale),
         mode: isFeedback ? 'feedback' : 'survey',
         translate_to_english: false,
         context: context || undefined,
@@ -114,13 +132,11 @@ function SurveyPageInner() {
     if (!transcript.trim()) return;
     setLoading(true);
     setError('');
+    setWarning('');
     try {
       const res = await voiceAPI.extract(transcript, mode, context || undefined);
       if (res.requires_review && (res.validation_issues?.length ?? 0) > 0) {
-        setError(res.validation_issues?.join('; ') || '');
-        setSurveyResult(null);
-        setFeedbackResult(null);
-        return;
+        setWarning(res.validation_issues?.join('; ') || '');
       }
       if (isFeedback) {
         setFeedbackResult(res.extracted_data as unknown as FeedbackResult);
@@ -313,6 +329,12 @@ function SurveyPageInner() {
       {error && (
         <div className="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg p-4">
           <p className="text-red-700 dark:text-red-400">{error}</p>
+        </div>
+      )}
+
+      {warning && !error && (
+        <div className="bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-lg p-4">
+          <p className="text-amber-700 dark:text-amber-300">{warning}</p>
         </div>
       )}
 

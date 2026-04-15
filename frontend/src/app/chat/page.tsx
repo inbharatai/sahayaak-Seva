@@ -4,7 +4,7 @@ import Image from 'next/image';
 import { useState, useRef, useEffect } from 'react';
 import ReactMarkdown from 'react-markdown';
 import { chatAPI, voiceAPI, translationAPI, notesAPI } from '@/lib/api';
-import { getAudioExtension, getBestMimeType } from '@/hooks/useAudioRecorder';
+import { getAudioExtension, getBestMimeType, resolveRecordedMimeType } from '@/hooks/useAudioRecorder';
 import { useTranslation } from '@/lib/i18n';
 import { getLanguageQualityMode } from '@/lib/settings';
 import { getSupportedTranscriptionLanguage } from '@/lib/transcription';
@@ -65,7 +65,7 @@ export default function ChatPage() {
 
       mediaRecorder.ondataavailable = (e) => chunksRef.current.push(e.data);
       mediaRecorder.onstop = async () => {
-        const recordedMimeType = mediaRecorder.mimeType || mimeType || 'audio/webm';
+        const recordedMimeType = resolveRecordedMimeType(mediaRecorder.mimeType, mimeType);
         const blob = new Blob(chunksRef.current, { type: recordedMimeType });
         const ext = getAudioExtension(recordedMimeType);
         const file = new File([blob], `recording-${Date.now()}.${ext}`, { type: recordedMimeType });

@@ -13,8 +13,7 @@ export interface AudioRecorderState {
   clearRecording: () => void;
 }
 
-// Ordered preference: webm/opus → webm → mp4 (Safari/iOS) → ogg/opus → browser default ('')
-const MIME_CANDIDATES = [
+const DEFAULT_MIME_CANDIDATES = [
   'audio/webm;codecs=opus',
   'audio/webm',
   'audio/mp4',
@@ -22,8 +21,30 @@ const MIME_CANDIDATES = [
   '',
 ];
 
+const IOS_MIME_CANDIDATES = [
+  'audio/mp4',
+  'audio/webm;codecs=opus',
+  'audio/webm',
+  'audio/ogg;codecs=opus',
+  '',
+];
+
+function isIOSDevice(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  return /iphone|ipad|ipod/i.test(navigator.userAgent);
+}
+
+function getMimeCandidates(): string[] {
+  return isIOSDevice() ? IOS_MIME_CANDIDATES : DEFAULT_MIME_CANDIDATES;
+}
+
 export function getBestMimeType(): string {
-  return MIME_CANDIDATES.find((m) => !m || MediaRecorder.isTypeSupported(m)) ?? '';
+  if (typeof MediaRecorder === 'undefined') return '';
+  return getMimeCandidates().find((m) => !m || MediaRecorder.isTypeSupported(m)) ?? '';
+}
+
+export function resolveRecordedMimeType(recordedMimeType: string, requestedMimeType?: string): string {
+  return recordedMimeType || requestedMimeType || getBestMimeType() || (isIOSDevice() ? 'audio/mp4' : 'audio/webm');
 }
 
 export function getAudioExtension(mimeType: string): string {
@@ -66,10 +87,10 @@ export function useAudioRecorder(): AudioRecorderState {
       };
 
       recorder.onstop = async () => {
-        const blob = new Blob(chunksRef.current, { type: recorder.mimeType });
-        const mt = recorder.mimeType;
+        const mt = resolveRecordedMimeType(recorder.mimeType, bestMime);
+        const blob = new Blob(chunksRef.current, { type: mt });
         const ext = getAudioExtension(mt);
-        const file = new File([blob], `recording-${Date.now()}.${ext}`, { type: recorder.mimeType });
+        const file = new File([blob], `recording-${Date.now()}.${ext}`, { type: mt });
         setAudioBlob(blob);
         setAudioFile(file);
         setAudioDiagnostics(await buildRecordedAudioDiagnostics({

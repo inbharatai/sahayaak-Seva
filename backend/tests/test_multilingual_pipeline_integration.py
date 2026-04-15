@@ -58,5 +58,5 @@ def test_multilingual_pipeline_cases(monkeypatch):
         expected_issues = case.get('expected_issues', [])
         if expected_issues:
             assert result['validation_issues'], case['id']
-        if 'respondent_name_invalid_or_non_english' in expected_issues:
-            assert 'survey_contains_non_english_script' in result['validation_issues'], case['id']
+            for issue in expected_issues:
+                assert issue in result['validation_issues'], case['id']

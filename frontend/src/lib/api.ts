@@ -18,6 +18,42 @@ export function getApiBaseUrl() {
 const MAX_RETRIES = 2;
 const RETRY_DELAY_MS = 800;
 
+function formatApiErrorDetail(detail: unknown): string {
+  if (typeof detail === 'string') return detail;
+  if (Array.isArray(detail)) {
+    return detail.map(formatApiErrorDetail).filter(Boolean).join('; ');
+  }
+  if (detail && typeof detail === 'object') {
+    const record = detail as Record<string, unknown>;
+    if (typeof record.msg === 'string') {
+      const location = Array.isArray(record.loc)
+        ? record.loc.map((part) => String(part)).join(' > ')
+        : '';
+      return location ? `${location}: ${record.msg}` : record.msg;
+    }
+    if (typeof record.detail === 'string') return record.detail;
+    try {
+      return JSON.stringify(detail);
+    } catch {
+      return 'API request failed';
+    }
+  }
+  if (detail === null || detail === undefined) return '';
+  return String(detail);
+}
+
+async function readApiError(res: Response): Promise<string> {
+  const raw = await res.text().catch(() => '');
+  if (!raw) return res.statusText || 'API request failed';
+
+  try {
+    const parsed = JSON.parse(raw) as { detail?: unknown };
+    return formatApiErrorDetail(parsed.detail ?? parsed) || res.statusText || 'API request failed';
+  } catch {
+    return raw;
+  }
+}
+
 async function request<T = unknown>(endpoint: string, options: RequestInit = {}): Promise<T> {
   const url = `${API_BASE}${endpoint}`;
   const baseHeaders: Record<string, string> = {
@@ -36,8 +72,7 @@ async function request<T = unknown>(endpoint: string, options: RequestInit = {})
         ...options,
       });
       if (!res.ok) {
-        const error = await res.json().catch(() => ({ detail: res.statusText }));
-        throw new Error(error.detail || 'API request failed');
+        throw new Error(await readApiError(res));
       }
       return res.json() as Promise<T>;
     } catch (e: unknown) {
@@ -63,8 +98,7 @@ async function uploadFile<T = unknown>(endpoint: string, file: File, extraFields
     headers: API_KEY ? { 'x-api-key': API_KEY } : undefined,
   });
   if (!res.ok) {
-    const error = await res.json().catch(() => ({ detail: res.statusText }));
-    throw new Error(error.detail || 'Upload failed');
+    throw new Error(await readApiError(res));
   }
   return res.json() as Promise<T>;
 }

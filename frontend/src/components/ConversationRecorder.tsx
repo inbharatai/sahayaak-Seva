@@ -2,7 +2,7 @@
 
 import { useState, useRef, useCallback, useEffect } from 'react';
 import { reportsAPI, voiceAPI } from '@/lib/api';
-import { getAudioExtension, getBestMimeType } from '@/hooks/useAudioRecorder';
+import { getAudioExtension, getBestMimeType, resolveRecordedMimeType } from '@/hooks/useAudioRecorder';
 import { useTranslation } from '@/lib/i18n';
 import { getSupportedTranscriptionLanguage } from '@/lib/transcription';
 import { buildRecordedAudioDiagnostics, captureTrackSettings, getAudioCaptureConstraints, type AudioTrackSettingsSnapshot } from '@/lib/audioDiagnostics';
@@ -70,7 +70,7 @@ export default function ConversationRecorder({
         stream.getTracks().forEach(track => track.stop());
         if (timerRef.current) clearInterval(timerRef.current);
 
-        const recordedMimeType = mr.mimeType || mimeType || 'audio/webm';
+        const recordedMimeType = resolveRecordedMimeType(mr.mimeType, mimeType);
         const blob = new Blob(chunksRef.current, { type: recordedMimeType });
         if (blob.size < 1000) {
           setError(t('conversation.too_short'));
