@@ -154,6 +154,7 @@ const hi = {
     error_save_note: "नोट सहेजने में विफल.",
     stop_recording: "रिकॉर्डिंग बंद करें",
     start_recording: "ध्वनि इनपुट प्रारंभ करें",
+    stop_audio: "रोकें",
     suggestion1: "बच्चे का विकास कैसे जांचें?",
     suggestion2: "पोषण अभियान की जानकारी",
     suggestion3: "गर्भवती महिलाओं का आहार",
