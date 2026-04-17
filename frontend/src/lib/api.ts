@@ -5,7 +5,7 @@ import type {
   Task, EmailItem, EmailSummary, PendingAlert,
   TranscribeLongResult, ExtractResult, ExtractionMode,
   Patient, PatientFormData, PatientStats, PatientAlert, Prescription,
-  AudioCaptureDiagnostics,
+  AudioCaptureDiagnostics, SurveySentimentAnalytics,
 } from './types';
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8005';
@@ -166,6 +166,13 @@ export const reportsAPI = {
     if (forceRefresh) params.set('force_refresh', 'true');
     const qs = params.toString();
     return request<import('./types').DailySummary>(`/api/reports/daily-summary${qs ? `?${qs}` : ''}`);
+  },
+  surveyAnalytics: (fromDate?: string, toDate?: string) => {
+    const params = new URLSearchParams();
+    if (fromDate) params.set('from_date', fromDate);
+    if (toDate) params.set('to_date', toDate);
+    const qs = params.toString();
+    return request<SurveySentimentAnalytics>(`/api/reports/survey-analytics${qs ? `?${qs}` : ''}`);
   },
   scheduleVisit: (data: { visit_type: string; mother_id?: number | null; child_id?: number | null; visit_date: string; notes?: string; worker_name?: string; location?: string }) =>
     request<Visit>('/api/reports/schedule-visit', { method: 'POST', body: JSON.stringify(data) }),

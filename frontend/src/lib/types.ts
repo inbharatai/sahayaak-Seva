@@ -28,6 +28,35 @@ export interface Report {
   created_at: string;
 }
 
+export interface SentimentTrendPoint {
+  date: string;
+  positive: number;
+  negative: number;
+  neutral: number;
+  mixed: number;
+}
+
+export interface SurveySentimentAnalytics {
+  total: number;
+  source_counts: {
+    survey: number;
+    feedback: number;
+  };
+  sentiment_counts: {
+    positive: number;
+    negative: number;
+    neutral: number;
+    mixed: number;
+  };
+  percentages: {
+    positive: number;
+    negative: number;
+    neutral: number;
+    mixed: number;
+  };
+  trend: SentimentTrendPoint[];
+}
+
 export interface Note {
   id: number;
   title: string;

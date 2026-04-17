@@ -1,4 +1,5 @@
 from datetime import datetime, timedelta, date as date_type
+import json
 from collections import OrderedDict
 from typing import Optional
 from fastapi import APIRouter, HTTPException
@@ -266,6 +267,92 @@ def dashboard_stats():
             "notes_count": notes,
             "recent_visits": [dict(v) for v in recent_visits],
         }
+
+
+def _classify_survey_sentiment(payload: dict) -> str:
+    urgency = str(payload.get("urgency") or "").lower()
+    follow_up_needed = bool(payload.get("follow_up_needed"))
+    health_concerns = payload.get("health_concerns") or []
+
+    if urgency == "high" or follow_up_needed or (isinstance(health_concerns, list) and len(health_concerns) > 0):
+        return "negative"
+    if urgency == "medium":
+        return "neutral"
+    return "positive"
+
+
+@router.get("/survey-analytics")
+def survey_analytics(
+    from_date: Optional[str] = Query(default=None),
+    to_date: Optional[str] = Query(default=None),
+):
+    """Aggregate survey+feedback sentiment distribution for dashboard graphs."""
+    with get_db() as conn:
+        clauses = ["report_type IN ('survey', 'feedback')"]
+        params: list[str] = []
+
+        if from_date:
+            clauses.append("report_date >= ?")
+            params.append(from_date)
+        if to_date:
+            clauses.append("report_date <= ?")
+            params.append(to_date)
+
+        query = (
+            "SELECT report_date, report_type, content "
+            "FROM reports "
+            f"WHERE {' AND '.join(clauses)} "
+            "ORDER BY report_date ASC"
+        )
+        rows = conn.execute(query, tuple(params)).fetchall()
+
+    sentiment_counts = {"positive": 0, "negative": 0, "neutral": 0, "mixed": 0}
+    source_counts = {"survey": 0, "feedback": 0}
+    daily_trend: dict[str, dict[str, int]] = {}
+
+    for row in rows:
+        report_type = str(row["report_type"] or "")
+        report_date = str(row["report_date"] or "")
+        content_raw = row["content"] or ""
+
+        try:
+            payload = json.loads(content_raw) if content_raw else {}
+        except (TypeError, ValueError, json.JSONDecodeError):
+            payload = {}
+
+        if report_type == "feedback":
+            sentiment = str(payload.get("overall_sentiment") or "neutral").lower()
+            source_counts["feedback"] += 1
+        else:
+            sentiment = _classify_survey_sentiment(payload)
+            source_counts["survey"] += 1
+
+        if sentiment not in sentiment_counts:
+            sentiment = "neutral"
+        sentiment_counts[sentiment] += 1
+
+        if report_date not in daily_trend:
+            daily_trend[report_date] = {"positive": 0, "negative": 0, "neutral": 0, "mixed": 0}
+        daily_trend[report_date][sentiment] += 1
+
+    total = sum(sentiment_counts.values())
+    percentages = {
+        key: round((value / total) * 100, 2) if total else 0.0
+        for key, value in sentiment_counts.items()
+    }
+
+    trend = [
+        {"date": day, **counts}
+        for day, counts in sorted(daily_trend.items(), key=lambda item: item[0])
+    ]
+
+    return {
+        "total": total,
+        "source_counts": source_counts,
+        "sentiment_counts": sentiment_counts,
+        "percentages": percentages,
+        "trend": trend,
+    }
 
 
 # --- Daily AI Summary ---

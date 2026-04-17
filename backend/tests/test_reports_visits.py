@@ -1,5 +1,7 @@
 """Comprehensive tests for the Reports & Visits router (dashboard stats)."""
 import os
+import json
+import pytest
 
 os.environ["SAHAAYAK_REQUIRE_API_KEY"] = "true"
 os.environ["SAHAAYAK_API_KEY"] = "test-secret"
@@ -170,3 +172,45 @@ def test_daily_summary_route_not_shadowed():
     body = res.json()
     assert "date" in body
     assert "narrative" in body
+
+
+def test_survey_analytics_aggregates_sentiment():
+    survey_positive = {
+        "summary": "Routine follow-up, all vitals normal",
+        "urgency": "low",
+        "follow_up_needed": False,
+        "health_concerns": [],
+    }
+    survey_negative = {
+        "summary": "Needs urgent referral",
+        "urgency": "high",
+        "follow_up_needed": True,
+        "health_concerns": ["fever"],
+    }
+    feedback_negative = {
+        "summary": "Service delays reported",
+        "overall_sentiment": "negative",
+    }
+
+    payloads = [
+        {"report_type": "survey", "title": "Survey 1", "content": json.dumps(survey_positive), "report_date": "2026-04-01"},
+        {"report_type": "survey", "title": "Survey 2", "content": json.dumps(survey_negative), "report_date": "2026-04-01"},
+        {"report_type": "feedback", "title": "Feedback 1", "content": json.dumps(feedback_negative), "report_date": "2026-04-02"},
+    ]
+
+    for payload in payloads:
+        resp = client.post("/api/reports/", json=payload, headers=HEADERS)
+        assert resp.status_code == 200
+
+    analytics = client.get("/api/reports/survey-analytics", headers=HEADERS)
+    assert analytics.status_code == 200
+    data = analytics.json()
+
+    assert data["total"] >= 3
+    assert data["source_counts"]["survey"] >= 2
+    assert data["source_counts"]["feedback"] >= 1
+    assert data["sentiment_counts"]["positive"] >= 1
+    assert data["sentiment_counts"]["negative"] >= 2
+    assert data["percentages"]["positive"] == pytest.approx((data["sentiment_counts"]["positive"] / data["total"]) * 100, rel=1e-2)
+    assert data["percentages"]["negative"] == pytest.approx((data["sentiment_counts"]["negative"] / data["total"]) * 100, rel=1e-2)
+    assert len(data["trend"]) >= 1

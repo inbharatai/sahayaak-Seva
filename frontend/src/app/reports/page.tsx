@@ -1,19 +1,51 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { reportsAPI, notesAPI } from '@/lib/api';
 import { useTranslation } from '@/lib/i18n';
 import { buildNoteShareText, buildReminderShareText, buildReportShareText, shareText, shareToWhatsApp, downloadReminderIcs } from '@/lib/share';
 import { getApiBaseUrl } from '@/lib/api';
 import { exportTextToPdf } from '@/lib/pdf';
-import type { Visit, Report, Note, Reminder } from '@/lib/types';
+import type { Visit, Report, Note, Reminder, SurveySentimentAnalytics } from '@/lib/types';
+
+function parseJsonContent(content: string | null): Record<string, unknown> | null {
+  if (!content) return null;
+  try {
+    const parsed = JSON.parse(content);
+    return parsed && typeof parsed === 'object' ? (parsed as Record<string, unknown>) : null;
+  } catch {
+    return null;
+  }
+}
+
+function getStringArray(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  return value.map((item) => String(item)).filter(Boolean);
+}
+
+function toIsoDate(value: Date): string {
+  return value.toISOString().slice(0, 10);
+}
+
+function getDateDaysAgo(daysAgo: number): string {
+  const now = new Date();
+  now.setHours(0, 0, 0, 0);
+  now.setDate(now.getDate() - daysAgo);
+  return toIsoDate(now);
+}
 
 export default function ReportsPage() {
+  type AnalyticsRangePreset = 'all' | 'week' | 'month' | 'custom';
   const [tab, setTab] = useState<'visits' | 'reports' | 'notes' | 'reminders'>('visits');
   const [visits, setVisits] = useState<Visit[]>([]);
   const [reports, setReports] = useState<Report[]>([]);
   const [notes, setNotes] = useState<Note[]>([]);
   const [reminders, setReminders] = useState<Reminder[]>([]);
+  const [analytics, setAnalytics] = useState<SurveySentimentAnalytics | null>(null);
+  const [analyticsLoading, setAnalyticsLoading] = useState(false);
+  const [analyticsPreset, setAnalyticsPreset] = useState<AnalyticsRangePreset>('all');
+  const [analyticsFromDate, setAnalyticsFromDate] = useState('');
+  const [analyticsToDate, setAnalyticsToDate] = useState('');
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
   const [toast, setToast] = useState<{ type: 'error' | 'success'; message: string } | null>(null);
@@ -29,6 +61,36 @@ export default function ReportsPage() {
   const { t, locale } = useTranslation();
 
   useEffect(() => { loadAll(); }, []);
+
+  const loadAnalytics = useCallback(async () => {
+    setAnalyticsLoading(true);
+    try {
+      let fromDate: string | undefined;
+      let toDate: string | undefined;
+
+      if (analyticsPreset === 'week') {
+        fromDate = getDateDaysAgo(6);
+        toDate = toIsoDate(new Date());
+      } else if (analyticsPreset === 'month') {
+        fromDate = getDateDaysAgo(29);
+        toDate = toIsoDate(new Date());
+      } else if (analyticsPreset === 'custom') {
+        fromDate = analyticsFromDate || undefined;
+        toDate = analyticsToDate || undefined;
+      }
+
+      const data = await reportsAPI.surveyAnalytics(fromDate, toDate).catch(() => null);
+      setAnalytics(data);
+    } finally {
+      setAnalyticsLoading(false);
+    }
+  }, [analyticsPreset, analyticsFromDate, analyticsToDate]);
+
+  useEffect(() => {
+    if (tab === 'reports') {
+      loadAnalytics();
+    }
+  }, [tab, loadAnalytics]);
 
   async function loadAll() {
     try {
@@ -112,10 +174,25 @@ export default function ReportsPage() {
     }
   }
 
+  function getReportBody(report: Report): string {
+    const parsed = parseJsonContent(report.content);
+    if (!parsed) return report.content || '';
+    if (report.report_type === 'conversation') {
+      const summary = typeof parsed.summary === 'string' ? parsed.summary : '';
+      const transcript = typeof parsed.transcript === 'string' ? parsed.transcript : '';
+      return summary || transcript || (report.content || '');
+    }
+    if (report.report_type === 'survey' || report.report_type === 'feedback' || report.report_type === 'prescription') {
+      return typeof parsed.summary === 'string' ? parsed.summary : (report.content || '');
+    }
+    return report.content || '';
+  }
+
   async function exportReportPdf(report: Report) {
+    const body = getReportBody(report);
     await exportTextToPdf(report.title, report.title, [
       { heading: 'Summary', body: `${report.report_date} | ${report.visits_count} visits | ${report.children_count} children | ${report.mothers_count} mothers` },
-      { heading: 'Content', body: report.content || 'No report content provided.' },
+      { heading: 'Content', body: body || 'No report content provided.' },
     ], locale);
   }
 
@@ -271,39 +348,160 @@ export default function ReportsPage() {
           </div>
         ))}
 
+        {tab === 'reports' && (
+          <div className="bg-white rounded-xl border p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <h3 className="text-sm font-semibold text-gray-800">{t('reports.sentiment_analytics')}</h3>
+              <span className="text-xs text-gray-500">{t('reports.total_entries')}: {analytics?.total ?? 0}</span>
+            </div>
+            <div className="flex flex-wrap items-end gap-2 mb-4">
+              <label className="text-xs text-gray-600 min-w-[96px]">{t('reports.date_range')}</label>
+              <select
+                value={analyticsPreset}
+                onChange={(e) => setAnalyticsPreset(e.target.value as AnalyticsRangePreset)}
+                className="border rounded-lg px-3 py-2 text-xs"
+              >
+                <option value="all">{t('reports.all_time')}</option>
+                <option value="week">{t('reports.last_7_days')}</option>
+                <option value="month">{t('reports.last_30_days')}</option>
+                <option value="custom">{t('reports.custom_range')}</option>
+              </select>
+              {analyticsPreset === 'custom' && (
+                <>
+                  <input
+                    type="date"
+                    value={analyticsFromDate}
+                    onChange={(e) => setAnalyticsFromDate(e.target.value)}
+                    className="border rounded-lg px-3 py-2 text-xs"
+                    aria-label={t('reports.from_date')}
+                  />
+                  <input
+                    type="date"
+                    value={analyticsToDate}
+                    onChange={(e) => setAnalyticsToDate(e.target.value)}
+                    className="border rounded-lg px-3 py-2 text-xs"
+                    aria-label={t('reports.to_date')}
+                  />
+                </>
+              )}
+            </div>
+            {analyticsLoading && <p className="text-xs text-gray-500 mb-3">{t('common.loading')}</p>}
+            {analytics ? (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {[
+                  { key: 'positive', color: 'bg-emerald-500', textColor: 'text-emerald-700' },
+                  { key: 'negative', color: 'bg-red-500', textColor: 'text-red-700' },
+                  { key: 'neutral', color: 'bg-amber-500', textColor: 'text-amber-700' },
+                  { key: 'mixed', color: 'bg-blue-500', textColor: 'text-blue-700' },
+                ].map((item) => {
+                  const pct = analytics.percentages[item.key as keyof SurveySentimentAnalytics['percentages']];
+                  const count = analytics.sentiment_counts[item.key as keyof SurveySentimentAnalytics['sentiment_counts']];
+                  return (
+                    <div key={item.key} className="rounded-lg border p-3">
+                      <div className="flex items-center justify-between text-xs mb-2">
+                        <span className="text-gray-600">{t(`reports.sentiment_${item.key}`)}</span>
+                        <span className={`font-semibold ${item.textColor}`}>{pct.toFixed(1)}%</span>
+                      </div>
+                      <div className="h-2 rounded-full bg-gray-100 overflow-hidden">
+                        <div className={`h-full ${item.color}`} style={{ width: `${Math.min(100, Math.max(0, pct))}%` }} />
+                      </div>
+                      <p className="text-[11px] text-gray-500 mt-1">{t('reports.entries')}: {count}</p>
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+              <p className="text-xs text-gray-500">{t('reports.no_analytics_data')}</p>
+            )}
+          </div>
+        )}
+
         {tab === 'reports' && reports.map(r => {
-          // Parse conversation reports specially
           const isConversation = r.report_type === 'conversation';
-          let convo: { transcript?: string; summary?: string; detected_language_name?: string } | null = null;
-          if (isConversation && r.content) {
-            try { convo = JSON.parse(r.content); } catch { /* not JSON */ }
-          }
+          const isSurvey = r.report_type === 'survey';
+          const isFeedback = r.report_type === 'feedback';
+          const parsed = parseJsonContent(r.content);
+          const convo = isConversation && parsed ? parsed : null;
+          const convoDetectedLanguage = convo && typeof convo.detected_language_name === 'string' ? convo.detected_language_name : '';
+          const convoSummary = convo && typeof convo.summary === 'string' ? convo.summary : '';
+          const convoTranscript = convo && typeof convo.transcript === 'string' ? convo.transcript : '';
+          const surveySummary = isSurvey && parsed ? String(parsed.summary || '') : '';
+          const surveyUrgency = isSurvey && parsed && parsed.urgency !== undefined && parsed.urgency !== null
+            ? String(parsed.urgency)
+            : '';
+          const feedbackSummary = isFeedback && parsed ? String(parsed.summary || '') : '';
+          const feedbackSentiment = isFeedback && parsed ? String(parsed.overall_sentiment || '').toLowerCase() : '';
+          const surveyConcerns = isSurvey && parsed ? getStringArray(parsed.health_concerns).slice(0, 3) : [];
+          const surveyNeedsFollowUp = isSurvey && parsed ? Boolean(parsed.follow_up_needed) : false;
+          const reportBodyText = getReportBody(r);
+
+          const reportBadge = isConversation
+            ? `🎙️ ${t('conversation.title')}`
+            : isSurvey
+              ? t('reports.survey')
+              : isFeedback
+                ? t('reports.feedback')
+                : t(`reports.${r.report_type}`) || r.report_type;
 
           return (
-            <div key={r.id} className={`bg-white rounded-xl border p-4 card-hover ${isConversation ? 'border-l-4 border-l-emerald-400' : ''}`}>
+            <div key={r.id} className={`bg-white rounded-xl border p-4 card-hover ${isConversation ? 'border-l-4 border-l-emerald-400' : isSurvey ? 'border-l-4 border-l-blue-400' : isFeedback ? 'border-l-4 border-l-orange-400' : ''}`}>
               <div className="flex items-center justify-between mb-1">
                 <span className="font-medium text-gray-800 text-sm">{r.title}</span>
                 <span className={`text-xs px-2 py-0.5 rounded ${isConversation ? 'bg-emerald-100 text-emerald-700' : 'bg-gray-100'}`}>
-                  {isConversation ? `🎙️ ${t('conversation.title')}` : t(`reports.${r.report_type}`) || r.report_type}
+                  {reportBadge}
                 </span>
               </div>
 
               {isConversation && convo ? (
                 <div className="mt-2 space-y-2">
-                  {convo.detected_language_name && (
-                    <span className="text-xs bg-blue-50 text-blue-700 px-2 py-0.5 rounded-full">{convo.detected_language_name}</span>
+                  {convoDetectedLanguage && (
+                    <span className="text-xs bg-blue-50 text-blue-700 px-2 py-0.5 rounded-full">{convoDetectedLanguage}</span>
                   )}
-                  {convo.summary && (
+                  {convoSummary && (
                     <div>
                       <p className="text-xs font-semibold text-gray-700 mb-1">{t('conversation.summary')}</p>
-                      <p className="text-sm text-gray-600 whitespace-pre-wrap">{convo.summary}</p>
+                      <p className="text-sm text-gray-600 whitespace-pre-wrap break-words">{convoSummary}</p>
                     </div>
                   )}
-                  {convo.transcript && (
+                  {convoTranscript && (
                     <details className="mt-1">
                       <summary className="text-xs font-semibold text-emerald-700 cursor-pointer hover:underline">{t('conversation.transcript')}</summary>
-                      <p className="text-xs text-gray-500 mt-1 whitespace-pre-wrap bg-gray-50 rounded-lg p-2">{convo.transcript}</p>
+                      <p className="text-xs text-gray-500 mt-1 whitespace-pre-wrap break-words bg-gray-50 rounded-lg p-2">{convoTranscript}</p>
                     </details>
+                  )}
+                  <p className="text-xs text-gray-400">{r.report_date}</p>
+                </div>
+              ) : isSurvey && parsed ? (
+                <div className="mt-2 space-y-2">
+                  {surveySummary && (
+                    <div>
+                      <p className="text-xs font-semibold text-gray-700 mb-1">{t('reports.summary')}</p>
+                      <p className="text-sm text-gray-600 whitespace-pre-wrap break-words">{surveySummary}</p>
+                    </div>
+                  )}
+                  <div className="flex flex-wrap gap-2 text-xs">
+                    <span className={`px-2 py-0.5 rounded-full ${surveyNeedsFollowUp ? 'bg-red-50 text-red-700' : 'bg-green-50 text-green-700'}`}>
+                      {surveyNeedsFollowUp ? t('reports.followup_needed') : t('reports.followup_not_needed')}
+                    </span>
+                    {surveyUrgency && <span className="px-2 py-0.5 rounded-full bg-blue-50 text-blue-700">{t('reports.urgency')}: {surveyUrgency}</span>}
+                  </div>
+                  {surveyConcerns.length > 0 && (
+                    <p className="text-xs text-gray-500 break-words">{t('reports.concerns')}: {surveyConcerns.join(', ')}</p>
+                  )}
+                  <p className="text-xs text-gray-400">{r.report_date}</p>
+                </div>
+              ) : isFeedback && parsed ? (
+                <div className="mt-2 space-y-2">
+                  {feedbackSummary && (
+                    <div>
+                      <p className="text-xs font-semibold text-gray-700 mb-1">{t('reports.summary')}</p>
+                      <p className="text-sm text-gray-600 whitespace-pre-wrap break-words">{feedbackSummary}</p>
+                    </div>
+                  )}
+                  {feedbackSentiment && (
+                    <span className="text-xs bg-orange-50 text-orange-700 px-2 py-0.5 rounded-full">
+                      {t('reports.sentiment')}: {t(`reports.sentiment_${feedbackSentiment}`) || feedbackSentiment}
+                    </span>
                   )}
                   <p className="text-xs text-gray-400">{r.report_date}</p>
                 </div>
@@ -312,7 +510,7 @@ export default function ReportsPage() {
                   <div className="text-xs text-gray-500">
                     {r.report_date} • 👶 {r.children_count} children • 🤰 {r.mothers_count} mothers • 📍 {r.visits_count} visits
                   </div>
-                  {r.content && <p className="text-xs text-gray-400 mt-1">{r.content}</p>}
+                  {r.content && <p className="text-xs text-gray-400 mt-1 whitespace-pre-wrap break-words">{r.content}</p>}
                 </>
               )}
 
@@ -324,13 +522,13 @@ export default function ReportsPage() {
                   {t('common.export_pdf')}
                 </button>
                 <button
-                  onClick={() => handleShareReport(r.title, isConversation && convo ? (convo.summary || '') : (r.content || ''), `${r.report_date} • ${r.visits_count} visits`)}
+                  onClick={() => handleShareReport(r.title, reportBodyText, `${r.report_date} • ${r.visits_count} visits`)}
                   className="px-3 py-1.5 rounded-lg bg-gray-100 text-gray-700 text-xs font-medium hover:bg-gray-200"
                 >
                   {t('common.share')}
                 </button>
                 <button
-                  onClick={() => shareToWhatsApp(r.title, buildReportShareText(r.title, isConversation && convo ? (convo.summary || '') : (r.content || ''), `${r.report_date}`))}
+                  onClick={() => shareToWhatsApp(r.title, buildReportShareText(r.title, reportBodyText, `${r.report_date}`))}
                   className="px-3 py-1.5 rounded-lg bg-green-100 text-green-700 text-xs font-medium hover:bg-green-200"
                 >
                   {t('common.whatsapp')}
