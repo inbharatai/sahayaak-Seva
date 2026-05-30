@@ -107,6 +107,31 @@ def test_inbox_returns_emails(mock_fetch, mock_imap):
     mock_fetch.assert_called_once()
 
 
+@patch("routers.email.test_imap_connection", return_value=True)
+@patch(
+    "routers.email.fetch_inbox",
+    return_value=[
+        {"subject": "E1", "from": "a@b.com"},
+        {"subject": "E2", "from": "c@d.com"},
+        {"subject": "E3", "from": "e@f.com"},
+    ],
+)
+def test_inbox_page_format(mock_fetch, mock_imap):
+    """GET /api/email/inbox should support page envelope in format=page mode."""
+    client.post(
+        "/api/email/credentials",
+        headers=HEADERS,
+        json={"email": "inbox-page@example.com", "app_password": "pass123"},
+    )
+    res = client.get("/api/email/inbox?format=page&limit=1&offset=1", headers=HEADERS)
+    assert res.status_code == 200
+    body = res.json()
+    assert "items" in body
+    assert len(body["items"]) == 1
+    assert body["pagination"]["limit"] == 1
+    assert body["pagination"]["offset"] == 1
+
+
 # ── Summarize ────────────────────────────────────────────────────────────
 
 

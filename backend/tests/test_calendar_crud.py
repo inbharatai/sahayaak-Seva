@@ -105,6 +105,31 @@ def test_list_events_success(mock_list, mock_caldav):
     assert len(res.json()["events"]) == 1
 
 
+@patch("routers.calendar.test_caldav_connection", return_value=True)
+@patch(
+    "routers.calendar.list_events",
+    return_value=[
+        {"title": "E1", "start": "2025-06-10"},
+        {"title": "E2", "start": "2025-06-11"},
+        {"title": "E3", "start": "2025-06-12"},
+    ],
+)
+def test_list_events_page_format(mock_list, mock_caldav):
+    """GET /api/calendar/events should support page envelope in format=page mode."""
+    client.post(
+        "/api/calendar/credentials",
+        headers=HEADERS,
+        json={"email": "events-page@example.com", "app_password": "pass123"},
+    )
+    res = client.get("/api/calendar/events?days_ahead=7&format=page&limit=1&offset=1", headers=HEADERS)
+    assert res.status_code == 200
+    body = res.json()
+    assert "items" in body
+    assert len(body["items"]) == 1
+    assert body["pagination"]["limit"] == 1
+    assert body["pagination"]["offset"] == 1
+
+
 def test_list_events_invalid_days_ahead():
     """GET /api/calendar/events rejects days_ahead < 1 or > 365."""
     res = client.get("/api/calendar/events?days_ahead=0", headers=HEADERS)

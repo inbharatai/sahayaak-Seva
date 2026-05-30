@@ -5,22 +5,33 @@ from models import ChildCreate, ChildResponse, GrowthInput
 from database import get_db
 from utils.growth import classify_growth
 from utils.audit import log_action
+from utils.api_response import paginated
 from utils.ai import visual_health_screening
 
 router = APIRouter(prefix="/api/children", tags=["Children"])
 
 
-@router.get("/", response_model=list[ChildResponse])
+@router.get("/")
 def list_children(
     limit: int = Query(default=100, ge=1, le=500),
     offset: int = Query(default=0, ge=0),
+    response_format: str = Query(
+        default="list",
+        pattern="^(list|page)$",
+        alias="format",
+        description="Response format: list (default) or page",
+    ),
 ):
     with get_db() as conn:
         rows = conn.execute(
             "SELECT * FROM children ORDER BY created_at DESC LIMIT ? OFFSET ?",
             (limit, offset),
         ).fetchall()
-        return [dict(r) for r in rows]
+        total = conn.execute("SELECT COUNT(*) AS cnt FROM children").fetchone()["cnt"]
+        items = [dict(r) for r in rows]
+        if response_format == "page":
+            return paginated(items, total, limit, offset)
+        return items
 
 
 @router.post("/", response_model=ChildResponse)

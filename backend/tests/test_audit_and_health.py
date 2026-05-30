@@ -22,10 +22,23 @@ def test_root_endpoint():
     assert "endpoints" in body
 
 
+def test_api_index_endpoint():
+    res = client.get("/api")
+    assert res.status_code == 200
+    body = res.json()
+    assert body["name"] == "RHCF Seva API"
+    assert body["version"] == "1.0.0"
+    assert "response_conventions" in body
+    assert "endpoints" in body
+
+
 def test_health_endpoint():
     res = client.get("/api/health")
     assert res.status_code == 200
-    assert res.json()["status"] == "healthy"
+    body = res.json()
+    assert body["status"] == "healthy"
+    assert body["version"] == "1.0.0"
+    assert "time_utc" in body
 
 
 # --- Audit Logs ---

@@ -2,21 +2,32 @@ from fastapi import APIRouter, HTTPException, Query
 from models import FieldSurveyCreate, FieldSurveyResponse
 from database import get_db
 from utils.audit import log_action
+from utils.api_response import paginated
 
 router = APIRouter(prefix="/api/field-survey", tags=["Field Survey"])
 
 
-@router.get("/", response_model=list[FieldSurveyResponse])
+@router.get("/")
 def list_field_surveys(
     limit: int = Query(default=100, ge=1, le=500),
     offset: int = Query(default=0, ge=0),
+    response_format: str = Query(
+        default="list",
+        pattern="^(list|page)$",
+        alias="format",
+        description="Response format: list (default) or page",
+    ),
 ):
     with get_db() as conn:
         rows = conn.execute(
             "SELECT * FROM field_survey_responses ORDER BY created_at DESC LIMIT ? OFFSET ?",
             (limit, offset),
         ).fetchall()
-        return [dict(r) for r in rows]
+        total = conn.execute("SELECT COUNT(*) AS cnt FROM field_survey_responses").fetchone()["cnt"]
+        items = [dict(r) for r in rows]
+        if response_format == "page":
+            return paginated(items, total, limit, offset)
+        return items
 
 
 @router.post("/", response_model=FieldSurveyResponse, status_code=201)

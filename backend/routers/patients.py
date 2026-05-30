@@ -16,6 +16,7 @@ from models import (
 from database import get_db
 from utils.growth import classify_growth
 from utils.audit import log_action
+from utils.api_response import paginated
 from utils.ai import visual_health_screening
 from routers.ocr import (
     UPLOAD_DIR,
@@ -52,11 +53,17 @@ _MEDIA_KIND_TO_CATEGORY = {
 
 # ── CRUD ─────────────────────────────────────────────────────────────────────
 
-@router.get("/", response_model=list[PatientResponse])
+@router.get("/")
 def list_patients(
     limit: int = Query(default=100, ge=1, le=500),
     offset: int = Query(default=0, ge=0),
     type: str | None = Query(None, max_length=20, description="Filter by type: child, mother, adult, elderly"),
+    response_format: str = Query(
+        default="list",
+        pattern="^(list|page)$",
+        alias="format",
+        description="Response format: list (default) or page",
+    ),
 ):
     with get_db() as conn:
         if type:
@@ -64,12 +71,17 @@ def list_patients(
                 "SELECT * FROM patients WHERE type = ? ORDER BY created_at DESC LIMIT ? OFFSET ?",
                 (type, limit, offset),
             ).fetchall()
+            total = conn.execute("SELECT COUNT(*) AS cnt FROM patients WHERE type = ?", (type,)).fetchone()["cnt"]
         else:
             rows = conn.execute(
                 "SELECT * FROM patients ORDER BY created_at DESC LIMIT ? OFFSET ?",
                 (limit, offset),
             ).fetchall()
-        return [dict(r) for r in rows]
+            total = conn.execute("SELECT COUNT(*) AS cnt FROM patients").fetchone()["cnt"]
+        items = [dict(r) for r in rows]
+        if response_format == "page":
+            return paginated(items, total, limit, offset)
+        return items
 
 
 @router.post("/", response_model=PatientResponse)

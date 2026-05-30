@@ -3,6 +3,8 @@ import os
 import hmac
 import time
 import logging
+from uuid import uuid4
+from datetime import datetime, timezone
 from collections import defaultdict, deque
 from typing import Deque
 
@@ -11,11 +13,14 @@ sys.path.insert(0, os.path.dirname(__file__))
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, Query
 from fastapi import Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from starlette.exceptions import HTTPException as StarletteHTTPException
 from database import init_db, get_db
-from routers import chat, voice, ocr, translation, nutrition, reports, notes, tasks, email, push, alerts, calendar, field_survey, patients, children, mothers, schemes, news
+from routers import chat, voice, ocr, translation, nutrition, reports, notes, tasks, email, push, alerts, calendar, field_survey, patients, children, mothers, schemes, news, fhir
 from utils.audit import get_audit_logs, log_action, get_audit_entity_types
+from utils.api_response import legacy_or_strict_error, strict_error_payload, wants_strict_errors
 from utils.growth import classify_growth
 
 logger = logging.getLogger("sahaayak")
@@ -56,6 +61,31 @@ SECURITY_HEADERS = {
     "Referrer-Policy": "strict-origin-when-cross-origin",
     "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
     "Content-Security-Policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'",
+}
+
+APP_VERSION = "1.0.0"
+API_ENDPOINTS = {
+    "chat": "/api/chat",
+    "voice": "/api/voice",
+    "ocr": "/api/ocr",
+    "translation": "/api/translation",
+    "nutrition": "/api/nutrition",
+    "reports": "/api/reports",
+    "notes": "/api/notes",
+    "tasks": "/api/tasks",
+    "email": "/api/email",
+    "push": "/api/push",
+    "alerts": "/api/alerts",
+    "calendar": "/api/calendar",
+    "field_survey": "/api/field-survey",
+    "patients": "/api/patients",
+    "children": "/api/children",
+    "mothers": "/api/mothers",
+    "schemes": "/api/schemes",
+    "news": "/api/news",
+    "fhir": "/api/fhir",
+    "audit_logs": "/api/audit-logs",
+    "sync": "/api/sync",
 }
 
 
@@ -222,11 +252,48 @@ def _get_client_ip(request: Request) -> str:
 def _is_public_route(path: str) -> bool:
     return (
         path == "/"
+        or path == "/api"
         or path == "/api/health"
         or path.startswith("/docs")
         or path.startswith("/openapi")
         or path.startswith("/redoc")
     )
+
+
+def _status_to_error_code(status_code: int) -> str:
+    mapping = {
+        400: "bad_request",
+        401: "unauthorized",
+        403: "forbidden",
+        404: "not_found",
+        409: "conflict",
+        413: "payload_too_large",
+        422: "validation_error",
+        429: "rate_limited",
+        500: "internal_server_error",
+        503: "service_unavailable",
+    }
+    return mapping.get(status_code, "request_error")
+
+
+def _error_response(
+    request: Request,
+    *,
+    status_code: int,
+    detail: object,
+    code: str | None = None,
+    details: dict | list | None = None,
+) -> JSONResponse:
+    payload = legacy_or_strict_error(
+        request,
+        status_code=status_code,
+        detail=detail,
+        code=code or _status_to_error_code(status_code),
+        details=details,
+    )
+    request_id = getattr(getattr(request, "state", object()), "request_id", "")
+    headers = {"x-request-id": request_id} if request_id else None
+    return JSONResponse(status_code=status_code, content=payload, headers=headers)
 
 
 @asynccontextmanager
@@ -256,7 +323,7 @@ async def lifespan(app: FastAPI):
 app = FastAPI(
     title="RHCF Seva API",
     description="AI-powered platform for Community Health Workers and government service delivery",
-    version="1.0.0",
+    version=APP_VERSION,
     lifespan=lifespan
 )
 
@@ -266,21 +333,25 @@ app.add_middleware(
     allow_origins=CORS_ORIGINS,
     allow_credentials=True,
     allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
-    allow_headers=["Content-Type", "x-api-key"],
+    allow_headers=["Content-Type", "x-api-key", "x-request-id", "x-error-format", "x-sahaayak-error-format"],
 )
 
 
 @app.middleware("http")
 async def security_middleware(request: Request, call_next):
     path = request.url.path
+    request_id = request.headers.get("x-request-id", "").strip() or str(uuid4())
+    request.state.request_id = request_id
 
     if request.method == "OPTIONS":
-        return await call_next(request)
+        response = await call_next(request)
+        response.headers["x-request-id"] = request_id
+        return response
 
     # Enforce request body size limit
     content_length = request.headers.get("content-length")
     if content_length and int(content_length) > MAX_REQUEST_BODY_BYTES:
-        return JSONResponse(status_code=413, content={"detail": "Request body too large"})
+        return _error_response(request, status_code=413, detail="Request body too large")
 
     # Optional API key enforcement (only active when both env vars are set).
     # When no SAHAAYAK_API_KEY is configured, all routes are open — rate limiting
@@ -289,7 +360,7 @@ async def security_middleware(request: Request, call_next):
         provided = request.headers.get("x-api-key", "")
         if not provided or not hmac.compare_digest(provided, API_KEY):
             logger.warning("Unauthorized request to %s from %s", path, _get_client_ip(request))
-            return JSONResponse(status_code=401, content={"detail": "Unauthorized"})
+            return _error_response(request, status_code=401, detail="Unauthorized")
 
     # Basic per-IP rate limiter with bucket eviction.
     client_ip = _get_client_ip(request)
@@ -299,7 +370,7 @@ async def security_middleware(request: Request, call_next):
         bucket.popleft()
     if len(bucket) >= RATE_LIMIT_MAX_REQUESTS:
         logger.warning("Rate limited: %s", client_ip)
-        return JSONResponse(status_code=429, content={"detail": "Too many requests"})
+        return _error_response(request, status_code=429, detail="Too many requests")
     bucket.append(now)
 
     # Evict stale IPs to prevent unbounded memory growth
@@ -313,8 +384,49 @@ async def security_middleware(request: Request, call_next):
     # Attach security headers to every response
     for header, value in SECURITY_HEADERS.items():
         response.headers[header] = value
+    response.headers["x-request-id"] = request_id
 
     return response
+
+
+@app.exception_handler(StarletteHTTPException)
+async def http_exception_handler(request: Request, exc: StarletteHTTPException):
+    return _error_response(
+        request,
+        status_code=exc.status_code,
+        detail=exc.detail,
+        code=_status_to_error_code(exc.status_code),
+    )
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_exception_handler(request: Request, exc: RequestValidationError):
+    if not wants_strict_errors(request):
+        request_id = getattr(getattr(request, "state", object()), "request_id", "")
+        headers = {"x-request-id": request_id} if request_id else None
+        return JSONResponse(status_code=422, content={"detail": exc.errors()}, headers=headers)
+
+    request_id = getattr(getattr(request, "state", object()), "request_id", None)
+    payload = strict_error_payload(
+        status_code=422,
+        code="validation_error",
+        message="Validation failed",
+        request_id=request_id,
+        details={"errors": exc.errors()},
+    )
+    headers = {"x-request-id": request_id} if request_id else None
+    return JSONResponse(status_code=422, content=payload, headers=headers)
+
+
+@app.exception_handler(Exception)
+async def unhandled_exception_handler(request: Request, exc: Exception):
+    logger.exception("Unhandled server error: %s", exc)
+    return _error_response(
+        request,
+        status_code=500,
+        detail="Internal server error",
+        code="internal_server_error",
+    )
 
 # Register routers
 app.include_router(chat.router)
@@ -335,37 +447,68 @@ app.include_router(children.router)
 app.include_router(mothers.router)
 app.include_router(schemes.router)
 app.include_router(news.router)
+app.include_router(fhir.router)
 
 
 @app.get("/")
 def root():
     return {
         "name": "RHCF Seva",
-        "version": "1.0.0",
+        "version": APP_VERSION,
         "status": "running",
         "endpoints": {
+            "api_index": "/api",
             "docs": "/docs",
-            "chat": "/api/chat",
-            "voice": "/api/voice",
-            "ocr": "/api/ocr",
-            "translation": "/api/translation",
-            "patients": "/api/patients",
-            "nutrition": "/api/nutrition",
-            "reports": "/api/reports",
-            "notes": "/api/notes",
-            "tasks": "/api/tasks",
-            "email": "/api/email",
-            "push": "/api/push",
-            "alerts": "/api/alerts",
-            "calendar": "/api/calendar",
-            "field_survey": "/api/field-survey"
+            **API_ENDPOINTS,
         }
+    }
+
+
+@app.get("/api")
+def api_index():
+    return {
+        "name": "RHCF Seva API",
+        "version": APP_VERSION,
+        "status": "running",
+        "docs": "/docs",
+        "health": "/api/health",
+        "response_conventions": {
+            "default_list_behavior": "List endpoints return arrays by default for backward compatibility",
+            "paginated_behavior": "Use ?format=page on supported list endpoints to get {items, pagination}",
+            "strict_error_behavior": "Default errors stay legacy; use ?error_format=strict or header x-error-format: strict for structured errors",
+            "paginated_shape": {
+                "items": [],
+                "pagination": {
+                    "total": 0,
+                    "limit": 100,
+                    "offset": 0,
+                    "count": 0,
+                    "has_more": False,
+                },
+            },
+            "strict_error_shape": {
+                "error": {
+                    "code": "validation_error",
+                    "message": "Validation failed",
+                    "status": 422,
+                    "request_id": "uuid",
+                    "details": {"errors": []},
+                },
+                "meta": {"time_utc": "ISO-8601"},
+            },
+        },
+        "endpoints": API_ENDPOINTS,
     }
 
 
 @app.get("/api/health")
 def health_check():
-    return {"status": "healthy"}
+    return {
+        "status": "healthy",
+        "service": "rhcf-seva-api",
+        "version": APP_VERSION,
+        "time_utc": datetime.now(timezone.utc).isoformat(),
+    }
 
 
 @app.get("/api/audit-logs")

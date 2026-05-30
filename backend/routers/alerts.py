@@ -1,12 +1,20 @@
-from fastapi import APIRouter
+from fastapi import APIRouter, Query
 from database import get_db
+from utils.api_response import paginated
 from utils.audit import log_action
 
 router = APIRouter(prefix="/api/alerts", tags=["alerts"])
 
 
 @router.get("/pending")
-def get_pending_alerts():
+def get_pending_alerts(
+    response_format: str = Query(
+        default="list",
+        pattern="^(list|page)$",
+        alias="format",
+        description="Response format: list (default wrapper) or page",
+    ),
+):
     alerts = []
     audit_entries = []
     with get_db() as conn:
@@ -52,5 +60,8 @@ def get_pending_alerts():
 
     for action, entity_type, entity_id, details in audit_entries:
         log_action(action, entity_type, entity_id=entity_id, details=details)
+
+    if response_format == "page":
+        return paginated(alerts, len(alerts), len(alerts), 0)
 
     return {"alerts": alerts}

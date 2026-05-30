@@ -37,6 +37,17 @@ def test_alerts_contain_expected_fields():
         assert "priority" in alert
 
 
+def test_get_pending_alerts_page_format():
+    """Alerts endpoint should support optional page envelope."""
+    res = client.get("/api/alerts/pending?format=page", headers=HEADERS)
+    assert res.status_code == 200
+    body = res.json()
+    assert "items" in body
+    assert isinstance(body["items"], list)
+    assert "pagination" in body
+    assert isinstance(body["pagination"]["total"], int)
+
+
 # --- Translation ---
 
 def test_list_translation_languages():

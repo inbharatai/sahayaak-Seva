@@ -3,6 +3,7 @@ from fastapi.responses import Response
 from fastapi import Query
 from models import NoteCreate, NoteResponse, ReminderCreate, ReminderResponse
 from database import get_db
+from utils.api_response import paginated
 from utils.audit import log_action
 from datetime import datetime, timedelta, timezone
 import json
@@ -65,17 +66,27 @@ def _notify_reminder_created(reminder_id: int, title: str, description: str | No
 
 
 # --- Notes ---
-@router.get("/", response_model=list[NoteResponse])
+@router.get("/")
 def list_notes(
     limit: int = Query(default=100, ge=1, le=500),
     offset: int = Query(default=0, ge=0),
+    response_format: str = Query(
+        default="list",
+        pattern="^(list|page)$",
+        alias="format",
+        description="Response format: list (default) or page",
+    ),
 ):
     with get_db() as conn:
         rows = conn.execute(
             "SELECT * FROM notes ORDER BY updated_at DESC LIMIT ? OFFSET ?",
             (limit, offset),
         ).fetchall()
-        return [dict(r) for r in rows]
+        total = conn.execute("SELECT COUNT(*) AS cnt FROM notes").fetchone()["cnt"]
+        items = [dict(r) for r in rows]
+        if response_format == "page":
+            return paginated(items, total, limit, offset)
+        return items
 
 
 @router.post("/", response_model=NoteResponse)
@@ -129,26 +140,52 @@ def delete_note(note_id: int):
 
 
 # --- Reminders ---
-@router.get("/reminders/all", response_model=list[ReminderResponse])
+@router.get("/reminders/all")
 def list_reminders(
     limit: int = Query(default=100, ge=1, le=500),
     offset: int = Query(default=0, ge=0),
+    response_format: str = Query(
+        default="list",
+        pattern="^(list|page)$",
+        alias="format",
+        description="Response format: list (default) or page",
+    ),
 ):
     with get_db() as conn:
         rows = conn.execute(
             "SELECT * FROM reminders ORDER BY due_date ASC LIMIT ? OFFSET ?",
             (limit, offset),
         ).fetchall()
-        return [dict(r) for r in rows]
+        total = conn.execute("SELECT COUNT(*) AS cnt FROM reminders").fetchone()["cnt"]
+        items = [dict(r) for r in rows]
+        if response_format == "page":
+            return paginated(items, total, limit, offset)
+        return items
 
 
-@router.get("/reminders/pending", response_model=list[ReminderResponse])
-def pending_reminders():
+@router.get("/reminders/pending")
+def pending_reminders(
+    limit: int = Query(default=100, ge=1, le=500),
+    offset: int = Query(default=0, ge=0),
+    response_format: str = Query(
+        default="list",
+        pattern="^(list|page)$",
+        alias="format",
+        description="Response format: list (default) or page",
+    ),
+):
     with get_db() as conn:
         rows = conn.execute(
-            "SELECT * FROM reminders WHERE is_completed = 0 ORDER BY due_date ASC"
+            "SELECT * FROM reminders WHERE is_completed = 0 ORDER BY due_date ASC LIMIT ? OFFSET ?",
+            (limit, offset),
         ).fetchall()
-        return [dict(r) for r in rows]
+        total = conn.execute(
+            "SELECT COUNT(*) AS cnt FROM reminders WHERE is_completed = 0"
+        ).fetchone()["cnt"]
+        items = [dict(r) for r in rows]
+        if response_format == "page":
+            return paginated(items, total, limit, offset)
+        return items
 
 
 @router.post("/reminders", response_model=ReminderResponse)

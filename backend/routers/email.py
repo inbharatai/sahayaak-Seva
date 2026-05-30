@@ -1,6 +1,7 @@
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Query
 from database import get_db
 from models import EmailCredentials, EmailSend, EmailCompose
+from utils.api_response import paginated
 from utils.audit import log_action
 from utils.email_reader import (
     test_imap_connection, fetch_inbox, summarize_inbox,
@@ -51,12 +52,34 @@ def remove_credentials():
 
 
 @router.get("/inbox")
-def get_inbox(days: int = 7, limit: int = 20):
+def get_inbox(
+    days: int = 7,
+    limit: int = Query(default=20, ge=1, le=50),
+    offset: int = Query(default=0, ge=0),
+    response_format: str = Query(
+        default="list",
+        pattern="^(list|page)$",
+        alias="format",
+        description="Response format: list (default wrapper) or page",
+    ),
+):
     creds = _get_credentials()
     if not creds:
         raise HTTPException(400, "Email not configured")
     days = min(max(days, 1), 90)
-    limit = min(max(limit, 1), 50)
+
+    if response_format == "page":
+        fetch_limit = min(max(offset + limit, 1), 50)
+        emails = fetch_inbox(
+            creds["email"],
+            creds["app_password"],
+            creds.get("imap_host", "imap.gmail.com"),
+            days,
+            fetch_limit,
+        )
+        items = emails[offset: offset + limit]
+        return paginated(items, len(emails), limit, offset)
+
     emails = fetch_inbox(creds["email"], creds["app_password"], creds.get("imap_host", "imap.gmail.com"), days, limit)
     return {"emails": emails}
 

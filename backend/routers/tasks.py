@@ -1,6 +1,8 @@
 from fastapi import APIRouter, HTTPException
+from fastapi import Query
 from database import get_db
 from models import TaskCreate, TaskUpdate
+from utils.api_response import paginated
 from utils.audit import log_action
 from fastapi.responses import Response
 
@@ -15,15 +17,44 @@ def _ics_escape(s: str) -> str:
 
 
 @router.get("/")
-def list_tasks(status: str = None):
+def list_tasks(
+    status: str | None = None,
+    limit: int | None = Query(default=None, ge=1, le=500),
+    offset: int = Query(default=0, ge=0),
+    response_format: str = Query(
+        default="list",
+        pattern="^(list|page)$",
+        alias="format",
+        description="Response format: list (default) or page",
+    ),
+):
     with get_db() as conn:
         if status and status in ("active", "completed"):
-            rows = conn.execute(
-                "SELECT * FROM tasks WHERE status = ? ORDER BY due_at ASC", (status,)
-            ).fetchall()
+            if limit is None:
+                rows = conn.execute(
+                    "SELECT * FROM tasks WHERE status = ? ORDER BY due_at ASC", (status,)
+                ).fetchall()
+            else:
+                rows = conn.execute(
+                    "SELECT * FROM tasks WHERE status = ? ORDER BY due_at ASC LIMIT ? OFFSET ?",
+                    (status, limit, offset),
+                ).fetchall()
+            total = conn.execute(
+                "SELECT COUNT(*) AS cnt FROM tasks WHERE status = ?",
+                (status,),
+            ).fetchone()["cnt"]
         else:
-            rows = conn.execute("SELECT * FROM tasks ORDER BY due_at ASC").fetchall()
-    return [dict(r) for r in rows]
+            if limit is None:
+                rows = conn.execute("SELECT * FROM tasks ORDER BY due_at ASC").fetchall()
+            else:
+                rows = conn.execute("SELECT * FROM tasks ORDER BY due_at ASC LIMIT ? OFFSET ?", (limit, offset)).fetchall()
+            total = conn.execute("SELECT COUNT(*) AS cnt FROM tasks").fetchone()["cnt"]
+
+    items = [dict(r) for r in rows]
+    if response_format == "page":
+        effective_limit = limit if limit is not None else len(items)
+        return paginated(items, total, effective_limit, offset)
+    return items
 
 
 @router.post("/")

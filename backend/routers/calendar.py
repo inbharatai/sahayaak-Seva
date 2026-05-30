@@ -5,6 +5,7 @@ from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel
 from database import get_db
 from models import CalendarCredentials
+from utils.api_response import paginated
 from utils.audit import log_action
 from utils.calendar import (
     test_caldav_connection,
@@ -65,12 +66,27 @@ def remove_credentials():
 
 
 @router.get("/events")
-def get_events(days_ahead: int = Query(default=30, ge=1, le=365)):
+def get_events(
+    days_ahead: int = Query(default=30, ge=1, le=365),
+    limit: int = Query(default=100, ge=1, le=500),
+    offset: int = Query(default=0, ge=0),
+    response_format: str = Query(
+        default="list",
+        pattern="^(list|page)$",
+        alias="format",
+        description="Response format: list (default wrapper) or page",
+    ),
+):
     """List upcoming events from connected Google Calendar."""
     creds = _get_credentials()
     if not creds:
         raise HTTPException(400, "Google Calendar not configured")
     events = list_events(creds["email"], creds["app_password"], days_ahead)
+
+    if response_format == "page":
+        items = events[offset: offset + limit]
+        return paginated(items, len(events), limit, offset)
+
     return {"events": events}
 
 
