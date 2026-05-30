@@ -1,6 +1,6 @@
 const en = {
   app: {
-    name: "RHCF Seva",
+    name: "Sahaayak Seva",
     tagline: "Community Health Worker AI Platform",
   },
   common: {
@@ -84,7 +84,7 @@ const en = {
   },
   dashboard: {
     title: "Dashboard",
-    welcome: "Welcome to RHCF Seva — your AI-powered field assistant",
+    welcome: "Welcome to Sahaayak Seva — your AI-powered field assistant",
     children: "Children",
     mothers: "Mothers",
     visits: "Visits",
@@ -141,7 +141,7 @@ const en = {
     translate: "Translate",
     translation: "Translation",
     enter_text: "Enter text to translate...",
-    greeting: "Namaste! I am RHCF Seva",
+    greeting: "Namaste! I am Sahaayak Seva",
     greeting_sub: "Ask me about child health, nutrition, maternal care, or anything else",
     send: "Send",
     placeholder: "Type your message...",
@@ -457,7 +457,7 @@ const en = {
     no_analytics_data: "No analytics data available for this range.",
   },
   auth: {
-    title: "RHCF Seva",
+    title: "Sahaayak Seva",
     subtitle: "Secure access for field workers and supervisors",
     sign_in: "Sign In",
     create_account: "Create Account",
@@ -468,7 +468,7 @@ const en = {
     supabase_warning: "Supabase is not configured yet. Add NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY to .env.local",
   },
   landing: {
-    hero_title: "RHCF Seva",
+    hero_title: "Sahaayak Seva",
     brand_kicker: "Seva For Bharat",
     nav_cta: "Sign In",
     hero_badge: "Trusted AI workflow for Community Health Workers",
@@ -624,15 +624,15 @@ const en = {
     cta_kicker: "Ready to deploy",
     cta_title: "Everything a field worker needs in one trusted app.",
     cta_desc: "Built for Bharat's frontline — open, free, and always improving.",
-    cta_primary: "Start With RHCF Seva",
+    cta_primary: "Start With Sahaayak Seva",
     cta_secondary: "Sign In To Dashboard",
     email_title: "Gmail built right into your workspace",
-    email_desc: "No more switching apps. Read your inbox, let AI compose replies in any language, and send — all without leaving RHCF Seva. Just your Gmail and app password.",
+    email_desc: "No more switching apps. Read your inbox, let AI compose replies in any language, and send — all without leaving Sahaayak Seva. Just your Gmail and app password.",
     email_chip_1: "Read inbox",
     email_chip_2: "AI compose in 3 languages",
     email_chip_3: "Send & reply",
     email_chip_4: "No SMTP setup needed",
-    email_mock_header: "RHCF Seva Mail",
+    email_mock_header: "Sahaayak Seva Mail",
     email_mock_sender: "District Officer",
     email_mock_subject: "Re: Vaccination drive schedule",
     email_mock_ai_label: "AI Compose",
@@ -722,7 +722,7 @@ const en = {
     doctor_registration: "Registration No.",
     doctor_registration_placeholder: "MCI-12345",
     doctor_clinic: "Clinic Name",
-    doctor_clinic_placeholder: "RHCF Health Center",
+    doctor_clinic_placeholder: "Sahaayak Seva Health Center",
     doctor_address: "Address",
     doctor_address_placeholder: "Village Road, District, State",
   },
@@ -1017,7 +1017,7 @@ const en = {
     present_absent: "Present / Absent",
     medical_info: "Medical Readings",
     under_treatment: "Under Treatment",
-    aware_rhcf: "Aware of RHCF",
+    aware_rhcf: "Aware of Sahaayak Seva",
     patient_illness: "Patient Illness",
     eye_test: "Eye Test Done",
     bp_reading: "BP Reading",
@@ -1038,7 +1038,7 @@ const en = {
     gender_other: "Other",
     presence_present: "Present",
     presence_absent: "Absent",
-    treatment_rhcf: "RHCF",
+    treatment_rhcf: "Sahaayak Seva",
     treatment_others: "Others",
     treatment_no: "No",
     response_id: "Response ID",
@@ -1047,7 +1047,7 @@ const en = {
     export_section_worker: "WORKER & SYSTEM",
     export_section_patient: "PATIENT INFORMATION",
     export_section_medical: "MEDICAL",
-    export_footer: "— RHCF Seva",
+    export_footer: "— Sahaayak Seva",
     label_date: "Date",
     label_gps: "GPS",
     label_next_visit: "Next Visit",
@@ -1100,3 +1100,4 @@ const en = {
 
 export type Translations = typeof en;
 export default en;
+

@@ -2,18 +2,22 @@
 
 import { useEffect, useState } from 'react';
 
-const STORAGE_KEY = 'rhcf-theme';
+const STORAGE_KEY = 'sahaayak-theme';
+const LEGACY_STORAGE_KEY = 'rhcf-theme';
 
 export default function ThemeToggle() {
   const [dark, setDark] = useState(false);
 
   useEffect(() => {
     try {
-      const saved = localStorage.getItem(STORAGE_KEY);
+      const saved = localStorage.getItem(STORAGE_KEY) ?? localStorage.getItem(LEGACY_STORAGE_KEY);
       const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
       const isDark = saved === 'dark' || (!saved && prefersDark);
       setDark(isDark);
       document.documentElement.classList.toggle('dark', isDark);
+      if (saved && localStorage.getItem(STORAGE_KEY) === null) {
+        localStorage.setItem(STORAGE_KEY, saved);
+      }
     } catch {
       // localStorage may be unavailable in private mode
     }
@@ -25,6 +29,7 @@ export default function ThemeToggle() {
     document.documentElement.classList.toggle('dark', next);
     try {
       localStorage.setItem(STORAGE_KEY, next ? 'dark' : 'light');
+      localStorage.removeItem(LEGACY_STORAGE_KEY);
     } catch { /* ignore */ }
   }
 

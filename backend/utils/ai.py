@@ -176,7 +176,7 @@ def _preprocess_image_for_ocr(image_bytes: bytes, mime_type: str = "image/jpeg")
         return image_bytes, mime_type
 
 
-SYSTEM_PROMPT = """You are RHCF Seva, an AI assistant for Community Health Workers in India.
+SYSTEM_PROMPT = """You are Sahaayak Seva, an AI assistant for Community Health Workers in India.
 You help with:
 - Child growth monitoring and nutrition advice
 - Maternal health tracking
@@ -2128,3 +2128,4 @@ def get_offline_nutrition(category: str, vegetarian: bool, language: str = "en")
         ),
     }
     return data.get(category, "Category not found. Options: infant, toddler, pregnant, lactating")
+

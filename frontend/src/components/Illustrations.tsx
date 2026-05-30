@@ -28,7 +28,7 @@ export function DeviceMockup() {
           <rect x="60" y="70" width="300" height="80" rx="16" fill="#fff7ed" />
           <circle cx="90" cy="110" r="14" fill="#ff9933" opacity="0.3" />
           <text x="110" y="115" fontSize="18" fontWeight="600" fill="#1f2937" fontFamily="system-ui, sans-serif">
-            RHCF Seva
+            Sahaayak Seva
           </text>
 
           <g>
@@ -180,3 +180,4 @@ export function FieldWorkIllustration() {
     </svg>
   );
 }
+

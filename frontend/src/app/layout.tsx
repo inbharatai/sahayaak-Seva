@@ -28,18 +28,18 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en">
       <head>
         {/* eslint-disable-next-line @next/next/no-sync-scripts */}
-        <script dangerouslySetInnerHTML={{ __html: `(function(){try{var t=localStorage.getItem('rhcf-theme');if(t==='dark'||(t===null&&window.matchMedia('(prefers-color-scheme:dark)').matches)){document.documentElement.classList.add('dark');}}catch(e){}})();` }} />
+        <script dangerouslySetInnerHTML={{ __html: `(function(){try{var t=localStorage.getItem('sahaayak-theme');if(t===null){var legacy=localStorage.getItem('rhcf-theme');if(legacy!==null){t=legacy;localStorage.setItem('sahaayak-theme',legacy);}}if(t==='dark'||(t===null&&window.matchMedia('(prefers-color-scheme:dark)').matches)){document.documentElement.classList.add('dark');}}catch(e){}})();` }} />
         <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=5, viewport-fit=cover" />
         <meta name="theme-color" content="#388e3c" />
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-        <meta name="apple-mobile-web-app-title" content="RHCF Seva" />
+        <meta name="apple-mobile-web-app-title" content="Sahaayak Seva" />
         <meta name="mobile-web-app-capable" content="yes" />
         <link rel="manifest" href="/manifest.json" />
         <link rel="icon" href="/favicon.ico" sizes="48x48" />
-        <link rel="icon" href="/icons/logo-192.png" type="image/png" sizes="192x192" />
+        <link rel="icon" href="/icons/icon-192.svg" type="image/svg+xml" sizes="192x192" />
         <link rel="apple-touch-icon" href="/icons/logo-180.png" />
-        <title>RHCF Seva</title>
+        <title>Sahaayak Seva</title>
         <meta name="description" content="AI-powered platform for Community Health Workers" />
       </head>
       <body className={`bg-gray-50 dark:bg-gray-950 ${isLanding ? 'min-h-screen' : 'h-screen-safe overflow-hidden'}`}>
@@ -75,3 +75,4 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     </html>
   );
 }
+

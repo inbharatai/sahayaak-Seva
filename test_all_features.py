@@ -1,5 +1,5 @@
 """
-RHCF Seva core live validation.
+Sahaayak Seva core live validation.
 Focuses on health, transcribe/voice extraction, patients, prescriptions, media, and reports.
 Intentionally excludes news, schemes, and Serper-backed flows.
 """

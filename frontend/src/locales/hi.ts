@@ -1,6 +1,6 @@
 const hi = {
   app: {
-    name: "RHCF Seva",
+    name: "Sahaayak Seva",
     tagline: "सामुदायिक स्वास्थ्य कार्यकर्ता AI प्लेटफॉर्म"
   },
   common: {
@@ -719,7 +719,7 @@ const hi = {
     doctor_registration: "पंजीकरण संख्या",
     doctor_registration_placeholder: "MCI-12345",
     doctor_clinic: "क्लिनिक का नाम",
-    doctor_clinic_placeholder: "RHCF स्वास्थ्य केंद्र",
+    doctor_clinic_placeholder: "Sahaayak Seva स्वास्थ्य केंद्र",
     doctor_address: "पता",
     doctor_address_placeholder: "गांव रोड, जिला, राज्य",
   },
@@ -1017,7 +1017,7 @@ const hi = {
     present_absent: "उपस्थित / अनुपस्थित",
     medical_info: "चिकित्सा रीडिंग",
     under_treatment: "उपचार में",
-    aware_rhcf: "RHCF की जानकारी",
+    aware_rhcf: "Sahaayak Seva की जानकारी",
     patient_illness: "रोगी की बीमारी",
     eye_test: "नेत्र परीक्षण",
     bp_reading: "BP रीडिंग",
@@ -1038,7 +1038,7 @@ const hi = {
     gender_other: "अन्य",
     presence_present: "उपस्थित",
     presence_absent: "अनुपस्थित",
-    treatment_rhcf: "RHCF",
+    treatment_rhcf: "Sahaayak Seva",
     treatment_others: "अन्य",
     treatment_no: "नहीं",
     response_id: "रिस्पॉन्स ID",
@@ -1047,7 +1047,7 @@ const hi = {
     export_section_worker: "कार्यकर्ता एवं सिस्टम",
     export_section_patient: "रोगी जानकारी",
     export_section_medical: "चिकित्सा",
-    export_footer: "— RHCF Seva",
+    export_footer: "— Sahaayak Seva",
     label_date: "दिनांक",
     label_gps: "GPS",
     label_next_visit: "अगली विज़िट",
@@ -1099,3 +1099,4 @@ const hi = {
 };
 
 export default hi;
+

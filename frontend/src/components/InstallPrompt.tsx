@@ -8,7 +8,8 @@ type BeforeInstallPromptEvent = Event & {
   userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
 };
 
-const DISMISS_KEY = 'rhcf-pwa-install-dismissed';
+const DISMISS_KEY = 'sahaayak-pwa-install-dismissed';
+const LEGACY_DISMISS_KEY = 'rhcf-pwa-install-dismissed';
 
 function isIOS(): boolean {
   if (typeof navigator === 'undefined') return false;
@@ -33,7 +34,7 @@ export default function InstallPrompt() {
     // Already installed or previously dismissed — don't show
     if (isInStandaloneMode()) return;
     try {
-      if (localStorage.getItem(DISMISS_KEY)) return;
+      if (localStorage.getItem(DISMISS_KEY) || localStorage.getItem(LEGACY_DISMISS_KEY)) return;
     } catch {
       return;
     }
@@ -57,7 +58,10 @@ export default function InstallPrompt() {
   if (dismissed || (!showAndroid && !showIOS)) return null;
 
   function handleDismiss() {
-    try { localStorage.setItem(DISMISS_KEY, '1'); } catch { /* ignore */ }
+    try {
+      localStorage.setItem(DISMISS_KEY, '1');
+      localStorage.removeItem(LEGACY_DISMISS_KEY);
+    } catch { /* ignore */ }
     setDismissed(true);
   }
 
@@ -74,15 +78,15 @@ export default function InstallPrompt() {
     <div className="fixed bottom-0 left-0 right-0 z-50 p-3 pb-safe print:hidden">
       <div className="max-w-lg mx-auto bg-white dark:bg-gray-900 rounded-2xl shadow-2xl border border-gray-200 dark:border-gray-700 p-4 flex items-start gap-3">
         <Image
-          src="/icons/logo-192.png"
-          alt="RHCF Seva"
+          src="/icons/logo-namaste.svg"
+          alt="Sahaayak Seva"
           width={48}
           height={48}
           className="w-12 h-12 rounded-xl flex-shrink-0 object-contain"
         />
         <div className="flex-1 min-w-0">
           <p className="font-semibold text-gray-900 dark:text-gray-100 text-sm leading-tight">
-            Install RHCF Seva
+            Install Sahaayak Seva
           </p>
 
           {showAndroid && (
@@ -122,3 +126,4 @@ export default function InstallPrompt() {
     </div>
   );
 }
+

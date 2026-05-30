@@ -17,7 +17,7 @@ def test_root_endpoint():
     res = client.get("/")
     assert res.status_code == 200
     body = res.json()
-    assert body["name"] == "RHCF Seva"
+    assert body["name"] == "Sahaayak Seva"
     assert body["version"] == "1.0.0"
     assert "endpoints" in body
 
@@ -26,7 +26,7 @@ def test_api_index_endpoint():
     res = client.get("/api")
     assert res.status_code == 200
     body = res.json()
-    assert body["name"] == "RHCF Seva API"
+    assert body["name"] == "Sahaayak Seva API"
     assert body["version"] == "1.0.0"
     assert "response_conventions" in body
     assert "endpoints" in body
@@ -286,3 +286,4 @@ def test_audit_logs_entity_type_special_chars():
 def test_sanitize_custom_max_length():
     result = _sanitize("a" * 200, max_length=50)
     assert len(result) == 50
+

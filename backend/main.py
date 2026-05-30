@@ -129,7 +129,7 @@ def _fire_due_reminders():
                         email_creds["app_password"],
                         email_creds["email"],
                         f"⏰ Reminder Due: {title}",
-                        f"Your reminder is now due.\n\nTitle: {title}\nDetails: {desc}\nDue: {reminder['due_date']}\n\n— RHCF Seva",
+                        f"Your reminder is now due.\n\nTitle: {title}\nDetails: {desc}\nDue: {reminder['due_date']}\n\n— Sahaayak Seva",
                     )
             except Exception as e:
                 logger.warning("Reminder email failed for id=%s: %s", reminder["id"], e)
@@ -321,7 +321,7 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(
-    title="RHCF Seva API",
+    title="Sahaayak Seva API",
     description="AI-powered platform for Community Health Workers and government service delivery",
     version=APP_VERSION,
     lifespan=lifespan
@@ -333,7 +333,15 @@ app.add_middleware(
     allow_origins=CORS_ORIGINS,
     allow_credentials=True,
     allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
-    allow_headers=["Content-Type", "x-api-key", "x-request-id", "x-error-format", "x-sahaayak-error-format"],
+    allow_headers=[
+        "Content-Type",
+        "Authorization",
+        "x-user-ref",
+        "x-api-key",
+        "x-request-id",
+        "x-error-format",
+        "x-sahaayak-error-format",
+    ],
 )
 
 
@@ -453,7 +461,7 @@ app.include_router(fhir.router)
 @app.get("/")
 def root():
     return {
-        "name": "RHCF Seva",
+        "name": "Sahaayak Seva",
         "version": APP_VERSION,
         "status": "running",
         "endpoints": {
@@ -467,7 +475,7 @@ def root():
 @app.get("/api")
 def api_index():
     return {
-        "name": "RHCF Seva API",
+        "name": "Sahaayak Seva API",
         "version": APP_VERSION,
         "status": "running",
         "docs": "/docs",
@@ -505,7 +513,7 @@ def api_index():
 def health_check():
     return {
         "status": "healthy",
-        "service": "rhcf-seva-api",
+        "service": "sahaayak-seva-api",
         "version": APP_VERSION,
         "time_utc": datetime.now(timezone.utc).isoformat(),
     }
@@ -644,4 +652,5 @@ if __name__ == "__main__":
     import uvicorn
     port = int(os.environ.get("PORT", 8001))
     uvicorn.run("main:app", host="0.0.0.0", port=port, reload=True)
+
 

@@ -122,7 +122,7 @@ export async function exportPrescriptionPdf(
   const margin = 12;
   const contentWidth = pw - margin * 2;
 
-  // RHCF brand color
+  // Sahaayak brand color
   const brandR = 34, brandG = 120, brandB = 74; // green
 
   // ── Green accent border ──
@@ -134,7 +134,7 @@ export async function exportPrescriptionPdf(
   doc.setFillColor(brandR, brandG, brandB);
   doc.rect(6, 6, pw - 12, 22, 'F');
 
-  // Try to load RHCF logo
+  // Try to load Sahaayak logo
   try {
     const logoRes = await fetch('/icons/logo-512.png');
     if (logoRes.ok) {
@@ -149,9 +149,9 @@ export async function exportPrescriptionPdf(
 
   setFont(doc, fontName, 'bold', 16);
   doc.setTextColor(255, 255, 255);
-  doc.text('RHCF Seva', 34, 18);
+  doc.text('Sahaayak Seva', 34, 18);
   setFont(doc, fontName, 'normal', 8);
-  doc.text('Rural Health Care Foundation', 34, 24);
+  doc.text('Sahaayak Seva', 34, 24);
 
   setFont(doc, fontName, 'bold', 10);
   doc.text('PRESCRIPTION', pw - margin, 18, { align: 'right' });
@@ -386,7 +386,7 @@ export async function exportPrescriptionPdf(
   doc.line(margin, ph - 18, pw - margin, ph - 18);
   setFont(doc, fontName, 'italic', 7);
   doc.setTextColor(100, 100, 100);
-  doc.text('RHCF Seva — Rural Health Care Foundation', margin, ph - 13);
+  doc.text('Sahaayak Seva — Sahaayak Seva', margin, ph - 13);
   doc.text(data.disclaimer || 'DRAFT — Must be reviewed and signed by a licensed physician before use', pw / 2, ph - 9, { align: 'center' });
   doc.setTextColor(0, 0, 0);
 
@@ -404,3 +404,4 @@ function sectionHeader(doc: jsPDF, fontName: string, title: string, x: number, y
   doc.setTextColor(0, 0, 0);
   return y + 10;
 }
+

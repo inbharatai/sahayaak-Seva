@@ -1,4 +1,4 @@
-"""FHIR export endpoints backed by RHCF Seva's existing relational model.
+"""FHIR export endpoints backed by Sahaayak Seva's existing relational model.
 
 These endpoints provide a practical FHIR starting point and intentionally keep
 mappings conservative and transparent.
@@ -318,3 +318,4 @@ def export_diagnostic_reports(
     total = len(resources)
     paged = resources[offset: offset + count]
     return _bundle(paged, total, count, offset)
+

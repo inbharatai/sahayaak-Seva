@@ -49,7 +49,7 @@ export default function AuthScreen() {
     <div className="min-h-screen bg-gradient-to-b from-seva-50 to-white flex items-center justify-center p-4">
       <div className="w-full max-w-md bg-white rounded-2xl border shadow-sm p-6 space-y-5">
         <div className="text-center">
-          <Image src="/icons/logo-192.png" alt="RHCF Seva" width={48} height={48} className="rounded-xl mx-auto mb-2" />
+          <Image src="/icons/logo-namaste.svg" alt="Sahaayak Seva" width={48} height={48} className="rounded-xl mx-auto mb-2" />
           <h1 className="text-2xl font-bold text-gray-900">{t('auth.title')}</h1>
           <p className="text-sm text-gray-500 mt-1">{t('auth.subtitle')}</p>
         </div>
@@ -111,3 +111,4 @@ export default function AuthScreen() {
     </div>
   );
 }
+

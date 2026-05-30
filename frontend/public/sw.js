@@ -28,8 +28,8 @@ async function syncPendingReminderNotifications() {
       await self.registration.showNotification(reminder.title, {
         body: reminder.description || `Due ${new Date(reminder.due_date).toLocaleString()}`,
         tag: key,
-        icon: '/icons/logo-192.png',
-        badge: '/icons/logo-192.png',
+        icon: '/icons/logo-namaste.svg',
+        badge: '/icons/logo-namaste.svg',
         data: { url: '/reports' },
       });
       seenReminderKeys.add(key);
@@ -139,7 +139,7 @@ self.addEventListener('fetch', (event) => {
 });
 
 self.addEventListener('push', (event) => {
-  let data = { title: 'RHCF Seva', body: 'You have a notification', url: '/' };
+  let data = { title: 'Sahaayak Seva', body: 'You have a notification', url: '/' };
   try {
     if (event.data) {
       data = Object.assign(data, event.data.json());
@@ -150,8 +150,8 @@ self.addEventListener('push', (event) => {
   event.waitUntil(
     self.registration.showNotification(data.title, {
       body: data.body,
-      icon: '/icons/logo-192.png',
-      badge: '/icons/logo-192.png',
+      icon: '/icons/logo-namaste.svg',
+      badge: '/icons/logo-namaste.svg',
       data: { url: data.url || '/' },
     })
   );
@@ -175,3 +175,4 @@ self.addEventListener('notificationclick', (event) => {
     })
   );
 });
+

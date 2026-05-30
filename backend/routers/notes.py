@@ -38,7 +38,7 @@ def _notify_reminder_created(reminder_id: int, title: str, description: str | No
                 email_creds["app_password"],
                 email_creds["email"],
                 f"✅ Reminder Set: {title}",
-                f"A new reminder has been created.\n\nTitle: {title}\nDetails: {description or 'N/A'}\nDue: {due_date.isoformat()}\n\n— RHCF Seva",
+                f"A new reminder has been created.\n\nTitle: {title}\nDetails: {description or 'N/A'}\nDue: {due_date.isoformat()}\n\n— Sahaayak Seva",
             )
     except Exception as e:
         logger.warning("Reminder creation email failed for id=%s: %s", reminder_id, e)
@@ -294,3 +294,4 @@ def export_reminder_ical(reminder_id: int):
         media_type="text/calendar",
         headers={"Content-Disposition": f'attachment; filename="{safe_filename}.ics"'},
     )
+

@@ -457,7 +457,7 @@ def daily_summary(
         return result
 
     prompt = (
-        "You are an NGO field operations analyst for RHCF (Rural Health Care Foundation) in India.\n"
+        "You are an NGO field operations analyst for Sahaayak Seva in India.\n"
         "Based on the following day's field activity data, generate a concise daily summary.\n\n"
         f"{context_text}\n\n"
         "Return ONLY valid JSON with these keys:\n"
@@ -511,3 +511,4 @@ def daily_summary(
     while len(_daily_summary_cache) > _SUMMARY_CACHE_MAX:
         _daily_summary_cache.popitem(last=False)
     return result
+

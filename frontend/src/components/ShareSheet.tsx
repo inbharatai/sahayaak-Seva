@@ -31,7 +31,7 @@ export default function ShareSheet({ isOpen, onClose, text, title }: ShareSheetP
   };
 
   const handleNative = async () => {
-    await nativeShare({ title: title || 'RHCF Seva', text });
+    await nativeShare({ title: title || 'Sahaayak Seva', text });
     onClose();
   };
 
@@ -72,3 +72,4 @@ export default function ShareSheet({ isOpen, onClose, text, title }: ShareSheetP
     </>
   );
 }
+

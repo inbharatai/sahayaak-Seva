@@ -1,23 +1,32 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="192" height="192" viewBox="0 0 192 192">
   <defs>
-    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" style="stop-color:#064e3b;stop-opacity:1" />
-      <stop offset="100%" style="stop-color:#059669;stop-opacity:1" />
+    <linearGradient id="bg" x1="12%" y1="8%" x2="88%" y2="92%">
+      <stop offset="0%" stop-color="#065f46"/>
+      <stop offset="100%" stop-color="#10b981"/>
     </linearGradient>
-    <linearGradient id="hands" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" style="stop-color:#fbbf24;stop-opacity:1" />
-      <stop offset="100%" style="stop-color:#f59e0b;stop-opacity:1" />
-    </linearGradient>
+    <radialGradient id="glow" cx="50%" cy="44%" r="54%">
+      <stop offset="0%" stop-color="#fef3c7" stop-opacity="0.45"/>
+      <stop offset="100%" stop-color="#fef3c7" stop-opacity="0"/>
+    </radialGradient>
   </defs>
-  <rect width="192" height="192" rx="40" fill="url(#bg)"/>
-  <g transform="translate(96,82)" fill="url(#hands)">
-    <path d="M-4,8 C-4,-10 -18,-32 -18,-42 C-18,-48 -14,-52 -10,-52 C-6,-52 -4,-48 -4,-42 L-4,-30 C-4,-36 -8,-54 -8,-60 C-8,-66 -4,-70 0,-70 C4,-70 8,-66 8,-60 C8,-54 4,-36 4,-30 L4,-42 C4,-48 6,-52 10,-52 C14,-52 18,-48 18,-42 C18,-32 4,-10 4,8 Z" opacity="0.95"/>
-    <rect x="-16" y="10" width="32" height="6" rx="3" fill="#FF9933" opacity="0.9"/>
-    <rect x="-16" y="18" width="32" height="6" rx="3" fill="#1e40af" opacity="0.7"/>
+
+  <rect width="192" height="192" rx="44" fill="url(#bg)"/>
+  <circle cx="96" cy="90" r="68" fill="url(#glow)"/>
+
+  <g>
+    <rect x="72" y="52" width="22" height="82" rx="11" fill="#f7c89a" transform="rotate(-12 83 93)"/>
+    <rect x="98" y="52" width="22" height="82" rx="11" fill="#f7c89a" transform="rotate(12 109 93)"/>
+
+    <ellipse cx="90" cy="99" rx="7" ry="16" fill="#e7a873" transform="rotate(-18 90 99)"/>
+    <ellipse cx="102" cy="99" rx="7" ry="16" fill="#e7a873" transform="rotate(18 102 99)"/>
+
+    <path d="M96 58 L96 134" stroke="#f3b37e" stroke-width="3" stroke-linecap="round" opacity="0.75"/>
+
+    <rect x="70" y="126" width="24" height="12" rx="6" fill="#fb923c" transform="rotate(-12 82 132)"/>
+    <rect x="98" y="126" width="24" height="12" rx="6" fill="#22c55e" transform="rotate(12 110 132)"/>
   </g>
-  <circle cx="96" cy="28" r="3" fill="#fde68a" opacity="0.8"/>
-  <circle cx="80" cy="36" r="2" fill="#fde68a" opacity="0.5"/>
-  <circle cx="112" cy="36" r="2" fill="#fde68a" opacity="0.5"/>
-  <text x="96" y="145" font-family="system-ui, -apple-system, sans-serif" font-size="22" fill="white" text-anchor="middle" font-weight="700" letter-spacing="2">RHCF</text>
-  <text x="96" y="167" font-family="system-ui, -apple-system, sans-serif" font-size="14" fill="#a7f3d0" text-anchor="middle" font-weight="600" letter-spacing="3">SEVA</text>
+
+  <circle cx="96" cy="34" r="5" fill="#fde047"/>
+  <circle cx="80" cy="42" r="2.5" fill="#fde68a" opacity="0.75"/>
+  <circle cx="112" cy="42" r="2.5" fill="#fde68a" opacity="0.75"/>
 </svg>

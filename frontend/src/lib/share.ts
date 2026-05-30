@@ -92,20 +92,20 @@ export function openWhatsAppShare(text: string, phoneNumber?: string) {
 }
 
 export function buildNoteShareText(title: string, content: string) {
-  return `${title}\n\n${content}\n\nShared from RHCF Seva`;
+  return `${title}\n\n${content}\n\nShared from Sahaayak Seva`;
 }
 
 export function buildReportShareText(title: string, content: string, summary: string) {
-  return `${title}\n\n${summary}\n\n${content || ''}\n\nShared from RHCF Seva`;
+  return `${title}\n\n${summary}\n\n${content || ''}\n\nShared from Sahaayak Seva`;
 }
 
 export function buildReminderShareText(title: string, description: string, dueDate: string) {
-  return `${title}\n\n${description || ''}\nDue: ${dueDate}\n\nShared from RHCF Seva`;
+  return `${title}\n\n${description || ''}\nDue: ${dueDate}\n\nShared from Sahaayak Seva`;
 }
 
 export function buildDocumentShareText(filename: string, extractedText: string, category?: string | null) {
   const categoryLine = category ? `Category: ${category}\n` : '';
-  return `${filename}\n${categoryLine}\n${extractedText || 'No extracted text available.'}\n\nShared from RHCF Seva`;
+  return `${filename}\n${categoryLine}\n${extractedText || 'No extracted text available.'}\n\nShared from Sahaayak Seva`;
 }
 
 export function downloadReminderIcs(reminderId: number, apiBase: string) {
@@ -117,3 +117,4 @@ export function downloadReminderIcs(reminderId: number, apiBase: string) {
   a.click();
   document.body.removeChild(a);
 }
+

@@ -1,6 +1,6 @@
 const bn = {
   app: {
-    name: "RHCF Seva",
+    name: "Sahaayak Seva",
     tagline: "কমিউনিটি স্বাস্থ্য কর্মী AI প্ল্যাটফর্ম"
   },
   common: {
@@ -1017,7 +1017,7 @@ const bn = {
     present_absent: "উপস্থিত / অনুপস্থিত",
     medical_info: "চিকিৎসা তথ্য",
     under_treatment: "চিকিৎসাধীন",
-    aware_rhcf: "RHCF সম্পর্কে জানেন",
+    aware_rhcf: "Sahaayak Seva সম্পর্কে জানেন",
     patient_illness: "রোগীর অসুস্থতা",
     eye_test: "চোখের পরীক্ষা",
     bp_reading: "BP রিডিং",
@@ -1038,7 +1038,7 @@ const bn = {
     gender_other: "অন্যান্য",
     presence_present: "উপস্থিত",
     presence_absent: "অনুপস্থিত",
-    treatment_rhcf: "RHCF",
+    treatment_rhcf: "Sahaayak Seva",
     treatment_others: "অন্যান্য",
     treatment_no: "না",
     response_id: "রেসপন্স ID",
@@ -1047,7 +1047,7 @@ const bn = {
     export_section_worker: "কর্মী ও সিস্টেম",
     export_section_patient: "রোগীর তথ্য",
     export_section_medical: "চিকিৎসা",
-    export_footer: "— RHCF Seva",
+    export_footer: "— Sahaayak Seva",
     label_date: "তারিখ",
     label_gps: "GPS",
     label_next_visit: "পরবর্তী ভিজিট",
@@ -1099,3 +1099,4 @@ const bn = {
 };
 
 export default bn;
+

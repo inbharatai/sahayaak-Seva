@@ -4,7 +4,7 @@
 
 <!-- Hero Banner -->
 <a href="https://github.com/inbharatai/RHCF-Seva">
-<img src="docs/images/banner.svg" alt="RHCF Seva Banner" width="100%"/>
+<img src="docs/images/banner.svg" alt="Sahaayak Seva Banner" width="100%"/>
 </a>
 
 <br/><br/>
@@ -57,9 +57,9 @@
 
 <br/>
 
-## What is RHCF Seva?
+## What is Sahaayak Seva?
 
-**RHCF Seva** (&#2360;&#2361;&#2366;&#2351;&#2325; &#2360;&#2375;&#2357;&#2366; -- *"Helpful Service"* in Hindi) is an AI-powered field assistant designed for **India's 1.4 million Community Health Workers**. It combines child growth monitoring, maternal health tracking, AI chat, voice I/O, document scanning, visual health screening, a patient media vault, government scheme lookup, nutrition guidance, and multilingual workflows -- built for low-bandwidth, high-impact environments with a shipped UI in **English, Hindi, and Bengali** today.
+**Sahaayak Seva** (&#2360;&#2361;&#2366;&#2351;&#2325; &#2360;&#2375;&#2357;&#2366; -- *"Helpful Service"* in Hindi) is an AI-powered field assistant designed for **India's 1.4 million Community Health Workers**. It combines child growth monitoring, maternal health tracking, AI chat, voice I/O, document scanning, visual health screening, a patient media vault, government scheme lookup, nutrition guidance, and multilingual workflows -- built for low-bandwidth, high-impact environments with a shipped UI in **English, Hindi, and Bengali** today.
 
 <div align="center">
 
@@ -88,7 +88,7 @@
 
 <div align="center">
 
-<img src="docs/images/features.svg" alt="RHCF Seva Features" width="100%"/>
+<img src="docs/images/features.svg" alt="Sahaayak Seva Features" width="100%"/>
 
 </div>
 
@@ -159,7 +159,7 @@
 <div align="center">
 
 ### Landing Page
-<img src="docs/images/landing-page.png" alt="RHCF Seva Landing Page" width="100%"/>
+<img src="docs/images/landing-page.png" alt="Sahaayak Seva Landing Page" width="100%"/>
 
 <br/>
 
@@ -744,7 +744,7 @@ This project is licensed under the **MIT License** -- see the [LICENSE](LICENSE)
 
 <br/>
 
-<img src="frontend/public/icons/logo-192.png" alt="RHCF Seva" width="48"/>
+<img src="frontend/public/icons/logo-namaste.svg" alt="Sahaayak Seva" width="48"/>
 
 <br/>
 
@@ -769,7 +769,7 @@ This project is licensed under the **MIT License** -- see the [LICENSE](LICENSE)
 ![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=flat-square&logo=typescript&logoColor=white)
 ![Tailwind](https://img.shields.io/badge/Tailwind-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white)
 
-<sub>If RHCF Seva helped you, give it a star -- it means the world to us!</sub>
+<sub>If Sahaayak Seva helped you, give it a star -- it means the world to us!</sub>
 
 <br/>
 
@@ -778,4 +778,5 @@ This project is licensed under the **MIT License** -- see the [LICENSE](LICENSE)
 </div>
 
 <img src="https://capsule-render.vercel.app/api?type=waving&color=gradient&customColorList=12,20,28&height=100&section=footer" width="100%"/>
+
 
