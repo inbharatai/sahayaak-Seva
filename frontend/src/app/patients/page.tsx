@@ -7,6 +7,7 @@ import { useTranslation } from '@/lib/i18n';
 import { mediaToScreeningImage } from '@/lib/media';
 import MedicalDisclaimer from '@/components/MedicalDisclaimer';
 import ConversationRecorder from '@/components/ConversationRecorder';
+import PatientMediaVault from '@/components/PatientMediaVault';
 import type { Patient, PatientType, GrowthResult, ScreeningResult, PatientStats, PatientAlert, Prescription, PrescriptionDraft } from '@/lib/types';
 
 const PATIENT_TYPES: PatientType[] = ['child', 'mother', 'adult', 'elderly'];
@@ -619,6 +620,8 @@ export default function PatientsPage() {
                         )}
                       </div>
                     )}
+
+                    <PatientMediaVault patient={patient} />
                   </div>
                 )}
 

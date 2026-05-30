@@ -22,9 +22,10 @@ GROQ_API_KEY = os.getenv("GROQ_API_KEY", "")
 
 def get_client():
     global client, API_KEY
-    # Re-read env vars in case the worker started before .env was loaded
-    if not API_KEY:
-        API_KEY = os.getenv("OPENAI_API_KEY", "")
+    current_key = os.getenv("OPENAI_API_KEY", "")
+    if current_key != API_KEY:
+        API_KEY = current_key
+        client = None
     if client is None and API_KEY:
         try:
             client = OpenAI(api_key=API_KEY)
@@ -38,8 +39,10 @@ def get_client():
 def get_groq_client():
     """Return a Groq client for Whisper STT, or None if key missing."""
     global groq_client, GROQ_API_KEY
-    if not GROQ_API_KEY:
-        GROQ_API_KEY = os.getenv("GROQ_API_KEY", "")
+    current_key = os.getenv("GROQ_API_KEY", "")
+    if current_key != GROQ_API_KEY:
+        GROQ_API_KEY = current_key
+        groq_client = None
     if groq_client is None and GROQ_API_KEY:
         try:
             groq_client = Groq(api_key=GROQ_API_KEY)
@@ -1826,6 +1829,103 @@ def _confidence_from_validation_issues(validation_issues: list[str]) -> str:
     return "low"
 
 
+def _empty_extracted_data_for_mode(mode: str) -> dict:
+    empty, _ = _validate_extracted_data(mode, {})
+    return empty if isinstance(empty, dict) else {}
+
+
+def _classify_ai_provider_error(exc: Exception) -> tuple[str, str]:
+    message = str(exc)
+    lowered = message.lower()
+
+    if "insufficient_quota" in lowered or "quota" in lowered or "billing" in lowered:
+        return "quota_exceeded", "AI extraction is temporarily unavailable because the configured OpenAI account has no remaining quota."
+    if "invalid_api_key" in lowered or "incorrect api key" in lowered:
+        return "invalid_api_key", "AI extraction is unavailable because the configured OpenAI API key is invalid."
+    if "rate_limit" in lowered or "rate limit" in lowered:
+        return "rate_limited", "AI extraction is temporarily unavailable because the provider rate limit was reached."
+    if any(token in lowered for token in ("timeout", "timed out", "connection", "service unavailable", "bad gateway", "502", "503", "504")):
+        return "provider_unavailable", "AI extraction is temporarily unavailable because the provider could not be reached."
+    return "provider_error", "AI extraction failed because of an upstream provider error."
+
+
+def _parse_extraction_response(raw: str, mode: str) -> dict:
+    if raw.startswith("```"):
+        raw = raw.split("\n", 1)[-1]
+    if raw.endswith("```"):
+        raw = raw.rsplit("```", 1)[0]
+    raw = raw.strip()
+
+    try:
+        parsed = json.loads(raw)
+    except json.JSONDecodeError:
+        return {
+            "success": True,
+            "extracted_data": {"raw_text": raw},
+            "workflow_type": mode,
+            "confidence": "low",
+            "validation_issues": ["invalid_json_from_model"],
+            "requires_review": True,
+            "error": None,
+        }
+
+    if mode == "patient_form" and isinstance(parsed, dict):
+        _CONFIDENCE_LEAK_VALUES = {"high", "low"}
+        _ENUM_FIELDS = {
+            "patient_gender": {"Male", "Female", "Other"},
+            "present_absent": {"Present", "Absent"},
+            "under_treatment": {"RHCF", "Others", "No"},
+            "aware_of_rhcf": {"Y", "N"},
+            "eye_test": {"Y", "N"},
+        }
+        for key in list(parsed.keys()):
+            if key not in _PATIENT_FORM_EXPECTED_KEYS:
+                del parsed[key]
+                continue
+            value = parsed[key]
+            if isinstance(value, str) and value.lower() in _CONFIDENCE_LEAK_VALUES:
+                if key not in _ENUM_FIELDS:
+                    parsed[key] = None
+
+    validation_issues: list[str] = []
+    if isinstance(parsed, dict):
+        parsed, validation_issues = _validate_extracted_data(mode, parsed)
+
+    confidence = _confidence_from_validation_issues(validation_issues)
+    requires_review = bool(validation_issues)
+
+    return {
+        "success": True,
+        "extracted_data": parsed,
+        "workflow_type": mode,
+        "confidence": confidence,
+        "validation_issues": validation_issues,
+        "requires_review": requires_review,
+        "error": None,
+    }
+
+
+def _should_retry_extraction_with_fallback(result: dict) -> bool:
+    validation_issues = result.get("validation_issues") or []
+    return "invalid_json_from_model" in validation_issues
+
+
+def _extract_with_chat_client(chat_client, model: str, system: str, full_prompt: str, mode: str) -> dict:
+    response = _with_retry(
+        lambda: chat_client.chat.completions.create(
+            model=model,
+            messages=[
+                {"role": "system", "content": system},
+                {"role": "user", "content": full_prompt},
+            ],
+            max_tokens=6000,
+            temperature=0.1,
+        )
+    )
+    raw = response.choices[0].message.content.strip()
+    return _parse_extraction_response(raw, mode)
+
+
 def extract_from_transcript(
     transcript: str,
     mode: str,
@@ -1848,16 +1948,6 @@ def extract_from_transcript(
             "error": str | None,
         }
     """
-    ai = get_client()
-    if not ai:
-        return {
-            "success": False,
-            "extracted_data": {},
-            "workflow_type": mode,
-            "confidence": "none",
-            "error": "AI service not available (configure OPENAI_API_KEY)",
-        }
-
     prompt_template = _EXTRACT_PROMPTS.get(mode)
     if not prompt_template:
         return {
@@ -1865,7 +1955,9 @@ def extract_from_transcript(
             "extracted_data": {},
             "workflow_type": mode,
             "confidence": "none",
+            "validation_issues": ["unknown_mode"],
             "error": f"Unknown extraction mode: {mode}",
+            "error_code": "unknown_mode",
         }
 
     sanitized = _sanitize_external(transcript, max_chars=20000)
@@ -1898,87 +1990,57 @@ def extract_from_transcript(
         "8. Return ONLY valid JSON. No markdown fences, no commentary."
     )
 
-    try:
-        def _call():
-            return ai.chat.completions.create(
-                model="gpt-4.1-nano",
-                messages=[
-                    {"role": "system", "content": system},
-                    {"role": "user", "content": full_prompt},
-                ],
-                max_tokens=6000,
-                temperature=0.1,
-            )
-
-        response = _with_retry(_call)
-        raw = response.choices[0].message.content.strip()
-
-        # Strip accidental markdown fences
-        if raw.startswith("```"):
-            raw = raw.split("\n", 1)[-1]
-        if raw.endswith("```"):
-            raw = raw.rsplit("```", 1)[0]
-        raw = raw.strip()
-
-        try:
-            parsed = json.loads(raw)
-        except json.JSONDecodeError:
-            return {
-                "success": True,
-                "extracted_data": {"raw_text": raw},
-                "workflow_type": mode,
-                "confidence": "low",
-                "validation_issues": ["invalid_json_from_model"],
-                "requires_review": True,
-                "error": None,
-            }
-
-        # Guard against AI leaking confidence strings ("high"/"low") into field values.
-        if mode == "patient_form" and isinstance(parsed, dict):
-            _CONFIDENCE_LEAK_VALUES = {"high", "low"}
-            _ENUM_FIELDS = {
-                "patient_gender": {"Male", "Female", "Other"},
-                "present_absent": {"Present", "Absent"},
-                "under_treatment": {"RHCF", "Others", "No"},
-                "aware_of_rhcf": {"Y", "N"},
-                "eye_test": {"Y", "N"},
-            }
-            # Drop any unexpected extra keys (like field_confidence) before returning
-            _EXPECTED_KEYS = _PATIENT_FORM_EXPECTED_KEYS
-            for key in list(parsed.keys()):
-                if key not in _EXPECTED_KEYS:
-                    del parsed[key]
-                    continue
-                value = parsed[key]
-                # If a non-enum field got "high" or "low" as its value → null it
-                if isinstance(value, str) and value.lower() in _CONFIDENCE_LEAK_VALUES:
-                    if key not in _ENUM_FIELDS:
-                        parsed[key] = None
-        validation_issues: list[str] = []
-        if isinstance(parsed, dict):
-            parsed, validation_issues = _validate_extracted_data(mode, parsed)
-
-        confidence = _confidence_from_validation_issues(validation_issues)
-        requires_review = bool(validation_issues)
-
-        return {
-            "success": True,
-            "extracted_data": parsed,
-            "workflow_type": mode,
-            "confidence": confidence,
-            "validation_issues": validation_issues,
-            "requires_review": requires_review,
-            "error": None,
-        }
-
-    except Exception as exc:
+    ai = get_client()
+    groq = get_groq_client()
+    if not ai and not groq:
         return {
             "success": False,
-            "extracted_data": {},
+            "extracted_data": _empty_extracted_data_for_mode(mode),
             "workflow_type": mode,
             "confidence": "none",
-            "error": f"Extraction failed: {str(exc)}",
+            "validation_issues": ["ai_unconfigured"],
+            "error": "AI service not available (configure OPENAI_API_KEY or GROQ_API_KEY)",
+            "error_code": "ai_unconfigured",
         }
+
+    provider_failures: list[tuple[str, str, str]] = []
+
+    if ai:
+        try:
+            result = _extract_with_chat_client(ai, "gpt-4.1-nano", system, full_prompt, mode)
+            if groq and _should_retry_extraction_with_fallback(result):
+                provider_failures.append(("openai", "invalid_response", "AI extraction returned malformed JSON."))
+            else:
+                return result
+        except Exception as exc:
+            error_code, error_message = _classify_ai_provider_error(exc)
+            provider_failures.append(("openai", error_code, error_message))
+
+    if groq:
+        try:
+            result = _extract_with_chat_client(groq, "llama-3.3-70b-versatile", system, full_prompt, mode)
+            if provider_failures:
+                validation_issues = list(result.get("validation_issues", []))
+                validation_issues.append(f"fallback_used:{provider_failures[0][0]}")
+                result["validation_issues"] = validation_issues
+                result["requires_review"] = True
+                result["confidence"] = _confidence_from_validation_issues(validation_issues)
+            return result
+        except Exception as exc:
+            error_code, error_message = _classify_ai_provider_error(exc)
+            provider_failures.append(("groq", error_code, error_message))
+
+    provider_name, error_code, error_message = provider_failures[-1]
+    failure_issues = [f"{provider_name}:{error_code}"] if len(provider_failures) > 1 else [error_code]
+    return {
+        "success": False,
+        "extracted_data": _empty_extracted_data_for_mode(mode),
+        "workflow_type": mode,
+        "confidence": "none",
+        "validation_issues": failure_issues,
+        "error": error_message,
+        "error_code": error_code,
+    }
 
 
 def nutrition_advice(category: str, vegetarian: bool = False, language: str = "en") -> str:

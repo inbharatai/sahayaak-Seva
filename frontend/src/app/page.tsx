@@ -79,6 +79,14 @@ const featureCards = [
     iconColor: 'text-[#1d4ed8]',
   },
   {
+    titleKey: 'feature_media_title',
+    descKey: 'feature_media_desc',
+    icon: ShieldCheck,
+    accent: 'from-[#ede9fe] via-white to-[#faf5ff]',
+    ring: 'ring-[#7c3aed]/20',
+    iconColor: 'text-[#6d28d9]',
+  },
+  {
     titleKey: 'feature_reminders_title',
     descKey: 'feature_reminders_desc',
     icon: BellRing,
@@ -146,6 +154,36 @@ const promises = [
   'promise_2',
   'promise_3',
   'promise_4',
+];
+
+const mediaVaultWorkflow = [
+  {
+    titleKey: 'media_vault_flow_card_1_title',
+    descKey: 'media_vault_flow_card_1_desc',
+    badgeKey: 'media_vault_flow_card_1_badge',
+    icon: FileScan,
+    cardClass: 'border-sky-200/50 bg-sky-50/10',
+    iconClass: 'bg-sky-100/15 text-sky-200',
+    badgeClass: 'bg-sky-100/15 text-sky-100',
+  },
+  {
+    titleKey: 'media_vault_flow_card_2_title',
+    descKey: 'media_vault_flow_card_2_desc',
+    badgeKey: 'media_vault_flow_card_2_badge',
+    icon: ShieldCheck,
+    cardClass: 'border-emerald-200/50 bg-emerald-50/10',
+    iconClass: 'bg-emerald-100/15 text-emerald-200',
+    badgeClass: 'bg-emerald-100/15 text-emerald-100',
+  },
+  {
+    titleKey: 'media_vault_flow_card_3_title',
+    descKey: 'media_vault_flow_card_3_desc',
+    badgeKey: 'media_vault_flow_card_3_badge',
+    icon: BadgeCheck,
+    cardClass: 'border-amber-200/50 bg-amber-50/10',
+    iconClass: 'bg-amber-100/15 text-amber-100',
+    badgeClass: 'bg-amber-100/15 text-amber-50',
+  },
 ];
 
 export default function Home() {
@@ -275,6 +313,67 @@ export default function Home() {
                 <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700">{t('landing.screening_chip_2')}</span>
                 <span className="rounded-full bg-red-50 px-2.5 py-1 text-xs font-semibold text-red-700">{t('landing.screening_chip_3')}</span>
               </div>
+            </div>
+          </div>
+        </section>
+
+        <section className="mt-6 grid gap-4 lg:grid-cols-[1.08fr_0.92fr]">
+          <div className="rounded-[2rem] border border-slate-200/80 bg-white/85 p-6 shadow-[0_20px_60px_rgba(15,23,42,0.08)] backdrop-blur">
+            <div className="inline-flex items-center gap-2 rounded-full border border-violet-200 bg-violet-50 px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.22em] text-violet-700">
+              <ShieldCheck className="h-4 w-4" />
+              {t('common.new')}
+            </div>
+            <h3 className={`${headingFont.className} mt-4 text-2xl font-semibold tracking-tight text-slate-950 sm:text-3xl`}>
+              {t('landing.media_vault_title')}
+            </h3>
+            <p className="mt-3 max-w-2xl text-sm leading-7 text-slate-600 sm:text-base">
+              {t('landing.media_vault_desc')}
+            </p>
+            <div className="mt-5 flex flex-wrap gap-2">
+              <span className="rounded-full bg-violet-50 px-3 py-1.5 text-xs font-semibold text-violet-700">{t('landing.media_vault_chip_1')}</span>
+              <span className="rounded-full bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-700">{t('landing.media_vault_chip_2')}</span>
+              <span className="rounded-full bg-sky-50 px-3 py-1.5 text-xs font-semibold text-sky-700">{t('landing.media_vault_chip_3')}</span>
+            </div>
+
+            <div className="mt-6 overflow-hidden rounded-[1.75rem] border border-slate-900/10 bg-slate-950 text-white shadow-[0_24px_70px_rgba(15,23,42,0.14)]">
+              <div className="border-b border-white/10 px-5 py-4 sm:px-6">
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                  <div>
+                    <div className="text-[10px] font-bold uppercase tracking-[0.24em] text-orange-300">{t('landing.media_vault_flow_kicker')}</div>
+                    <div className="mt-1 text-lg font-semibold tracking-tight text-white">{t('landing.media_vault_flow_title')}</div>
+                  </div>
+                  <span className="inline-flex rounded-full border border-emerald-300/25 bg-emerald-400/10 px-3 py-1 text-[11px] font-semibold text-emerald-200">
+                    {t('landing.media_vault_flow_status')}
+                  </span>
+                </div>
+              </div>
+
+              <div className="grid gap-3 p-5 sm:grid-cols-3 sm:p-6">
+                {mediaVaultWorkflow.map(({ titleKey, descKey, badgeKey, icon: Icon, cardClass, iconClass, badgeClass }) => (
+                  <div key={titleKey} className={`rounded-2xl border px-4 py-4 ${cardClass}`}>
+                    <div className="flex items-start justify-between gap-3">
+                      <div className={`inline-flex rounded-2xl p-2.5 ${iconClass}`}>
+                        <Icon className="h-4 w-4" />
+                      </div>
+                      <span className={`rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.18em] ${badgeClass}`}>
+                        {t(`landing.${badgeKey}`)}
+                      </span>
+                    </div>
+                    <div className="mt-4 text-sm font-semibold text-white">{t(`landing.${titleKey}`)}</div>
+                    <p className="mt-2 text-xs leading-6 text-white/70">{t(`landing.${descKey}`)}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          <div className="rounded-[2rem] bg-slate-950 p-6 text-white shadow-[0_24px_70px_rgba(15,23,42,0.16)]">
+            <div className="text-xs font-semibold uppercase tracking-[0.24em] text-orange-300">{t('landing.media_vault_guardrails_title')}</div>
+            <div className="mt-4 grid gap-3">
+              <div className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-white/85">{t('landing.media_vault_note_1')}</div>
+              <div className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-white/85">{t('landing.media_vault_note_2')}</div>
+              <div className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-white/85">{t('landing.media_vault_note_3')}</div>
+              <div className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-white/85">{t('landing.media_vault_note_4')}</div>
             </div>
           </div>
         </section>

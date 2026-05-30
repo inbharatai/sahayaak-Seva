@@ -249,11 +249,22 @@ def init_db():
                 ai_analysis TEXT,
                 category TEXT DEFAULT 'general',
                 stored_path TEXT,
+                patient_id INTEGER,
+                visit_id INTEGER,
+                media_kind TEXT DEFAULT 'document',
+                source_type TEXT DEFAULT 'upload',
+                review_status TEXT DEFAULT 'not_required',
+                doctor_name TEXT,
+                doctor_registration TEXT,
+                doctor_notes TEXT,
+                reviewed_at TIMESTAMP,
                 related_mother_id INTEGER,
                 related_child_id INTEGER,
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (patient_id) REFERENCES patients(id) ON DELETE SET NULL,
                 FOREIGN KEY (related_mother_id) REFERENCES patients(id) ON DELETE SET NULL,
-                FOREIGN KEY (related_child_id) REFERENCES patients(id) ON DELETE SET NULL
+                FOREIGN KEY (related_child_id) REFERENCES patients(id) ON DELETE SET NULL,
+                FOREIGN KEY (visit_id) REFERENCES visits(id) ON DELETE SET NULL
             );
 
             CREATE TABLE IF NOT EXISTS reminders (
@@ -404,6 +415,15 @@ def init_db():
         """)
 
         ensure_column(conn, "documents", "stored_path", "TEXT")
+        ensure_column(conn, "documents", "patient_id", "INTEGER")
+        ensure_column(conn, "documents", "visit_id", "INTEGER")
+        ensure_column(conn, "documents", "media_kind", "TEXT DEFAULT 'document'")
+        ensure_column(conn, "documents", "source_type", "TEXT DEFAULT 'upload'")
+        ensure_column(conn, "documents", "review_status", "TEXT DEFAULT 'not_required'")
+        ensure_column(conn, "documents", "doctor_name", "TEXT")
+        ensure_column(conn, "documents", "doctor_registration", "TEXT")
+        ensure_column(conn, "documents", "doctor_notes", "TEXT")
+        ensure_column(conn, "documents", "reviewed_at", "TIMESTAMP")
         ensure_column(conn, "reminders", "notified", "INTEGER DEFAULT 0")
         ensure_column(conn, "reminders", "calendar_event_uid", "TEXT")
 
@@ -425,6 +445,9 @@ def init_db():
             CREATE INDEX IF NOT EXISTS idx_audit_logs_entity_type ON audit_logs(entity_type);
             CREATE INDEX IF NOT EXISTS idx_audit_logs_created_at ON audit_logs(created_at);
             CREATE INDEX IF NOT EXISTS idx_documents_category ON documents(category);
+            CREATE INDEX IF NOT EXISTS idx_documents_patient_id ON documents(patient_id);
+            CREATE INDEX IF NOT EXISTS idx_documents_media_kind ON documents(media_kind);
+            CREATE INDEX IF NOT EXISTS idx_documents_review_status ON documents(review_status);
             CREATE INDEX IF NOT EXISTS idx_memory_key ON memory(key);
             CREATE INDEX IF NOT EXISTS idx_tasks_status ON tasks(status);
             CREATE INDEX IF NOT EXISTS idx_tasks_due_at ON tasks(due_at);

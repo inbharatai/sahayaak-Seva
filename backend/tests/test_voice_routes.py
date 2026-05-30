@@ -331,6 +331,39 @@ def test_extract_from_voice_transcript_sanitizes_and_returns_structured_data(mon
     assert captured["context"] == "Follow-up needed tomorrow."
 
 
+def test_extract_from_voice_transcript_returns_degraded_review_payload(monkeypatch):
+    def fake_extract(transcript, mode, context):
+        return {
+            "success": False,
+            "extracted_data": {"patient_name": None, "bp_reading": None},
+            "workflow_type": mode,
+            "confidence": "none",
+            "validation_issues": ["quota_exceeded"],
+            "error": "AI extraction is temporarily unavailable because the configured OpenAI account has no remaining quota.",
+            "error_code": "quota_exceeded",
+        }
+
+    monkeypatch.setattr(voice, "extract_from_transcript", fake_extract)
+
+    res = client.post(
+        "/api/voice/extract",
+        headers=HEADERS,
+        json={
+            "transcript": "Patient has fever and cough.",
+            "mode": "patient_form",
+        },
+    )
+
+    assert res.status_code == 200
+    body = res.json()
+    assert body["confidence"] == "none"
+    assert body["requires_review"] is True
+    assert body["degraded"] is True
+    assert "quota_exceeded" in body["validation_issues"]
+    assert "extraction_unavailable" in body["validation_issues"]
+    assert "quota" in body["error"].lower()
+
+
 # ── Email postprocessing tests ─────────────────────────────────────────────────
 
 def test_postprocess_transcript_fixes_merged_email():

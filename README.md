@@ -59,7 +59,7 @@
 
 ## What is RHCF Seva?
 
-**RHCF Seva** (&#2360;&#2361;&#2366;&#2351;&#2325; &#2360;&#2375;&#2357;&#2366; -- *"Helpful Service"* in Hindi) is an AI-powered field assistant designed for **India's 1.4 million Community Health Workers**. It combines child growth monitoring, maternal health tracking, AI chat, voice I/O, GPT-4o Vision document scanning, visual health screening, government scheme lookup, nutrition guidance, and multilingual news -- built for low-bandwidth, high-impact environments across **13 Indian languages**.
+**RHCF Seva** (&#2360;&#2361;&#2366;&#2351;&#2325; &#2360;&#2375;&#2357;&#2366; -- *"Helpful Service"* in Hindi) is an AI-powered field assistant designed for **India's 1.4 million Community Health Workers**. It combines child growth monitoring, maternal health tracking, AI chat, voice I/O, document scanning, visual health screening, a patient media vault, government scheme lookup, nutrition guidance, and multilingual workflows -- built for low-bandwidth, high-impact environments with a shipped UI in **English, Hindi, and Bengali** today.
 
 <div align="center">
 
@@ -71,6 +71,12 @@
 - **Sarvam AI** (India-first) -- TTS via Bulbul v3, STT via Saaras v3, Translation via Mayura v1. Purpose-built for Indian languages with low latency and high accuracy.
 - **OpenAI GPT-4o** -- Document OCR (Vision), visual health screening, chat reasoning, nutrition advice, and scheme lookups.
 - **Offline-first** -- Child/mother tracking, notes, reminders, reports, and nutrition guides work fully without any API key.
+
+**Current implementation notes:**
+- **Patient Media & Imaging Vault (MVP)** is now integrated into the patient profile and extends the existing `documents` workflow instead of creating a second disconnected storage system.
+- **Storage today** uses the app's private backend file path plus document metadata in the database. Supabase Storage and signed URLs are future hardening steps, not current source behavior.
+- **Ethical guardrails** are enforced in-product: X-ray and ultrasound uploads are stored with mandatory doctor review, and the app does not present them as final AI diagnosis.
+- **Scope boundary**: MVP supports images, PDFs, and videos. DICOM is intentionally deferred.
 
 <br/>
 
@@ -98,6 +104,7 @@
 | **Child Growth Monitoring** | WHO weight-for-age classification for children 0-72 months | Auto-alerts for underweight children; visual AI screening from photos |
 | **Maternal Health Tracking** | Risk assessment for pregnant and lactating mothers | Flags high-risk pregnancies based on age, history, and checkup frequency |
 | **AI Visual Health Screening** | Camera-based anomaly detection for children and mothers | Detects signs of malnutrition, anaemia, skin conditions, oedema, eye problems; auto-creates urgent reminders for high-risk findings |
+| **Patient Media & Imaging Vault (MVP)** | Patient-linked storage for images, PDFs, videos, and imaging records | Reuses existing document storage path, supports doctor review, and can add reviewed media summaries into reports |
 | **AI Chat Assistant** | Context-aware Q&A on health, nutrition, and government programs | GPT-4o with persistent memory across sessions |
 | **GPT-4o Vision Document Scanner** | Extract text from Aadhaar, ration cards, health records, prescriptions | GPT-4o Vision OCR with auto-category detection, image preprocessing, multilingual script support |
 | **Government Schemes** | Six major schemes: POSHAN, PMMVY, JSY, PMAY, ICDS, JSSK | AI-enriched search using live `.gov.in` web results |
@@ -196,6 +203,7 @@
 
 | Upgrade | Before | After |
 |:--------|:-------|:------|
+| **Patient Media & Imaging Vault** | OCR and imaging lived as disconnected document actions | **Patient-linked media vault** -- images, PDFs, videos, doctor review status, and report handoff inside patient profiles |
 | **Google Calendar Sync** | Manual iCal export only | **Auto CalDAV sync** -- reminders push to Google Calendar on creation, no OAuth |
 | **Due-Date Notifications** | Browser notifications only | **Email + Web Push** -- APScheduler polls every minute, sends email and push when due |
 | **Reminder Creation Alerts** | Silent creation | **Instant email confirmation** when a reminder is created |
@@ -228,7 +236,7 @@
 | **Auto-Category Detection** | User must select document type | AI identifies document type on first pass, re-runs with specialized prompt |
 | **Visual Health Screening** | Not available | Camera-based anomaly detection -- malnutrition, anaemia, skin conditions, oedema |
 | **Screening Intelligence** | N/A | Subject-specific sign checklists (child vs. mother), auto-reminders for high-risk |
-| **Camera Capture** | File picker only | `capture="environment"` -- opens rear camera directly on mobile devices |
+| **Camera Capture** | File picker only | Scanner page includes an in-app camera workflow; direct `capture="environment"` attributes are not currently wired in source |
 | **Deployment** | Local only | Render Blueprint (render.yaml) for one-click cloud deployment |
 | **Configurable Storage** | Hardcoded paths | `SAHAAYAK_DB_PATH` and `SAHAAYAK_UPLOAD_DIR` env vars for cloud storage |
 

@@ -91,6 +91,7 @@ def build_document_response(row: dict):
     payload = dict(row)
     analysis = None
     review_reasons: list[str] = []
+    review_status = str(payload.get("review_status") or "").strip().lower() or "not_required"
     if payload.get("ai_analysis"):
         try:
             analysis = json.loads(payload["ai_analysis"])
@@ -99,7 +100,8 @@ def build_document_response(row: dict):
 
     if isinstance(analysis, dict):
         review_meta = analysis.get("_review") if isinstance(analysis.get("_review"), dict) else {}
-        if review_meta.get("status") == "reviewed":
+        doctor_review_meta = analysis.get("_doctor_review") if isinstance(analysis.get("_doctor_review"), dict) else {}
+        if review_meta.get("status") == "reviewed" or (review_status == "reviewed" and doctor_review_meta):
             review_reasons = []
         else:
             confidence = str(analysis.get("confidence") or "").strip().lower()
@@ -115,8 +117,9 @@ def build_document_response(row: dict):
     elif not payload.get("extracted_text"):
         review_reasons.append("missing_extracted_text")
 
+    payload["review_status"] = review_status
     payload["download_url"] = f"/api/ocr/documents/{payload['id']}/download"
-    payload["requires_review"] = len(review_reasons) > 0
+    payload["requires_review"] = review_status != "reviewed" and (len(review_reasons) > 0 or review_status == "pending_review")
     payload["review_reasons"] = review_reasons
     payload.pop("stored_path", None)
     return payload

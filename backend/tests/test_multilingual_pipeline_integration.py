@@ -60,3 +60,76 @@ def test_multilingual_pipeline_cases(monkeypatch):
             assert result['validation_issues'], case['id']
             for issue in expected_issues:
                 assert issue in result['validation_issues'], case['id']
+
+
+def test_extract_from_transcript_falls_back_to_groq_when_openai_fails(monkeypatch):
+    class _QuotaClient:
+        class _Chat:
+            class _Completions:
+                def create(self, **kwargs):
+                    raise Exception("Error code: 429 - insufficient_quota")
+
+            completions = _Completions()
+
+        chat = _Chat()
+
+    groq_response = {
+        "rha_name": "Priya Sharma",
+        "branch_name": "Anand Nagar",
+        "village_name": "Rampur",
+        "household_number": "42",
+        "patient_name": "Rajesh Kumar",
+        "patient_gender": "Male",
+        "patient_age": "45",
+        "patient_mobile_number": "9876543210",
+        "present_absent": "Present",
+        "under_treatment": "RHCF",
+        "aware_of_rhcf": "Y",
+        "patient_illness": "diabetes and hypertension",
+        "eye_test": "Y",
+        "bp_reading": "140/90",
+        "sugar_test": "180",
+        "proposed_visit_date": "2026-04-20",
+    }
+
+    monkeypatch.setattr('utils.ai.get_client', lambda: _QuotaClient())
+    monkeypatch.setattr('utils.ai.get_groq_client', lambda: _FakeClient(json.dumps(groq_response)))
+
+    result = extract_from_transcript(CASES[0]['transcript'], 'patient_form')
+
+    assert result['success'] is True
+    assert result['extracted_data']['patient_name'] == 'Rajesh Kumar'
+    assert 'fallback_used:openai' in result['validation_issues']
+    assert result['requires_review'] is True
+
+
+def test_extract_from_transcript_falls_back_to_groq_when_openai_returns_invalid_json(monkeypatch):
+    groq_response = {
+        "rha_name": "Priya Sharma",
+        "branch_name": "Anand Nagar",
+        "village_name": "Rampur",
+        "household_number": "42",
+        "patient_name": "Rajesh Kumar",
+        "patient_gender": "Male",
+        "patient_age": "45",
+        "patient_mobile_number": "9876543210",
+        "present_absent": "Present",
+        "under_treatment": "RHCF",
+        "aware_of_rhcf": "Y",
+        "patient_illness": "diabetes and hypertension",
+        "eye_test": "Y",
+        "bp_reading": "140/90",
+        "sugar_test": "180",
+        "proposed_visit_date": "2026-04-20",
+    }
+
+    monkeypatch.setattr('utils.ai.get_client', lambda: _FakeClient('{not valid json'))
+    monkeypatch.setattr('utils.ai.get_groq_client', lambda: _FakeClient(json.dumps(groq_response)))
+
+    result = extract_from_transcript(CASES[0]['transcript'], 'patient_form')
+
+    assert result['success'] is True
+    assert result['extracted_data']['patient_name'] == 'Rajesh Kumar'
+    assert 'fallback_used:openai' in result['validation_issues']
+    assert 'invalid_json_from_model' not in result['validation_issues']
+    assert result['requires_review'] is True

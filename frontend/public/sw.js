@@ -108,34 +108,34 @@ self.addEventListener('fetch', (event) => {
   // Never intercept Next.js build/runtime assets.
   if (url.pathname.startsWith('/_next/')) return;
 
+  // Never intercept App Router RSC payload requests.
+  if (url.searchParams.has('_rsc') || request.headers.get('RSC')) return;
+
   // Skip API calls - let them go through normally
   if (request.url.includes('/api/')) return;
 
-  event.respondWith(
-    caches.match(request).then((cached) => {
-      const fetchPromise = fetch(request)
-        .then((response) => {
-          // Cache successful responses
-          if (response.ok) {
-            const clone = response.clone();
-            caches.open(CACHE_NAME).then((cache) => {
-              cache.put(request, clone);
-            });
-          }
-          return response;
-        })
-        .catch(() => {
-          // If both fetch and cache fail, return offline page
-          if (request.mode === 'navigate') {
-            return caches.match('/dashboard');
-          }
-          return cached;
-        });
+  event.respondWith((async () => {
+    const cached = await caches.match(request);
 
-      // Network first, fallback to cache
-      return fetchPromise || cached;
-    })
-  );
+    try {
+      const response = await fetch(request);
+      if (response.ok) {
+        const clone = response.clone();
+        caches.open(CACHE_NAME).then((cache) => {
+          cache.put(request, clone);
+        });
+      }
+      return response;
+    } catch {
+      if (cached) {
+        return cached;
+      }
+      if (request.mode === 'navigate') {
+        return (await caches.match(url.pathname)) || (await caches.match('/dashboard')) || Response.error();
+      }
+      return Response.error();
+    }
+  })());
 });
 
 self.addEventListener('push', (event) => {

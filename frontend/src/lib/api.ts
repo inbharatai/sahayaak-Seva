@@ -393,6 +393,21 @@ export const patientsAPI = {
     uploadFile<{ result: ScreeningResult }>(`/api/patients/${id}/visual-screening`, file, { worker_note, ui_locale }),
   stats: () => request<PatientStats>('/api/patients/stats/summary'),
   alerts: () => request<{ alerts: PatientAlert[]; count: number }>('/api/patients/alerts/all'),
+  listMedia: (patientId: number) =>
+    request<Document[]>(`/api/patients/${patientId}/media`),
+  uploadMedia: (patientId: number, file: File, options: { media_kind?: string; source_type?: string; visit_id?: number; worker_note?: string } = {}) => {
+    const fields: Record<string, string> = {};
+    if (options.media_kind) fields.media_kind = options.media_kind;
+    if (options.source_type) fields.source_type = options.source_type;
+    if (options.visit_id !== undefined) fields.visit_id = String(options.visit_id);
+    if (options.worker_note) fields.worker_note = options.worker_note;
+    return uploadFile<Document>(`/api/patients/${patientId}/media`, file, fields);
+  },
+  reviewMedia: (mediaId: number, doctor_name: string, doctor_registration: string, doctor_notes?: string) =>
+    request<Document>(`/api/patients/media/${mediaId}/review`, {
+      method: 'PUT',
+      body: JSON.stringify({ doctor_name, doctor_registration, doctor_notes }),
+    }),
   // Prescriptions
   createPrescription: (patientId: number, draft_json: string, screening_json?: string) =>
     request<Prescription>(`/api/patients/${patientId}/prescriptions`, {

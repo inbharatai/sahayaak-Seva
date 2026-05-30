@@ -6,6 +6,7 @@ import { useTranslation } from '@/lib/i18n';
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8005';
 const MAX_ATTEMPTS = 30;
 const POLL_INTERVAL_MS = 3000;
+const BYPASS_WAKEUP_SCREEN = process.env.NODE_ENV !== 'production';
 
 export default function BackendWakeUp({ children }: { children: React.ReactNode }) {
   const [ready, setReady] = useState(false);
@@ -13,6 +14,11 @@ export default function BackendWakeUp({ children }: { children: React.ReactNode 
   const { t } = useTranslation();
 
   useEffect(() => {
+    if (BYPASS_WAKEUP_SCREEN) {
+      setReady(true);
+      return;
+    }
+
     let cancelled = false;
 
     async function ping() {

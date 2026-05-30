@@ -1,22 +1,53 @@
 """Unified patients (beneficiaries) router — replaces separate children + mothers modules.
 
 Supports patient types: child, mother, adult, elderly.
-Includes: CRUD, growth assessment, risk assessment, visual screening, prescriptions.
+Includes: CRUD, growth assessment, risk assessment, visual screening, patient media vault, prescriptions.
 """
 import json
+import os
 from datetime import date, datetime, timedelta, timezone
 
 from fastapi import APIRouter, HTTPException, UploadFile, File, Form, Query
 from models import (
     PatientCreate, PatientResponse, GrowthInput,
     PrescriptionCreate, PrescriptionVerify, PrescriptionResponse,
+    DocumentResponse, DocumentReviewUpdate,
 )
 from database import get_db
 from utils.growth import classify_growth
 from utils.audit import log_action
 from utils.ai import visual_health_screening
+from routers.ocr import (
+    UPLOAD_DIR,
+    _safe_filename,
+    _detect_mime_from_bytes,
+    _extract_pdf_text,
+    _extract_pdf_first_page_as_image,
+    _analyze_pdf_text_with_ai,
+    build_document_response,
+    analyze_image_with_vision,
+)
 
 router = APIRouter(prefix="/api/patients", tags=["Patients"])
+
+PATIENT_MEDIA_DIR = os.path.join(UPLOAD_DIR, "patient_media")
+os.makedirs(PATIENT_MEDIA_DIR, exist_ok=True)
+
+_VIDEO_MIME_EXTENSIONS: dict[str, tuple[str, ...]] = {
+    "video/mp4": (".mp4", ".m4v"),
+    "video/quicktime": (".mov", ".qt"),
+    "video/webm": (".webm",),
+}
+
+_MEDIA_KIND_TO_CATEGORY = {
+    "document": "general",
+    "prescription": "prescription",
+    "lab_report": "lab_report",
+    "xray": "health_record",
+    "ultrasound": "health_record",
+    "general_image": "health_record",
+    "video": "general",
+}
 
 
 # ── CRUD ─────────────────────────────────────────────────────────────────────
@@ -207,6 +238,173 @@ def patient_alerts():
             })
 
     return {"alerts": alerts, "count": len(alerts)}
+
+
+@router.get("/{patient_id}/media", response_model=list[DocumentResponse])
+def list_patient_media(patient_id: int):
+    with get_db() as conn:
+        patient = conn.execute("SELECT id, type FROM patients WHERE id = ?", (patient_id,)).fetchone()
+        if not patient:
+            raise HTTPException(status_code=404, detail="Patient not found")
+
+        conditions = ["patient_id = ?"]
+        params: list[int] = [patient_id]
+        patient_type = str(patient["type"] or "")
+        if patient_type == "child":
+            conditions.append("related_child_id = ?")
+            params.append(patient_id)
+        if patient_type == "mother":
+            conditions.append("related_mother_id = ?")
+            params.append(patient_id)
+
+        rows = conn.execute(
+            f"SELECT * FROM documents WHERE {' OR '.join(conditions)} ORDER BY created_at DESC",
+            tuple(params),
+        ).fetchall()
+        return [build_document_response(dict(row)) for row in rows]
+
+
+@router.post("/{patient_id}/media", response_model=DocumentResponse)
+async def upload_patient_media(
+    patient_id: int,
+    file: UploadFile = File(...),
+    media_kind: str = Form(default="document"),
+    source_type: str = Form(default="upload"),
+    visit_id: int | None = Form(default=None),
+    worker_note: str = Form(default=""),
+):
+    with get_db() as conn:
+        patient = conn.execute("SELECT * FROM patients WHERE id = ?", (patient_id,)).fetchone()
+        if not patient:
+            raise HTTPException(status_code=404, detail="Patient not found")
+        if visit_id is not None:
+            visit = conn.execute("SELECT id FROM visits WHERE id = ?", (visit_id,)).fetchone()
+            if not visit:
+                raise HTTPException(status_code=404, detail="Visit not found")
+        patient_data = dict(patient)
+
+    content = await file.read()
+    if not content:
+        raise HTTPException(status_code=400, detail="Uploaded file is empty")
+    if len(content) > 20 * 1024 * 1024:
+        raise HTTPException(status_code=413, detail="File too large. Max 20MB")
+
+    safe_name = _safe_filename(file.filename or "patient-media")
+    media_kind_normalized = (media_kind or "document").strip().lower().replace(" ", "_")
+    category = _MEDIA_KIND_TO_CATEGORY.get(media_kind_normalized, "general")
+    effective_mime = _resolve_media_mime(file.filename or safe_name, file.content_type, content)
+    is_pdf = effective_mime == "application/pdf"
+    is_video = effective_mime.startswith("video/")
+    requires_doctor_review = media_kind_normalized in {"xray", "ultrasound"} or is_video
+    review_status = "pending_review" if requires_doctor_review else "not_required"
+
+    stored_filename = f"patient_{patient_id}_{datetime.now(timezone.utc).strftime('%Y%m%d%H%M%S')}_{safe_name}"
+    stored_path = os.path.join(PATIENT_MEDIA_DIR, stored_filename)
+    with open(stored_path, "wb") as output:
+        output.write(content)
+
+    ai_analysis_json: str | None = None
+    extracted_text = ""
+    try:
+        if is_pdf:
+            extracted_text = _extract_pdf_text(content).strip()
+            if extracted_text:
+                ai_analysis_json = _analyze_pdf_text_with_ai(extracted_text, category)
+            else:
+                page_image = _extract_pdf_first_page_as_image(content)
+                if page_image and not requires_doctor_review:
+                    vision_result = analyze_image_with_vision(page_image, "image/jpeg", category)
+                    ai_analysis_json, extracted_text = _vision_payload_to_json(vision_result)
+        elif effective_mime.startswith("image/") and not requires_doctor_review:
+            vision_result = analyze_image_with_vision(content, effective_mime, category)
+            ai_analysis_json, extracted_text = _vision_payload_to_json(vision_result)
+
+        if requires_doctor_review:
+            ai_analysis_json = _doctor_review_pending_analysis(media_kind_normalized, worker_note, ai_analysis_json)
+
+        with get_db() as conn:
+            related_mother_id = patient_id if patient_data.get("type") == "mother" else None
+            related_child_id = patient_id if patient_data.get("type") == "child" else None
+            cursor = conn.execute(
+                """INSERT INTO documents (
+                filename, file_type, extracted_text, ai_analysis, category, stored_path,
+                patient_id, visit_id, media_kind, source_type, review_status,
+                related_mother_id, related_child_id
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                (
+                    safe_name,
+                    effective_mime,
+                    extracted_text or None,
+                    ai_analysis_json,
+                    category,
+                    stored_path,
+                    patient_id,
+                    visit_id,
+                    media_kind_normalized,
+                    (source_type or "upload").strip().lower() or "upload",
+                    review_status,
+                    related_mother_id,
+                    related_child_id,
+                ),
+            )
+            media_id = cursor.lastrowid
+            row = conn.execute("SELECT * FROM documents WHERE id = ?", (media_id,)).fetchone()
+    except Exception:
+        try:
+            os.remove(stored_path)
+        except OSError:
+            pass
+        raise
+
+    log_action("upload_patient_media", "document", entity_id=media_id, details=f"patient={patient_id}, kind={media_kind_normalized}")
+    return build_document_response(dict(row))
+
+
+@router.put("/media/{media_id}/review", response_model=DocumentResponse)
+def review_patient_media(media_id: int, review: DocumentReviewUpdate):
+    with get_db() as conn:
+        row = conn.execute("SELECT * FROM documents WHERE id = ?", (media_id,)).fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="Media not found")
+        if row["patient_id"] is None and row["related_child_id"] is None and row["related_mother_id"] is None:
+            raise HTTPException(status_code=404, detail="Media not found")
+
+        ai_analysis_json = row["ai_analysis"]
+        try:
+            parsed = json.loads(ai_analysis_json) if ai_analysis_json else {}
+        except (TypeError, ValueError, json.JSONDecodeError):
+            parsed = {}
+        reviewed_at = datetime.now(timezone.utc).isoformat()
+        parsed["_doctor_review"] = {
+            "doctor_name": review.doctor_name,
+            "doctor_registration": review.doctor_registration,
+            "doctor_notes": review.doctor_notes or "",
+            "reviewed_at": reviewed_at,
+        }
+        parsed["_review"] = {
+            "status": "reviewed",
+            "edited_fields": ["doctor_name", "doctor_registration", "doctor_notes"],
+            "reviewed_at": reviewed_at,
+        }
+
+        conn.execute(
+            """UPDATE documents
+            SET review_status = ?, doctor_name = ?, doctor_registration = ?, doctor_notes = ?, reviewed_at = ?, ai_analysis = ?
+            WHERE id = ?""",
+            (
+                "reviewed",
+                review.doctor_name,
+                review.doctor_registration,
+                review.doctor_notes,
+                reviewed_at,
+                json.dumps(parsed, ensure_ascii=False),
+                media_id,
+            ),
+        )
+        updated_row = conn.execute("SELECT * FROM documents WHERE id = ?", (media_id,)).fetchone()
+
+    log_action("review_patient_media", "document", entity_id=media_id, details=f"doctor={review.doctor_name}")
+    return build_document_response(dict(updated_row))
 
 
 @router.get("/{patient_id}", response_model=PatientResponse)
@@ -459,6 +657,67 @@ def verify_prescription(rx_id: int, body: PrescriptionVerify):
 
 
 # ── Internal helpers ─────────────────────────────────────────────────────────
+
+def _resolve_media_mime(filename: str, claimed_mime: str | None, content: bytes) -> str:
+    detected = _detect_mime_from_bytes(content)
+    if detected:
+        return detected
+
+    claimed = (claimed_mime or "").lower().strip()
+    if claimed in _VIDEO_MIME_EXTENSIONS:
+        return claimed
+
+    lowered = filename.lower()
+    for mime, suffixes in _VIDEO_MIME_EXTENSIONS.items():
+        if lowered.endswith(suffixes):
+            return mime
+
+    raise HTTPException(
+        status_code=400,
+        detail="Unsupported media type. Please upload an image, PDF, MP4, MOV, or WebM file.",
+    )
+
+
+def _vision_payload_to_json(vision_result: dict | None) -> tuple[str | None, str]:
+    if not isinstance(vision_result, dict):
+        return None, ""
+    if vision_result.get("success") and isinstance(vision_result.get("analysis"), dict):
+        analysis = vision_result["analysis"]
+        raw_text = analysis.get("readable_text", "") or ""
+        return json.dumps(analysis, ensure_ascii=False), str(raw_text).strip()
+    raw = vision_result.get("raw")
+    if raw:
+        cleaned = str(raw).strip()
+        return json.dumps({"raw_text": cleaned}, ensure_ascii=False), cleaned
+    return None, ""
+
+
+def _doctor_review_pending_analysis(media_kind: str, worker_note: str, existing_json: str | None) -> str:
+    summary = (
+        "Stored for doctor review. AI does not provide a final diagnosis for this media type."
+        if media_kind in {"xray", "ultrasound"}
+        else "Stored successfully. Review the uploaded video manually or run AI visual screening on a representative frame."
+    )
+    disclaimer = (
+        "AI-assisted support only. X-ray and ultrasound always require doctor or radiologist review."
+        if media_kind in {"xray", "ultrasound"}
+        else "AI-assisted support only. Uploaded videos are stored without automated diagnosis."
+    )
+    payload = {
+        "summary": summary,
+        "disclaimer": disclaimer,
+        "doctor_referral_recommended": True,
+        "worker_note": worker_note[:500] if worker_note else "",
+    }
+    if existing_json:
+        try:
+            parsed = json.loads(existing_json)
+            if isinstance(parsed, dict):
+                parsed.update(payload)
+                return json.dumps(parsed, ensure_ascii=False)
+        except (TypeError, ValueError, json.JSONDecodeError):
+            pass
+    return json.dumps(payload, ensure_ascii=False)
 
 def _assess_mother_risk(patient: PatientCreate) -> str:
     risk_factors = 0

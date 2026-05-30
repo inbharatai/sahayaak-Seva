@@ -73,6 +73,7 @@ export interface Reminder {
   description: string | null;
   due_date: string;
   is_completed: number;
+  notified: number;
   category: string | null;
   created_at: string;
 }
@@ -135,6 +136,15 @@ export interface Document {
   ai_analysis?: string | null;
   requires_review?: boolean;
   review_reasons?: string[];
+  patient_id?: number | null;
+  visit_id?: number | null;
+  media_kind?: string | null;
+  source_type?: string | null;
+  review_status?: string | null;
+  doctor_name?: string | null;
+  doctor_registration?: string | null;
+  doctor_notes?: string | null;
+  reviewed_at?: string | null;
 }
 
 export interface Memory {

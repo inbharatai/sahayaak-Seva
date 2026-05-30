@@ -8,11 +8,26 @@ export default function ServiceWorkerRegistrar() {
     if (!('serviceWorker' in navigator)) return;
 
     if (process.env.NODE_ENV !== 'production') {
-      navigator.serviceWorker.getRegistrations().then((registrations) => {
-        registrations.forEach((registration) => registration.unregister());
-      }).catch(() => {
-        // Ignore dev cleanup failures
-      });
+      const cleanupDevServiceWorkers = async () => {
+        try {
+          const registrations = await navigator.serviceWorker.getRegistrations();
+          await Promise.all(registrations.map((registration) => registration.unregister()));
+          if ('caches' in window) {
+            const cacheKeys = await caches.keys();
+            await Promise.all(cacheKeys.map((cacheKey) => caches.delete(cacheKey)));
+          }
+          if (navigator.serviceWorker.controller && !sessionStorage.getItem('sw-dev-reset')) {
+            sessionStorage.setItem('sw-dev-reset', '1');
+            window.location.reload();
+            return;
+          }
+          sessionStorage.removeItem('sw-dev-reset');
+        } catch {
+          // Ignore dev cleanup failures
+        }
+      };
+
+      void cleanupDevServiceWorkers();
       return;
     }
 

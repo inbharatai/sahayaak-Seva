@@ -1,14 +1,19 @@
 """Comprehensive tests for the Patients router (unified beneficiaries)."""
+import json
 import os
+from unittest.mock import patch
 
 os.environ["SAHAAYAK_REQUIRE_API_KEY"] = "true"
 os.environ["SAHAAYAK_API_KEY"] = "test-secret"
 
 from fastapi.testclient import TestClient
+from database import get_db
 from main import app
 
 client = TestClient(app)
 HEADERS = {"x-api-key": "test-secret"}
+
+MINIMAL_JPEG = b"\xff\xd8\xff\xe0" + b"\x00" * 50 + b"\xff\xd9"
 
 VALID_CHILD_PATIENT = {
     "type": "child",
@@ -238,3 +243,117 @@ def test_verify_nonexistent_prescription():
         "doctor_name": "Dr. X", "doctor_registration": "REGX",
     })
     assert res.status_code == 404
+
+
+def test_upload_patient_media_and_list_it():
+    create = client.post("/api/patients/", headers=HEADERS, json=VALID_CHILD_PATIENT)
+    pid = create.json()["id"]
+
+    mock_vision = {
+        "success": True,
+        "analysis": {
+            "document_type": "Prescription",
+            "readable_text": "Rx text",
+            "summary": "Prescription extracted.",
+            "confidence": "High",
+        },
+    }
+
+    with patch("routers.patients.analyze_image_with_vision", return_value=mock_vision):
+        res = client.post(
+            f"/api/patients/{pid}/media",
+            headers=HEADERS,
+            files={"file": ("rx.jpg", MINIMAL_JPEG, "image/jpeg")},
+            data={"media_kind": "prescription", "source_type": "camera"},
+        )
+
+    assert res.status_code == 200, res.text
+    body = res.json()
+    assert body["patient_id"] == pid
+    assert body["media_kind"] == "prescription"
+    assert body["source_type"] == "camera"
+    assert body["review_status"] == "not_required"
+
+    listed = client.get(f"/api/patients/{pid}/media", headers=HEADERS)
+    assert listed.status_code == 200
+    assert any(item["id"] == body["id"] for item in listed.json())
+
+
+def test_upload_xray_media_requires_doctor_review():
+    create = client.post("/api/patients/", headers=HEADERS, json=VALID_MOTHER_PATIENT)
+    pid = create.json()["id"]
+
+    res = client.post(
+        f"/api/patients/{pid}/media",
+        headers=HEADERS,
+        files={"file": ("xray.jpg", MINIMAL_JPEG, "image/jpeg")},
+        data={"media_kind": "xray", "worker_note": "Chest pain follow-up"},
+    )
+
+    assert res.status_code == 200, res.text
+    body = res.json()
+    assert body["review_status"] == "pending_review"
+    assert body["requires_review"] is True
+    assert "doctor review" in (body.get("ai_analysis") or "").lower()
+
+
+def test_review_patient_media_marks_reviewed():
+    create = client.post("/api/patients/", headers=HEADERS, json=VALID_MOTHER_PATIENT)
+    pid = create.json()["id"]
+
+    upload = client.post(
+        f"/api/patients/{pid}/media",
+        headers=HEADERS,
+        files={"file": ("ultrasound.jpg", MINIMAL_JPEG, "image/jpeg")},
+        data={"media_kind": "ultrasound"},
+    )
+    assert upload.status_code == 200, upload.text
+    media_id = upload.json()["id"]
+
+    res = client.put(
+        f"/api/patients/media/{media_id}/review",
+        headers=HEADERS,
+        json={
+            "doctor_name": "Dr. Honest",
+            "doctor_registration": "REG-9090",
+            "doctor_notes": "Reviewed and referred for radiology consultation.",
+        },
+    )
+
+    assert res.status_code == 200, res.text
+    body = res.json()
+    analysis = json.loads(body["ai_analysis"])
+    assert body["review_status"] == "reviewed"
+    assert body["doctor_name"] == "Dr. Honest"
+    assert body["requires_review"] is False
+    assert body["review_reasons"] == []
+    assert analysis["_review"]["status"] == "reviewed"
+    assert analysis["_doctor_review"]["doctor_name"] == "Dr. Honest"
+
+
+def test_review_patient_media_rejects_non_patient_documents():
+    with get_db() as conn:
+        cursor = conn.execute(
+            """INSERT INTO documents (filename, file_type, category, stored_path, review_status)
+            VALUES (?, ?, ?, ?, ?)""",
+            ("standalone.png", "image/png", "health_record", "tmp/standalone.png", "not_required"),
+        )
+        doc_id = cursor.lastrowid
+
+    res = client.put(
+        f"/api/patients/media/{doc_id}/review",
+        headers=HEADERS,
+        json={
+            "doctor_name": "Dr. Honest",
+            "doctor_registration": "REG-9090",
+            "doctor_notes": "Should not apply.",
+        },
+    )
+
+    assert res.status_code == 404
+
+    with get_db() as conn:
+        row = conn.execute("SELECT review_status, doctor_name FROM documents WHERE id = ?", (doc_id,)).fetchone()
+
+    assert row["review_status"] == "not_required"
+    assert row["doctor_name"] is None

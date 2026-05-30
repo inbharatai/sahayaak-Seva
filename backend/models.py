@@ -110,6 +110,15 @@ class DocumentResponse(BaseModel):
     ai_analysis: Optional[str] = None
     requires_review: bool = False
     review_reasons: List[str] = []
+    patient_id: Optional[int] = None
+    visit_id: Optional[int] = None
+    media_kind: Optional[str] = None
+    source_type: Optional[str] = None
+    review_status: Optional[str] = None
+    doctor_name: Optional[str] = None
+    doctor_registration: Optional[str] = None
+    doctor_notes: Optional[str] = None
+    reviewed_at: Optional[str] = None
     related_mother_id: Optional[int]
     related_child_id: Optional[int]
     created_at: Optional[str]
@@ -119,6 +128,12 @@ class DocumentAnalysisUpdate(BaseModel):
     analysis: dict = Field(default_factory=dict)
     reviewed: bool = True
     edited_fields: List[str] = Field(default_factory=list)
+
+
+class DocumentReviewUpdate(BaseModel):
+    doctor_name: str = Field(..., min_length=1, max_length=200)
+    doctor_registration: str = Field(..., min_length=1, max_length=100)
+    doctor_notes: Optional[str] = Field(None, max_length=4000)
 
 
 # --- Reminders ---
@@ -135,6 +150,7 @@ class ReminderResponse(BaseModel):
     description: Optional[str]
     due_date: str
     is_completed: int
+    notified: int
     category: Optional[str]
     created_at: Optional[str]
 

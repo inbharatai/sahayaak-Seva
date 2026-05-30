@@ -54,6 +54,7 @@ def test_form_autofill(case):
     """Each case calls the real AI extract and scores accuracy."""
     _require_api_key()
     result = extract_from_transcript(case["transcript"], "patient_form")
+    assert result.get("success"), f"AI extraction failed for {case['id']}: {result.get('error', 'unknown error')}"
     extracted = result.get("extracted_data", {})
 
     correct, total, mismatches = score_case(extracted, case["expected"])
@@ -83,6 +84,7 @@ def test_form_autofill_overall_accuracy():
 
     for case in CASES:
         result = extract_from_transcript(case["transcript"], "patient_form")
+        assert result.get("success"), f"AI extraction failed for {case['id']}: {result.get('error', 'unknown error')}"
         extracted = result.get("extracted_data", {})
         correct, total, mismatches = score_case(extracted, case["expected"])
         total_correct += correct

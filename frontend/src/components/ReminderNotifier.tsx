@@ -10,11 +10,12 @@ interface Reminder {
   description: string | null;
   due_date: string;
   is_completed: number;
+  notified: number;
   category: string | null;
 }
 
 function shouldNotify(reminder: Reminder) {
-  if (reminder.is_completed) return false;
+  if (reminder.is_completed || reminder.notified) return false;
   const dueAt = new Date(reminder.due_date).getTime();
   const now = Date.now();
   const threshold = 15 * 60 * 1000;

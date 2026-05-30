@@ -1250,7 +1250,30 @@ async def extract_from_voice_transcript(request: ExtractRequest):
     )
 
     if not result["success"]:
-        raise HTTPException(500, result.get("error", "Extraction failed"))
+        validation_issues = list(result.get("validation_issues", []))
+        if "extraction_unavailable" not in validation_issues:
+            validation_issues.append("extraction_unavailable")
+
+        log_action(
+            "voice_extract_degraded",
+            "voice",
+            details=(
+                f"mode={request.mode},trace={trace_id},"
+                f"error_code={result.get('error_code', 'unknown')},review=True"
+            ),
+        )
+
+        return {
+            "extracted_data": result.get("extracted_data", {}),
+            "workflow_type": result.get("workflow_type", request.mode),
+            "confidence": result.get("confidence", "none"),
+            "editable": True,
+            "validation_issues": validation_issues,
+            "requires_review": True,
+            "trace_id": trace_id,
+            "error": result.get("error", "Extraction unavailable"),
+            "degraded": True,
+        }
 
     log_action(
         "voice_extract",
