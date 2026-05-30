@@ -40,8 +40,8 @@ export async function showReminderNotification(title: string, body: string, tag:
       await registration.showNotification(title, {
         body,
         tag,
-        icon: '/icons/logo-namaste.svg',
-        badge: '/icons/logo-namaste.svg',
+        icon: '/icons/logo-namaste.png',
+        badge: '/icons/logo-namaste.png',
         data: { url: '/reports' },
       });
       return;
@@ -50,3 +50,4 @@ export async function showReminderNotification(title: string, body: string, tag:
 
   new Notification(title, { body, tag });
 }
+

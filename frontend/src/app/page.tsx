@@ -233,7 +233,7 @@ export default function Home() {
         <header className="mb-8 rounded-full border border-white/70 bg-white/75 px-4 py-3 shadow-[0_16px_60px_rgba(15,23,42,0.08)] backdrop-blur md:mb-14 md:px-6 animate-fade-in-down">
           <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
             <div className="flex items-center gap-3">
-              <Image src="/icons/logo-namaste.svg" alt="Sahaayak Seva" width={44} height={44} className="rounded-lg shrink-0" />
+              <Image src="/icons/logo-namaste.png" alt="Sahaayak Seva" width={44} height={44} className="rounded-lg shrink-0" />
               <div>
                 <div className="text-xs font-semibold uppercase tracking-[0.28em] text-[#ea580c]">{t('landing.brand_kicker')}</div>
                 <div className={`${headingFont.className} text-xl font-bold text-slate-900`}>{t('landing.hero_title')}</div>
@@ -859,4 +859,5 @@ export default function Home() {
     </div>
   );
 }
+
 

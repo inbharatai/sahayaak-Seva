@@ -16,7 +16,7 @@ export default function NotificationProvider() {
           for (const alert of data.alerts) {
             new Notification(alert.title, {
               body: alert.description || `${alert.type} due: ${alert.due}`,
-              icon: '/icons/logo-namaste.svg',
+              icon: '/icons/logo-namaste.png',
               tag: `${alert.type}-${alert.id}`,
             });
           }
@@ -42,3 +42,4 @@ export default function NotificationProvider() {
 
   return null; // This component renders nothing
 }
+

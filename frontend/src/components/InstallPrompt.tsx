@@ -78,7 +78,7 @@ export default function InstallPrompt() {
     <div className="fixed bottom-0 left-0 right-0 z-50 p-3 pb-safe print:hidden">
       <div className="max-w-lg mx-auto bg-white dark:bg-gray-900 rounded-2xl shadow-2xl border border-gray-200 dark:border-gray-700 p-4 flex items-start gap-3">
         <Image
-          src="/icons/logo-namaste.svg"
+          src="/icons/logo-namaste.png"
           alt="Sahaayak Seva"
           width={48}
           height={48}
@@ -126,4 +126,5 @@ export default function InstallPrompt() {
     </div>
   );
 }
+
 

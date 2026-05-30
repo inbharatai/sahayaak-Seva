@@ -28,8 +28,8 @@ async function syncPendingReminderNotifications() {
       await self.registration.showNotification(reminder.title, {
         body: reminder.description || `Due ${new Date(reminder.due_date).toLocaleString()}`,
         tag: key,
-        icon: '/icons/logo-namaste.svg',
-        badge: '/icons/logo-namaste.svg',
+        icon: '/icons/logo-namaste.png',
+        badge: '/icons/logo-namaste.png',
         data: { url: '/reports' },
       });
       seenReminderKeys.add(key);
@@ -150,8 +150,8 @@ self.addEventListener('push', (event) => {
   event.waitUntil(
     self.registration.showNotification(data.title, {
       body: data.body,
-      icon: '/icons/logo-namaste.svg',
-      badge: '/icons/logo-namaste.svg',
+      icon: '/icons/logo-namaste.png',
+      badge: '/icons/logo-namaste.png',
       data: { url: data.url || '/' },
     })
   );
@@ -175,4 +175,5 @@ self.addEventListener('notificationclick', (event) => {
     })
   );
 });
+
 

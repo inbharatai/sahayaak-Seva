@@ -180,7 +180,7 @@ export default function ChatPage() {
       <div className="flex-1 bg-white dark:bg-gray-900 rounded-xl border dark:border-gray-700 overflow-y-auto p-4 space-y-4 scrollbar-thin">
         {messages.length === 0 && (
           <div className="text-center text-gray-400 py-12">
-            <Image src="/icons/logo-namaste.svg" alt="" width={48} height={48} className="rounded-xl mx-auto mb-3" />
+            <Image src="/icons/logo-namaste.png" alt="" width={48} height={48} className="rounded-xl mx-auto mb-3" />
             <p className="text-lg font-medium">{t('chat.greeting')}</p>
             <p className="text-sm mt-1">{t('chat.greeting_sub')}</p>
             <div className="flex flex-wrap justify-center gap-2 mt-4">
@@ -276,3 +276,4 @@ export default function ChatPage() {
     </div>
   );
 }
+
