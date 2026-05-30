@@ -186,6 +186,33 @@ const mediaVaultWorkflow = [
   },
 ];
 
+const scannerSuiteCards = [
+  {
+    titleKey: 'scanner_suite_card_1_title',
+    descKey: 'scanner_suite_card_1_desc',
+    icon: FileScan,
+    tone: 'border-sky-200 bg-sky-50/70 text-sky-800',
+  },
+  {
+    titleKey: 'scanner_suite_card_2_title',
+    descKey: 'scanner_suite_card_2_desc',
+    icon: Stethoscope,
+    tone: 'border-emerald-200 bg-emerald-50/70 text-emerald-800',
+  },
+  {
+    titleKey: 'scanner_suite_card_3_title',
+    descKey: 'scanner_suite_card_3_desc',
+    icon: ShieldCheck,
+    tone: 'border-amber-200 bg-amber-50/70 text-amber-800',
+  },
+  {
+    titleKey: 'scanner_suite_card_4_title',
+    descKey: 'scanner_suite_card_4_desc',
+    icon: Globe,
+    tone: 'border-violet-200 bg-violet-50/70 text-violet-800',
+  },
+];
+
 export default function Home() {
   const { t } = useTranslation();
   const { ref: featuresRef, isInView: featuresInView } = useInView({ once: true, threshold: 0.1 });
@@ -375,6 +402,41 @@ export default function Home() {
               <div className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-white/85">{t('landing.media_vault_note_3')}</div>
               <div className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-white/85">{t('landing.media_vault_note_4')}</div>
             </div>
+          </div>
+        </section>
+
+        <section className="mt-12 rounded-[2rem] border border-slate-200/80 bg-[linear-gradient(135deg,#f8fafc_0%,#ffffff_40%,#f0f9ff_100%)] p-6 shadow-[0_24px_70px_rgba(15,23,42,0.08)] sm:p-8">
+          <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+            <div className="max-w-3xl">
+              <div className="inline-flex items-center gap-2 rounded-full border border-sky-200 bg-sky-50 px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.22em] text-sky-700">
+                <FileScan className="h-4 w-4" />
+                {t('landing.scanner_suite_kicker')}
+              </div>
+              <h2 className={`${headingFont.className} mt-4 text-3xl font-semibold tracking-tight text-slate-950 sm:text-4xl`}>
+                {t('landing.scanner_suite_title')}
+              </h2>
+              <p className="mt-4 text-base leading-7 text-slate-600 sm:text-lg">
+                {t('landing.scanner_suite_desc')}
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2 lg:max-w-xl lg:justify-end">
+              <span className="rounded-full bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-700">{t('landing.scanner_suite_chip_1')}</span>
+              <span className="rounded-full bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700">{t('landing.scanner_suite_chip_2')}</span>
+              <span className="rounded-full bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-700">{t('landing.scanner_suite_chip_3')}</span>
+              <span className="rounded-full bg-violet-50 px-3 py-1.5 text-xs font-semibold text-violet-700">{t('landing.scanner_suite_chip_4')}</span>
+            </div>
+          </div>
+
+          <div className="mt-6 grid gap-4 sm:grid-cols-2">
+            {scannerSuiteCards.map(({ titleKey, descKey, icon: Icon, tone }) => (
+              <article key={titleKey} className={`rounded-2xl border p-5 shadow-sm ${tone}`}>
+                <div className="inline-flex rounded-2xl bg-white/85 p-2.5">
+                  <Icon className="h-5 w-5" />
+                </div>
+                <h3 className="mt-4 text-lg font-extrabold tracking-tight text-slate-950">{t(`landing.${titleKey}`)}</h3>
+                <p className="mt-2 text-sm leading-6 text-slate-700">{t(`landing.${descKey}`)}</p>
+              </article>
+            ))}
           </div>
         </section>
 
