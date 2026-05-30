@@ -15,10 +15,7 @@ except ImportError:
     print("ERROR: psycopg not installed. Run: pip install 'psycopg[binary]'")
     sys.exit(1)
 
-DATABASE_URL = os.environ.get(
-    "DATABASE_URL",
-    "postgresql://postgres:Adubaby.004!@db.liqyfnpghlwaqjjsrlpt.supabase.co:5432/postgres",
-)
+DATABASE_URL = (os.environ.get("DATABASE_URL") or "").strip()
 
 SCHEMA_SQL = """
 CREATE TABLE IF NOT EXISTS children (
@@ -268,6 +265,9 @@ INDEXES_SQL = [
     "CREATE INDEX IF NOT EXISTS idx_audit_logs_created_at ON audit_logs(created_at)",
     "CREATE INDEX IF NOT EXISTS idx_documents_category ON documents(category)",
     "CREATE INDEX IF NOT EXISTS idx_documents_patient_id ON documents(patient_id)",
+    "CREATE INDEX IF NOT EXISTS idx_documents_visit_id ON documents(visit_id)",
+    "CREATE INDEX IF NOT EXISTS idx_documents_related_mother_id ON documents(related_mother_id)",
+    "CREATE INDEX IF NOT EXISTS idx_documents_related_child_id ON documents(related_child_id)",
     "CREATE INDEX IF NOT EXISTS idx_documents_media_kind ON documents(media_kind)",
     "CREATE INDEX IF NOT EXISTS idx_documents_review_status ON documents(review_status)",
     "CREATE INDEX IF NOT EXISTS idx_memory_key ON memory(key)",
@@ -286,6 +286,10 @@ INDEXES_SQL = [
 
 
 def bootstrap():
+    if not DATABASE_URL:
+        print("ERROR: DATABASE_URL is not set. Export DATABASE_URL before running this script.")
+        sys.exit(1)
+
     print(f"Connecting to: {DATABASE_URL[:50]}...")
     with psycopg.connect(DATABASE_URL) as conn:
         print("Connected. Creating tables...")
