@@ -713,7 +713,7 @@ export default function Home() {
                     <span className="text-xs font-bold uppercase tracking-[0.18em] text-slate-500">{t('landing.tech_languages_label')}</span>
                   </div>
                   <div className="flex flex-wrap gap-1.5">
-                    {['Hindi', 'Bengali', 'English'].map((lang) => (
+                    {['Hindi', 'Bengali', 'English', 'Tamil', 'Telugu', 'Marathi', 'Gujarati', 'Kannada', 'Malayalam', 'Punjabi', 'Assamese', 'Odia'].map((lang) => (
                       <span key={lang} className="rounded-full bg-white border border-slate-200 px-2.5 py-1 text-[11px] font-semibold text-slate-700">{lang}</span>
                     ))}
                   </div>
