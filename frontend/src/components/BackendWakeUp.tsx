@@ -3,7 +3,18 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from '@/lib/i18n';
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8005';
+// Upgrade http → https when served over HTTPS to prevent Android Chrome mixed-content blocks.
+function resolveApiBase(raw: string): string {
+  if (typeof window !== 'undefined' &&
+      window.location.protocol === 'https:' &&
+      raw.startsWith('http:') &&
+      !raw.includes('localhost') &&
+      !raw.includes('127.0.0.1')) {
+    return raw.replace(/^http:/, 'https:');
+  }
+  return raw;
+}
+const API_BASE = resolveApiBase(process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8005');
 const MAX_ATTEMPTS = 30;
 const POLL_INTERVAL_MS = 3000;
 const BYPASS_WAKEUP_SCREEN = process.env.NODE_ENV !== 'production';

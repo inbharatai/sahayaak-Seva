@@ -1,6 +1,14 @@
-const CACHE_NAME = 'sahayak-seva-v2';
+const CACHE_NAME = 'sahayak-seva-v3';
 const SW_URL = new URL(self.location.href);
-const API_BASE = SW_URL.searchParams.get('apiBase') || 'http://localhost:8005';
+// Upgrade http → https when the SW is served over https (prevents Android Chrome mixed-content block)
+function resolveApiBase(raw) {
+  if (!raw) return '';
+  if (self.location.protocol === 'https:' && raw.startsWith('http:')) {
+    return raw.replace(/^http:/, 'https:');
+  }
+  return raw;
+}
+const API_BASE = resolveApiBase(SW_URL.searchParams.get('apiBase') || '');
 const REMINDER_STORE_KEY = 'sahayak-seva-reminder-keys';
 
 let seenReminderKeys = new Set();
@@ -14,6 +22,7 @@ function shouldNotify(reminder) {
 }
 
 async function syncPendingReminderNotifications() {
+  if (!API_BASE) return; // API base unknown — skip silently
   try {
     const response = await fetch(`${API_BASE}/api/notes/reminders/pending`);
     if (!response.ok) return;

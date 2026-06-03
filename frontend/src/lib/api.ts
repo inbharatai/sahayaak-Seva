@@ -8,7 +8,21 @@ import type {
   AudioCaptureDiagnostics, SurveySentimentAnalytics,
 } from './types';
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8005';
+// If the page is served over HTTPS but the configured API URL is HTTP
+// (misconfiguration or missing env var in Railway build), upgrade to HTTPS.
+// This prevents Android Chrome mixed-content blocks.
+function resolveApiBase(raw: string): string {
+  if (typeof window !== 'undefined' &&
+      window.location.protocol === 'https:' &&
+      raw.startsWith('http:') &&
+      !raw.includes('localhost') &&
+      !raw.includes('127.0.0.1')) {
+    return raw.replace(/^http:/, 'https:');
+  }
+  return raw;
+}
+
+const API_BASE = resolveApiBase(process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8005');
 const API_KEY = process.env.NEXT_PUBLIC_API_KEY || '';
 
 export function getApiBaseUrl() {
