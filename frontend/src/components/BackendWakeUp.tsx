@@ -15,9 +15,10 @@ function resolveApiBase(raw: string): string {
   return raw;
 }
 const API_BASE = resolveApiBase(process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8005');
-const MAX_ATTEMPTS = 30;
-const POLL_INTERVAL_MS = 3000;
-const BYPASS_WAKEUP_SCREEN = process.env.NODE_ENV !== 'production';
+const MAX_ATTEMPTS = 5;
+const POLL_INTERVAL_MS = 2000;
+// Bypass wakeup screen if API base is localhost (env var not configured) or non-production
+const BYPASS_WAKEUP_SCREEN = process.env.NODE_ENV !== 'production' || API_BASE.includes('localhost') || API_BASE.includes('127.0.0.1');
 
 export default function BackendWakeUp({ children }: { children: React.ReactNode }) {
   const [ready, setReady] = useState(false);
