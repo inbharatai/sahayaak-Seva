@@ -121,12 +121,13 @@ export default function PrescriptionPage() {
     try {
       const fullContext = [context, historyOcrText && `--- HISTORICAL REPORTS ---\n${historyOcrText}`].filter(Boolean).join('\n\n');
       const res = await voiceAPI.extract(transcript, 'prescription', fullContext || undefined);
+      // Show validation issues as a warning; still render the draft so user can correct it
       if (res.requires_review && (res.validation_issues?.length ?? 0) > 0) {
         setError(res.validation_issues?.join('; ') || '');
-        setDraft(null);
-        return;
       }
-      setDraft(res.extracted_data as unknown as PrescriptionDraft);
+      if (res.extracted_data) {
+        setDraft(res.extracted_data as unknown as PrescriptionDraft);
+      }
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : t('errors.extraction_failed'));
     } finally {

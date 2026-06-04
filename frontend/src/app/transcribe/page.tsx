@@ -90,11 +90,15 @@ export default function TranscribePage() {
 
   function sendToWorkflow(path: string) {
     if (!result) return;
-    if (result.requires_review || (result.warnings?.length ?? 0) > 0) {
-      setError((result.warnings || [t('errors.transcription_failed')]).join(', '));
+    const text = (englishText || result.transcript || '').trim();
+    if (!text) {
+      setError(t('errors.transcription_failed'));
       return;
     }
-    const text = englishText || result.transcript;
+    // Warn about review flags but never block navigation — user can verify on the target page
+    if (result.warnings?.length) {
+      setError(result.warnings.join(', '));
+    }
     try { sessionStorage.setItem('transcribe_handoff', text); } catch { /* quota */ }
     router.push(path);
   }

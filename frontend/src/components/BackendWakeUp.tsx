@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { useTranslation } from '@/lib/i18n';
 
 // Upgrade http → https when served over HTTPS to prevent Android Chrome mixed-content blocks.
 function resolveApiBase(raw: string): string {
@@ -15,21 +14,22 @@ function resolveApiBase(raw: string): string {
   return raw;
 }
 const API_BASE = resolveApiBase(process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8005');
-const MAX_ATTEMPTS = 5;
-const POLL_INTERVAL_MS = 2000;
-// Bypass wakeup screen if API base is localhost (env var not configured) or non-production
-const BYPASS_WAKEUP_SCREEN = process.env.NODE_ENV !== 'production' || API_BASE.includes('localhost') || API_BASE.includes('127.0.0.1');
+const MAX_ATTEMPTS = 4;
+const POLL_INTERVAL_MS = 3000;
+// Skip health check if API base is localhost/dev — backend is always warm in production
+const SKIP_HEALTH_CHECK = API_BASE.includes('localhost') || API_BASE.includes('127.0.0.1');
 
+/**
+ * Non-blocking backend health monitor.
+ * Renders children immediately — no loading gate.
+ * If backend fails all health checks, shows a small dismissible banner.
+ */
 export default function BackendWakeUp({ children }: { children: React.ReactNode }) {
-  const [ready, setReady] = useState(false);
-  const [attempt, setAttempt] = useState(0);
-  const { t } = useTranslation();
+  const [backendDown, setBackendDown] = useState(false);
+  const [dismissed, setDismissed] = useState(false);
 
   useEffect(() => {
-    if (BYPASS_WAKEUP_SCREEN) {
-      setReady(true);
-      return;
-    }
+    if (SKIP_HEALTH_CHECK) return;
 
     let cancelled = false;
 
@@ -37,41 +37,38 @@ export default function BackendWakeUp({ children }: { children: React.ReactNode 
       for (let i = 0; i < MAX_ATTEMPTS; i++) {
         if (cancelled) return;
         try {
-          const res = await fetch(`${API_BASE}/api/health`, { signal: AbortSignal.timeout(5000) });
-          if (res.ok) {
-            if (!cancelled) setReady(true);
-            return;
-          }
+          const res = await fetch(`${API_BASE}/api/health`, { signal: AbortSignal.timeout(4000) });
+          if (res.ok) return; // backend healthy — no banner needed
         } catch {
-          // backend still waking up
+          // keep trying
         }
-        if (!cancelled) setAttempt(i + 1);
-        await new Promise(r => setTimeout(r, POLL_INTERVAL_MS));
+        if (i < MAX_ATTEMPTS - 1) {
+          await new Promise(r => setTimeout(r, POLL_INTERVAL_MS));
+        }
       }
-      // After max attempts, let user through anyway (pages will show errors individually)
-      if (!cancelled) setReady(true);
+      // All attempts failed — show non-blocking warning banner
+      if (!cancelled) setBackendDown(true);
     }
 
     ping();
     return () => { cancelled = true; };
   }, []);
 
-  if (ready) return <>{children}</>;
-
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-50 p-4">
-      <div className="max-w-sm rounded-xl border bg-white p-6 text-center shadow-sm">
-        <div className="animate-spin w-10 h-10 border-4 border-seva-500 border-t-transparent rounded-full mx-auto" />
-        <h2 className="mt-4 text-lg font-semibold text-gray-900">{t('common.starting_up')}</h2>
-        <p className="mt-2 text-sm text-gray-500">
-          {t('common.waking_server')}
-        </p>
-        {attempt > 2 && (
-          <p className="mt-2 text-xs text-gray-400">
-            {t('common.still_connecting')} ({attempt}/{MAX_ATTEMPTS})
-          </p>
-        )}
-      </div>
-    </div>
+    <>
+      {children}
+      {backendDown && !dismissed && (
+        <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 flex items-center gap-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm text-amber-800 shadow-md">
+          <span>⚠️ Server unreachable — some features may not respond.</span>
+          <button
+            onClick={() => setDismissed(true)}
+            className="ml-1 text-amber-600 hover:text-amber-900 font-medium"
+            aria-label="Dismiss"
+          >
+            ✕
+          </button>
+        </div>
+      )}
+    </>
   );
 }

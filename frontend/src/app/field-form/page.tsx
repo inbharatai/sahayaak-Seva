@@ -234,9 +234,9 @@ export default function FieldFormPage() {
     setExtracting(true);
     try {
       const extractResult = await voiceAPI.extract(text, 'patient_form');
-      if (extractResult.requires_review || (extractResult.validation_issues?.length ?? 0) > 0) {
-        setError((extractResult.validation_issues || []).join('; '));
-        return;
+      // Show validation issues as a warning but still apply whatever data was extracted
+      if (extractResult.validation_issues?.length) {
+        setWarning(extractResult.validation_issues.join('; '));
       }
       const data = extractResult.extracted_data || {};
 
