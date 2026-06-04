@@ -1,0 +1,15 @@
+# Root-level nixpacks config for the rhcf-seva-web service.
+# Railway scans the repo root (which only has backend/ and frontend/ subdirs),
+# so we explicitly tell Nixpacks how to build the Next.js frontend.
+
+[phases.setup]
+nixPkgs = ["nodejs_20"]
+
+[phases.install]
+cmds = ["cd frontend && npm ci"]
+
+[phases.build]
+cmds = ["cd frontend && npm run build"]
+
+[start]
+cmd = "cd frontend && npm run start"
