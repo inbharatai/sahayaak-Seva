@@ -64,12 +64,29 @@ def _translate_sql(sql: str) -> str:
 if USE_POSTGRES:
     try:
         import psycopg
+        import psycopg_pool
         from psycopg.rows import dict_row, tuple_row
     except ImportError as _e:
         raise RuntimeError(
-            "DATABASE_URL points to Postgres but psycopg is not installed. "
-            "Run: pip install 'psycopg[binary]'"
+            "DATABASE_URL points to Postgres but psycopg/psycopg_pool is not installed. "
+            "Run: pip install 'psycopg[binary]' psycopg-pool"
         ) from _e
+
+    # Connection pool — shared across all workers in the process.
+    # min_size=1 keeps one connection warm so the first request is fast.
+    _pg_pool: "psycopg_pool.ConnectionPool | None" = None
+
+    def _get_pool() -> "psycopg_pool.ConnectionPool":
+        global _pg_pool
+        if _pg_pool is None:
+            _pg_pool = psycopg_pool.ConnectionPool(
+                DATABASE_URL,
+                kwargs={"row_factory": dict_row},
+                min_size=1,
+                max_size=5,
+                open=True,
+            )
+        return _pg_pool
 
     class _PgCursor:
         """Wraps a psycopg cursor to expose sqlite3 cursor API (lastrowid, fetchone, fetchall)."""
@@ -129,21 +146,21 @@ if USE_POSTGRES:
             self._conn.close()
 
     def get_connection() -> _PsycoWrapper:
-        conn = psycopg.connect(DATABASE_URL, row_factory=dict_row)
+        conn = _get_pool().getconn()
         return _PsycoWrapper(conn)
 
     @contextmanager
     def get_db():
-        pg_conn = psycopg.connect(DATABASE_URL, row_factory=dict_row)
-        wrapper = _PsycoWrapper(pg_conn)
-        try:
-            yield wrapper
-            pg_conn.commit()
-        except Exception:
-            pg_conn.rollback()
-            raise
-        finally:
-            pg_conn.close()
+        pool = _get_pool()
+        with pool.connection() as pg_conn:
+            pg_conn.autocommit = False
+            wrapper = _PsycoWrapper(pg_conn)
+            try:
+                yield wrapper
+                pg_conn.commit()
+            except Exception:
+                pg_conn.rollback()
+                raise
 
     def ensure_column(conn, table: str, column: str, definition: str):
         """No-op for Postgres — all columns are created by bootstrap_supabase.py."""

@@ -12,10 +12,10 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Install Railway CLI
-        run: npm install -g @railway/cli
+        run: npm install -g @railway/cli@latest
 
       - name: Deploy frontend
-        run: railway up --service e6a52588-a254-47da-a618-e46736643d64 --environment production
+        run: railway up --service rhcf-seva-web --detach
         env:
           RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
 
@@ -26,10 +26,10 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Install Railway CLI
-        run: npm install -g @railway/cli
+        run: npm install -g @railway/cli@latest
 
       - name: Deploy backend
-        run: railway up --service a4f95eda-9f54-4914-a0ad-b83bd54a750e --environment production
+        run: railway up --service rhcf-seva-api --detach
         working-directory: backend
         env:
           RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
