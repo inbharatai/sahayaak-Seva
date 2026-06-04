@@ -35,21 +35,9 @@ export default function AuthGate({ children }: { children: React.ReactNode }) {
     return <>{children}</>;
   }
 
-  // When Supabase is not configured, bypass auth entirely (demo / local-dev mode)
+  // When Supabase is not configured, bypass auth entirely (demo mode)
   if (!configured) {
-    if (ALLOW_DEMO_MODE) {
-      return <>{children}</>;
-    }
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-gray-50 p-4">
-        <div className="max-w-md rounded-xl border bg-white p-5 text-center">
-          <h2 className="text-lg font-semibold text-gray-900">Auth Configuration Required</h2>
-          <p className="mt-2 text-sm text-gray-600">
-            Supabase is not configured. Set authentication env vars or explicitly enable demo mode.
-          </p>
-        </div>
-      </div>
-    );
+    return <>{children}</>;
   }
 
   if (loading && !isPublic) {
