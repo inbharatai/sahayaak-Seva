@@ -8,6 +8,8 @@ jobs:
   deploy-frontend:
     name: Deploy Frontend (rhcf-seva-web)
     runs-on: ubuntu-latest
+    env:
+      RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
     steps:
       - uses: actions/checkout@v4
 
@@ -15,13 +17,13 @@ jobs:
         run: npm install -g @railway/cli@latest
 
       - name: Deploy frontend
-        run: railway up --service rhcf-seva-web --detach
-        env:
-          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+        run: railway up --service rhcf-seva-web --environment production --detach
 
   deploy-backend:
     name: Deploy Backend (rhcf-seva-api)
     runs-on: ubuntu-latest
+    env:
+      RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
     steps:
       - uses: actions/checkout@v4
 
@@ -29,7 +31,5 @@ jobs:
         run: npm install -g @railway/cli@latest
 
       - name: Deploy backend
-        run: railway up --service rhcf-seva-api --detach
+        run: railway up --service rhcf-seva-api --environment production --detach
         working-directory: backend
-        env:
-          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
