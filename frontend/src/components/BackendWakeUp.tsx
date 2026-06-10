@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { isApiMisconfigured, apiMisconfiguredMessage, getApiBaseUrl } from '@/lib/api';
 
 // Upgrade http → https when served over HTTPS to prevent Android Chrome mixed-content blocks.
 function resolveApiBase(raw: string): string {
@@ -13,23 +14,47 @@ function resolveApiBase(raw: string): string {
   }
   return raw;
 }
-const API_BASE = resolveApiBase(process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8005');
+
+const API_BASE = resolveApiBase(process.env.NEXT_PUBLIC_API_URL || '');
 const MAX_ATTEMPTS = 4;
 const POLL_INTERVAL_MS = 3000;
-// Skip health check if API base is localhost/dev — backend is always warm in production
-const SKIP_HEALTH_CHECK = API_BASE.includes('localhost') || API_BASE.includes('127.0.0.1');
 
 /**
  * Non-blocking backend health monitor.
  * Renders children immediately — no loading gate.
- * If backend fails all health checks, shows a small dismissible banner.
+ *
+ * - In production, a misconfigured API URL (missing or localhost) shows
+ *   a clear configuration error banner.
+ * - If the backend fails all health checks, shows a dismissible warning.
  */
 export default function BackendWakeUp({ children }: { children: React.ReactNode }) {
   const [backendDown, setBackendDown] = useState(false);
   const [dismissed, setDismissed] = useState(false);
 
+  // Configuration error takes priority — no point pinging a bad URL
+  if (isApiMisconfigured) {
+    return (
+      <>
+        {children}
+        <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 max-w-md rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-800 shadow-lg">
+          <p className="font-medium">⚠️ Configuration Error</p>
+          <p className="mt-1">{apiMisconfiguredMessage}</p>
+          <p className="mt-1 text-xs text-red-600">
+            Current API URL: <code className="bg-red-100 px-1 rounded">{getApiBaseUrl() || '(empty)'}</code>
+          </p>
+        </div>
+      </>
+    );
+  }
+
+  // In dev mode with no NEXT_PUBLIC_API_URL, skip the health check —
+  // the backend is expected to be on localhost.
+  const isDev = typeof window !== 'undefined' &&
+    (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
+  const skipHealthCheck = isDev && (!process.env.NEXT_PUBLIC_API_URL || API_BASE.includes('localhost'));
+
   useEffect(() => {
-    if (SKIP_HEALTH_CHECK) return;
+    if (skipHealthCheck) return;
 
     let cancelled = false;
 
@@ -52,7 +77,7 @@ export default function BackendWakeUp({ children }: { children: React.ReactNode 
 
     ping();
     return () => { cancelled = true; };
-  }, []);
+  }, [skipHealthCheck]);
 
   return (
     <>

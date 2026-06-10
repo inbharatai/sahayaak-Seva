@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sahayak-seva-v3';
+const CACHE_NAME = 'sahayak-seva-v4';
 const SW_URL = new URL(self.location.href);
 // Upgrade http → https when the SW is served over https (prevents Android Chrome mixed-content block)
 function resolveApiBase(raw) {
@@ -58,8 +58,6 @@ const OFFLINE_URLS = [
   '/auth',
   '/patients',
   '/tasks',
-  '/transcribe',
-  '/field-form',
 ];
 
 self.addEventListener('install', (event) => {
@@ -184,5 +182,3 @@ self.addEventListener('notificationclick', (event) => {
     })
   );
 });
-
-

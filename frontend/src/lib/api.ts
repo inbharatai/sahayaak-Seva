@@ -10,10 +10,23 @@ import type {
   AudioCaptureDiagnostics, SurveySentimentAnalytics,
 } from './types';
 
-// If the page is served over HTTPS but the configured API URL is HTTP
-// (misconfiguration or missing env var in Railway build), upgrade to HTTPS.
-// This prevents Android Chrome mixed-content blocks.
+// ── API base URL resolution ──────────────────────────────────────────────────
+// In production (non-localhost), a missing NEXT_PUBLIC_API_URL is a
+// configuration error — we must not silently fall back to localhost.
+// In development, falling back to localhost:8005 is fine.
+
+const _rawApiUrl = process.env.NEXT_PUBLIC_API_URL || '';
+const _isDev = typeof window !== 'undefined' &&
+  (window.location.hostname === 'localhost' ||
+   window.location.hostname === '127.0.0.1');
+
 function resolveApiBase(raw: string): string {
+  if (!raw && _isDev) return 'http://localhost:8005';
+  if (!raw) return ''; // will be caught by diagnostic below
+
+  // Upgrade http → https when the page is served over HTTPS (prevents
+  // Android Chrome mixed-content blocks).  But never upgrade a URL that
+  // points to localhost — that would break local dev.
   if (typeof window !== 'undefined' &&
       window.location.protocol === 'https:' &&
       raw.startsWith('http:') &&
@@ -24,8 +37,21 @@ function resolveApiBase(raw: string): string {
   return raw;
 }
 
-const API_BASE = resolveApiBase(process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8005');
+const API_BASE = resolveApiBase(_rawApiUrl);
 const API_KEY = process.env.NEXT_PUBLIC_API_KEY || '';
+
+/** True when the API URL is misconfigured (points to localhost in production). */
+export const isApiMisconfigured = !API_BASE ||
+  (typeof window !== 'undefined' &&
+   !_isDev &&
+   (API_BASE.includes('localhost') || API_BASE.includes('127.0.0.1')));
+
+/** Human-readable diagnostic message when API is misconfigured. */
+export const apiMisconfiguredMessage = !API_BASE
+  ? 'Backend API URL is not configured. Set NEXT_PUBLIC_API_URL and rebuild.'
+  : (isApiMisconfigured
+    ? 'Backend unreachable: API URL points to localhost but this is a production build. Set NEXT_PUBLIC_API_URL to your backend URL and rebuild.'
+    : '');
 
 export function getApiBaseUrl() {
   return API_BASE;
@@ -33,6 +59,8 @@ export function getApiBaseUrl() {
 
 const MAX_RETRIES = 2;
 const RETRY_DELAY_MS = 800;
+const REQUEST_TIMEOUT_MS = 15_000; // 15 s timeout for normal API calls
+const UPLOAD_TIMEOUT_MS = 60_000;  // 60 s timeout for file uploads (voice, media)
 
 function formatApiErrorDetail(detail: unknown): string {
   if (typeof detail === 'string') return detail;
@@ -71,28 +99,48 @@ async function readApiError(res: Response): Promise<string> {
 }
 
 async function request<T = unknown>(endpoint: string, options: RequestInit = {}): Promise<T> {
+  if (!API_BASE) {
+    throw new Error('Backend API URL is not configured. Set NEXT_PUBLIC_API_URL and rebuild.');
+  }
   const url = `${API_BASE}${endpoint}`;
   const baseHeaders: Record<string, string> = {
     ...(API_KEY ? { 'x-api-key': API_KEY } : {}),
   };
+  const timeoutMs = options.method && ['POST', 'PUT', 'DELETE'].includes(options.method)
+    ? REQUEST_TIMEOUT_MS * 2 // longer timeout for writes
+    : REQUEST_TIMEOUT_MS;
 
   let lastError: Error | null = null;
   for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
     try {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
       const res = await fetch(url, {
         headers: {
           'Content-Type': 'application/json',
           ...baseHeaders,
           ...(options.headers as Record<string, string>),
         },
+        signal: controller.signal,
         ...options,
       });
+      clearTimeout(timeoutId);
       if (!res.ok) {
         throw new Error(await readApiError(res));
       }
       return res.json() as Promise<T>;
     } catch (e: unknown) {
       lastError = e instanceof Error ? e : new Error(String(e));
+      // Improve timeout vs configuration error messages
+      if (lastError.name === 'AbortError') {
+        lastError = new Error(`Backend did not respond within ${Math.round(timeoutMs / 1000)}s. The server may be starting up — please retry.`);
+      } else if (lastError.message.includes('Failed to fetch') || lastError.message.includes('NetworkError')) {
+        if (API_BASE.includes('localhost') || API_BASE.includes('127.0.0.1')) {
+          lastError = new Error('Backend unreachable: API URL points to localhost. Set NEXT_PUBLIC_API_URL to your backend URL.');
+        } else {
+          lastError = new Error(`Backend unreachable at ${API_BASE}. Check your network connection and try again.`);
+        }
+      }
       // Don't retry client errors (4xx) or non-idempotent POST/PUT/DELETE
       const isClientError = lastError.message.includes('not found') || lastError.message.includes('Unauthorized');
       const isWrite = options.method && ['POST', 'PUT', 'DELETE'].includes(options.method);
@@ -104,19 +152,41 @@ async function request<T = unknown>(endpoint: string, options: RequestInit = {})
 }
 
 async function uploadFile<T = unknown>(endpoint: string, file: File, extraFields: Record<string, string> = {}): Promise<T> {
+  if (!API_BASE) {
+    throw new Error('Backend API URL is not configured. Set NEXT_PUBLIC_API_URL and rebuild.');
+  }
   const url = `${API_BASE}${endpoint}`;
   const formData = new FormData();
   formData.append('file', file);
   Object.entries(extraFields).forEach(([k, v]) => formData.append(k, v));
-  const res = await fetch(url, {
-    method: 'POST',
-    body: formData,
-    headers: API_KEY ? { 'x-api-key': API_KEY } : undefined,
-  });
-  if (!res.ok) {
-    throw new Error(await readApiError(res));
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), UPLOAD_TIMEOUT_MS);
+  try {
+    const res = await fetch(url, {
+      method: 'POST',
+      body: formData,
+      headers: API_KEY ? { 'x-api-key': API_KEY } : undefined,
+      signal: controller.signal,
+    });
+    clearTimeout(timeoutId);
+    if (!res.ok) {
+      throw new Error(await readApiError(res));
+    }
+    return res.json() as Promise<T>;
+  } catch (e: unknown) {
+    clearTimeout(timeoutId);
+    const err = e instanceof Error ? e : new Error(String(e));
+    if (err.name === 'AbortError') {
+      throw new Error(`Upload timed out after ${Math.round(UPLOAD_TIMEOUT_MS / 1000)}s. The file may be too large or the server is unresponsive.`);
+    }
+    if (err.message.includes('Failed to fetch') || err.message.includes('NetworkError')) {
+      if (API_BASE.includes('localhost') || API_BASE.includes('127.0.0.1')) {
+        throw new Error('Backend unreachable: API URL points to localhost. Set NEXT_PUBLIC_API_URL to your backend URL.');
+      }
+      throw new Error(`Backend unreachable at ${API_BASE}. Check your network connection and try again.`);
+    }
+    throw err;
   }
-  return res.json() as Promise<T>;
 }
 
 // Chat
