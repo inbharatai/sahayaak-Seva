@@ -7,10 +7,33 @@ from contextlib import contextmanager
 DATABASE_URL = os.environ.get("DATABASE_URL", "")
 USE_POSTGRES = DATABASE_URL.startswith("postgresql://") or DATABASE_URL.startswith("postgres://")
 
+# If DATABASE_URL is set but PostgreSQL is unreachable, fall back to SQLite.
+# This prevents total service outage when Supabase is misconfigured or down.
+_POSTGRES_FALLBACK_TO_SQLITE = os.environ.get("POSTGRES_FALLBACK_TO_SQLITE", "true").lower() in ("true", "1", "yes")
+
 DB_PATH = os.environ.get(
     "SAHAAYAK_DB_PATH",
     os.path.join(os.path.dirname(__file__), "sahaayakseva.db"),
 )
+
+# ── Probe PostgreSQL connectivity ──────────────────────────────────────────────
+if USE_POSTGRES and _POSTGRES_FALLBACK_TO_SQLITE:
+    try:
+        import psycopg
+        from psycopg.rows import dict_row
+        # Quick connectivity probe — try a direct connection with 5s timeout
+        _probe_conn = psycopg.connect(DATABASE_URL, connect_timeout=5, row_factory=dict_row)
+        _probe_conn.execute("SELECT 1")
+        _probe_conn.close()
+        import logging
+        logging.getLogger("sahaayak").info("PostgreSQL connection verified — using Supabase")
+    except Exception as _e:
+        import logging
+        logging.getLogger("sahaayak").warning(
+            f"PostgreSQL connection failed ({type(_e).__name__}: {_e}). "
+            f"Falling back to SQLite. Fix DATABASE_URL to use Supabase."
+        )
+        USE_POSTGRES = False
 
 # Whitelist of valid SQL identifiers to prevent injection via ensure_column
 _VALID_IDENTIFIER = re.compile(r"^[a-zA-Z_]\w{0,63}$")

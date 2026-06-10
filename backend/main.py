@@ -517,10 +517,12 @@ def api_index():
 
 @app.get("/api/health")
 def health_check():
+    from database import USE_POSTGRES
     return {
         "status": "healthy",
         "service": "sahaayak-seva-api",
         "version": APP_VERSION,
+        "db_mode": "postgres" if USE_POSTGRES else "sqlite",
         "time_utc": datetime.now(timezone.utc).isoformat(),
     }
 
@@ -528,9 +530,16 @@ def health_check():
 @app.get("/api/health/db")
 def health_check_db():
     """Diagnostic endpoint that tests database connectivity and returns details."""
-    from database import get_db, USE_POSTGRES
+    from database import get_db, USE_POSTGRES, DATABASE_URL
+    # Mask the database URL password for security
+    masked_url = DATABASE_URL
+    if DATABASE_URL and "@" in DATABASE_URL:
+        import re
+        masked_url = re.sub(r'://([^:]+):([^@]+)@', r'://\1:***@', DATABASE_URL)
+
     result: dict = {
         "db_mode": "postgres" if USE_POSTGRES else "sqlite",
+        "db_url_masked": masked_url if DATABASE_URL else "not configured",
     }
     try:
         with get_db() as conn:
