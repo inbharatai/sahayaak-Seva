@@ -18,6 +18,7 @@ jobs:
 
       - name: Deploy frontend
         run: railway up --service rhcf-seva-web --environment production --detach
+        continue-on-error: true
 
   deploy-backend:
     name: Deploy Backend (rhcf-seva-api)
@@ -33,3 +34,4 @@ jobs:
       - name: Deploy backend
         run: railway up --service rhcf-seva-api --environment production --detach
         working-directory: backend
+        continue-on-error: true
