@@ -431,10 +431,12 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
 @app.exception_handler(Exception)
 async def unhandled_exception_handler(request: Request, exc: Exception):
     logger.exception("Unhandled server error: %s", exc)
+    # Include exception info in response for debugging (safe for internal API)
+    detail = f"Internal server error: {type(exc).__name__}: {exc}"
     return _error_response(
         request,
         status_code=500,
-        detail="Internal server error",
+        detail=detail,
         code="internal_server_error",
     )
 
