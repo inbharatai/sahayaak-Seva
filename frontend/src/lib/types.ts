@@ -527,3 +527,120 @@ export interface PatientAlert {
   patient_type: string;
   message: string;
 }
+
+// Patient Encounters (field visit records linked to a patient)
+export interface PatientEncounter {
+  id: number;
+  patient_id: number;
+  worker_name: string | null;
+  worker_email: string | null;
+  branch_name: string | null;
+  geo_location: string | null;
+  village_name: string | null;
+  household_number: string | null;
+  present_absent: 'Present' | 'Absent' | null;
+  under_treatment: 'RHCF' | 'Others' | 'No' | null;
+  aware_of_rhcf: 'Y' | 'N' | null;
+  patient_illness: string | null;
+  eye_test: 'Y' | 'N' | null;
+  bp_reading: string | null;
+  sugar_test: string | null;
+  proposed_visit_date: string | null;
+  transcript: string | null;
+  source: string | null;
+  created_at: string | null;
+}
+
+export interface EncounterFormData {
+  worker_name?: string;
+  worker_email?: string;
+  branch_name?: string;
+  geo_location?: string;
+  village_name?: string;
+  household_number?: string;
+  present_absent?: 'Present' | 'Absent';
+  under_treatment?: 'RHCF' | 'Others' | 'No';
+  aware_of_rhcf?: 'Y' | 'N';
+  patient_illness?: string;
+  eye_test?: 'Y' | 'N';
+  bp_reading?: string;
+  sugar_test?: string;
+  proposed_visit_date?: string;
+  transcript?: string;
+  source?: string;
+}
+
+export interface PatientWithEncounterFormData extends PatientFormData {
+  // Encounter fields
+  worker_name?: string;
+  worker_email?: string;
+  branch_name?: string;
+  geo_location?: string;
+  village_name?: string;
+  household_number?: string;
+  present_absent?: 'Present' | 'Absent';
+  under_treatment?: 'RHCF' | 'Others' | 'No';
+  aware_of_rhcf?: 'Y' | 'N';
+  patient_illness?: string;
+  eye_test?: 'Y' | 'N';
+  bp_reading?: string;
+  sugar_test?: string;
+  proposed_visit_date?: string;
+  transcript?: string;
+}
+
+// Analytics types
+export interface AnalyticsDashboard {
+  kpis: {
+    total_patients: number;
+    new_patients_today: number;
+    field_visits_today: number;
+    high_risk_cases: number;
+    followups_due: number;
+    documents_scanned: number;
+    prescriptions_created: number;
+    total_encounters: number;
+  };
+  patients_by_type: { type: string; count: number }[];
+  visits_trend: { date: string; count: number }[];
+  risk_distribution: { risk_level: string; type: string; count: number }[];
+  vitals_summary: {
+    bp_total: number;
+    bp_abnormal: number;
+    sugar_total: number;
+    sugar_abnormal: number;
+    eye_test_done: number;
+    under_treatment: number;
+  };
+  village_coverage: { village_name: string; visits: number; unique_patients: number }[];
+  followups: {
+    total: number;
+    completed: number;
+    overdue: number;
+    upcoming_7d: number;
+  };
+  documents: {
+    by_kind: { kind: string; count: number }[];
+    pending_review: number;
+  };
+  recent_activity: { action: string; entity_id: number; detail: string; created_at: string }[];
+}
+
+export interface PatientTrendPoint {
+  date: string;
+  type: string;
+  count: number;
+}
+
+export interface AnalyticsVitals {
+  bp_readings: { bp_reading: string; count: number }[];
+  sugar_readings: { sugar_test: string; count: number }[];
+  illness_counts: { patient_illness: string; count: number }[];
+}
+
+export interface WorkerPerformance {
+  worker_name: string;
+  total_encounters: number;
+  unique_patients: number;
+  villages_covered: number;
+}

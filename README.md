@@ -23,7 +23,7 @@
 
 <!-- Badge Row 1 -->
 [![Private](https://img.shields.io/badge/Private_Enterprise_Repo-FF0000?style=for-the-badge&logo=github&logoColor=white)]()
-[![Version](https://img.shields.io/badge/v3.1.0-059669?style=for-the-badge&label=version)](https://github.com/inbharatai/RHCF-Seva/releases)
+[![Version](https://img.shields.io/badge/v3.2.0-059669?style=for-the-badge&label=version)](https://github.com/inbharatai/RHCF-Seva/releases)
 [![Build](https://img.shields.io/badge/passing-047857?style=for-the-badge&logo=github-actions&logoColor=white&label=build)]()
 [![License](https://img.shields.io/badge/MIT-000080?style=for-the-badge&label=license)](LICENSE)
 
@@ -133,10 +133,10 @@
 
 <table>
 <tr>
-<td align="center"><h3>62+</h3><sub>API Endpoints</sub></td>
+<td align="center"><h3>70+</h3><sub>API Endpoints</sub></td>
 <td align="center"><h3>13</h3><sub>Languages</sub></td>
-<td align="center"><h3>16</h3><sub>Routers</sub></td>
-<td align="center"><h3>14</h3><sub>App Pages</sub></td>
+<td align="center"><h3>18</h3><sub>Routers</sub></td>
+<td align="center"><h3>10</h3><sub>Core Pages</sub></td>
 <td align="center"><h3>10</h3><sub>Security Layers</sub></td>
 <td align="center"><h3>6</h3><sub>Gov Schemes</sub></td>
 </tr>
@@ -144,7 +144,7 @@
 
 <br/>
 
-**v3.1 Released** &nbsp;&middot;&nbsp; **Google Calendar Sync (CalDAV)** &nbsp;&middot;&nbsp; **Smart Email + Push Notifications** &nbsp;&middot;&nbsp; **APScheduler Due-Date Engine** &nbsp;&middot;&nbsp; **13 Indian Languages** &nbsp;&middot;&nbsp; **WHO Growth Standards**
+**v3.2 Released** &nbsp;&middot;&nbsp; **Patient-Centric Workflow** &nbsp;&middot;&nbsp; **Patient Encounters API** &nbsp;&middot;&nbsp; **Analytics Dashboard** &nbsp;&middot;&nbsp; **Clean Navigation** &nbsp;&middot;&nbsp; **Feature Flags**
 
 </div>
 
@@ -199,7 +199,25 @@
 
 <br/>
 
-## What's New in v3.1
+## What's New in v3.2
+
+| Upgrade | Before | After |
+|:--------|:-------|:------|
+| **Patient-Centric Navigation** | 14 pages scattered across NGO Workflows, Field Data, Resources | **10 focused pages** — Patients is the center; Transcribe, Survey, Feedback hidden by default |
+| **Patient Encounters** | Field Form saved to a separate `field_survey_responses` table, disconnected from patients | **`patient_encounters` table** — every field visit is linked to a patient via `patient_id`, enabling longitudinal history |
+| **Create-With-Encounter API** | No way to create patient + visit data in one call | **`POST /api/patients/create-with-encounter`** — voice-fill creates a patient and their first encounter atomically |
+| **Analytics Dashboard** | Simple stat cards (children, mothers, visits) | **8 KPI cards** + patient type distribution + follow-up status + vitals summary + village coverage + recent activity — all from `GET /api/analytics/dashboard` |
+| **Feature Flags** | All pages visible to all users | **`NEXT_PUBLIC_SHOW_EXPERIMENTAL`** — Transcribe, Field Form, Survey, Email hidden by default; set to `true` to show |
+| **Encounter CRUD** | No way to manage visit records per patient | **Full CRUD** at `/api/patients/{id}/encounters` — list, create, read, update, delete |
+| **Analytics Endpoints** | No analytics beyond basic dashboard stats | **`/api/analytics/dashboard`**, **`/patient-trends`**, **`/vitals`**, **`/worker-performance`** — deterministic SQL, no AI hallucination |
+| **Dashboard UX** | "NGO Workflows" with 5 cards including Transcribe, Survey, Feedback | **"Today's Field Work"** with 4 patient-centric actions: Add Patient, Record Visit, Scan Document, Create Prescription |
+
+<details>
+<summary><b>v3.1 Changes (click to expand)</b></summary>
+
+| Upgrade | Before | After |
+|:--------|:-------|:------|
+| **Patient Media & Imaging Vault** | OCR and imaging lived as disconnected document actions | **Patient-linked media vault** -- images, PDFs, videos, doctor review status, and report handoff inside patient profiles |
 
 | Upgrade | Before | After |
 |:--------|:-------|:------|
@@ -291,6 +309,10 @@ RHCF-Seva/
 |   |   +-- chat.py                # AI chat + memory management
 |   |   +-- children.py            # Child CRUD + growth + visual screening
 |   |   +-- mothers.py             # Mother CRUD + risk + visual screening
+|   |   +-- patients.py            # Unified patient CRUD + visual screening + media vault + prescriptions
+|   |   +-- encounters.py          # Patient encounter CRUD + create-with-encounter
+|   |   +-- analytics.py           # Analytics dashboard + patient trends + vitals + worker performance
+|   |   +-- field_survey.py        # Legacy field survey (hidden from UI, backend preserved)
 |   |   +-- notes.py               # Notes + reminders + iCal export + calendar sync
 |   |   +-- nutrition.py           # AI nutrition advice + guides
 |   |   +-- schemes.py             # Government scheme lookup + web search
@@ -327,16 +349,18 @@ RHCF-Seva/
 |       |   +-- layout.tsx         # Root layout (auth, i18n, sidebar)
 |       |   +-- page.tsx           # Landing page
 |       |   +-- auth/              # Authentication
-|       |   +-- dashboard/         # Stats dashboard
+|       |   +-- dashboard/         # Analytics dashboard with KPIs, vitals, village coverage
 |       |   +-- chat/              # AI assistant
-|       |   +-- children/          # Child management + visual screening
-|       |   +-- mothers/           # Mother management + visual screening
-|       |   +-- nutrition/         # Nutrition guides
-|       |   +-- schemes/           # Government schemes
-|       |   +-- news/              # News and Seva feed
+|       |   +-- patients/          # Unified patient module (child/mother/adult/elderly)
+|       |   +-- prescription/       # Prescription workflow
 |       |   +-- scanner/           # Document scanner
 |       |   +-- reports/           # Reports and visits
+|       |   +-- tasks/             # Task management
+|       |   +-- nutrition/         # Nutrition guides
 |       |   +-- settings/          # App settings
+|       |   +-- field-form/        # Voice-powered field form (experimental, hidden by default)
+|       |   +-- transcribe/        # Long audio transcription (experimental, hidden by default)
+|       |   +-- survey/            # Survey & feedback (experimental, hidden by default)
 |       +-- components/            # Reusable UI components
 |       +-- hooks/                 # Custom React hooks
 |       +-- lib/                   # API client, i18n, offline, media, PDF
@@ -551,18 +575,21 @@ Point the camera at a child or mother -- GPT-4o Vision analyzes the photo for vi
 ## API Reference
 
 > [!NOTE]
-> Full interactive API docs at [`/docs`](http://localhost:8005/docs) (Swagger UI) when running locally. The backend exposes **62 REST endpoints** across **16 routers**.
+> Full interactive API docs at [`/docs`](http://localhost:8005/docs) (Swagger UI) when running locally. The backend exposes **70+ REST endpoints** across **18 routers**.
 
 <details>
-<summary><b>Complete API -- 16 Domains (click to expand)</b></summary>
+<summary><b>Complete API -- 18 Domains (click to expand)</b></summary>
 
 <br/>
 
 | Domain | Key Endpoints | Description |
 |:-------|:-------------|:------------|
 | **Chat** | `POST /api/chat/` &middot; `GET/POST/DELETE /api/chat/memory` | AI conversation with persistent memory context |
-| **Children** | `GET/POST/PUT/DELETE /api/children/` &middot; `POST .../visual-screening` &middot; `POST .../assess-growth` &middot; `GET .../stats/summary` | Child registration, WHO growth tracking, AI visual screening |
-| **Mothers** | `GET/POST/PUT/DELETE /api/mothers/` &middot; `POST .../visual-screening` &middot; `GET .../alerts/all` &middot; `GET .../stats/summary` | Mother registration, risk assessment, high-risk alerts |
+| **Patients** | `GET/POST/PUT/DELETE /api/patients/` &middot; `POST .../visual-screening` &middot; `GET .../stats/summary` &middot; `GET .../alerts/all` | Unified patient module (child/mother/adult/elderly) |
+| **Patient Encounters** | `GET/POST /api/patients/{id}/encounters` &middot; `GET/PUT/DELETE .../{eid}` &middot; `POST /api/patients/create-with-encounter` | Field visit records linked to patients — longitudinal encounter history |
+| **Analytics** | `GET /api/analytics/dashboard` &middot; `GET .../patient-trends` &middot; `GET .../vitals` &middot; `GET .../worker-performance` | KPIs, patient distribution, visit trends, vitals, village coverage, follow-ups |
+| **Children** | `GET/POST/PUT/DELETE /api/children/` &middot; `POST .../assess-growth` | Legacy child CRUD (backward compatible) |
+| **Mothers** | `GET/POST/PUT/DELETE /api/mothers/` &middot; `GET .../alerts/all` | Legacy mother CRUD (backward compatible) |
 | **Scanner** | `POST /api/ocr/scan` &middot; `GET/DELETE /api/ocr/documents` &middot; `POST .../analyze` | GPT-4o Vision OCR with auto-category detection |
 | **Notes** | `GET/POST/PUT/DELETE /api/notes/` &middot; `GET/POST/PUT/DELETE .../reminders` &middot; `GET .../ical` | Field notes, reminders with iCal export |
 | **Nutrition** | `POST /api/nutrition/advice` &middot; `GET .../categories` &middot; `GET .../quick-guide/{category}` | AI nutrition advice + offline quick guides |
@@ -570,7 +597,7 @@ Point the camera at a child or mother -- GPT-4o Vision analyzes the photo for vi
 | **Reports** | `GET/POST/DELETE /api/reports/visits` &middot; `GET/POST/DELETE /api/reports/` &middot; `GET .../dashboard/stats` | Field visits, reports, dashboard statistics |
 | **Voice** | `POST /api/voice/transcribe` &middot; `POST .../speak` &middot; `POST .../ask` | Sarvam Saaras STT, Bulbul TTS, voice Q&A |
 | **Translation** | `POST /api/translation/` &middot; `GET .../languages` | Sarvam Mayura translation (12 languages) |
-| **News** | `GET /api/news/feed` &middot; `GET .../categories` | State-wise multilingual news feed |
+| **Field Survey** | `GET/POST/DELETE /api/field-survey/` | Legacy field survey (hidden from UI, backend preserved) |
 | **Calendar** | `GET/POST/DELETE /api/calendar/credentials` &middot; `GET/POST/DELETE /api/calendar/events` | Google Calendar sync via CalDAV |
 | **Email** | `GET/POST/DELETE /api/email/credentials` &middot; `GET /api/email/inbox` &middot; `POST /api/email/send` | Gmail IMAP/SMTP integration |
 | **Push** | `POST /api/push/subscribe` &middot; `DELETE /api/push/subscribe` | Web push notifications (VAPID) |
@@ -693,6 +720,7 @@ The persistent disk stores your SQLite database and uploaded documents -- they s
 | `NEXT_PUBLIC_API_URL` | Yes | Backend URL (default: `http://localhost:8005`) |
 | `NEXT_PUBLIC_API_KEY` | Prod | Must match `SAHAAYAK_API_KEY` on backend |
 | `NEXT_PUBLIC_ALLOW_DEMO_MODE` | No | `true` = skip auth when Supabase is unconfigured |
+| `NEXT_PUBLIC_SHOW_EXPERIMENTAL` | No | `true` = show Transcribe, Field Form, Survey, Email in sidebar (default: `false`) |
 | `NEXT_PUBLIC_SUPABASE_URL` | No | Supabase project URL |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | No | Supabase anonymous key |
 

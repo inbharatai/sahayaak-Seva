@@ -461,3 +461,46 @@ class PrescriptionResponse(BaseModel):
     doctor_registration: Optional[str]
     verified_at: Optional[str]
     created_at: Optional[str]
+
+
+# --- Patient Encounters ---
+class PatientEncounterCreate(BaseModel):
+    patient_id: int
+    worker_name: Optional[str] = Field(None, max_length=200)
+    worker_email: Optional[str] = Field(None, max_length=200)
+    branch_name: Optional[str] = Field(None, max_length=200)
+    geo_location: Optional[str] = Field(None, max_length=100)
+    village_name: Optional[str] = Field(None, max_length=200)
+    household_number: Optional[str] = Field(None, max_length=50)
+    present_absent: Optional[Literal["Present", "Absent"]] = None
+    under_treatment: Optional[Literal["RHCF", "Others", "No"]] = None
+    aware_of_rhcf: Optional[Literal["Y", "N"]] = None
+    patient_illness: Optional[str] = Field(None, max_length=2000)
+    eye_test: Optional[Literal["Y", "N"]] = None
+    bp_reading: Optional[str] = Field(None, max_length=20)
+    sugar_test: Optional[str] = Field(None, max_length=20)
+    proposed_visit_date: Optional[str] = Field(None, max_length=20)
+    transcript: Optional[str] = Field(None, max_length=50000)
+    source: Optional[str] = Field("field_visit", max_length=50)
+
+
+class PatientEncounterResponse(BaseModel):
+    id: int
+    patient_id: int
+    worker_name: Optional[str] = None
+    worker_email: Optional[str] = None
+    branch_name: Optional[str] = None
+    geo_location: Optional[str] = None
+    village_name: Optional[str] = None
+    household_number: Optional[str] = None
+    present_absent: Optional[str] = None
+    under_treatment: Optional[str] = None
+    aware_of_rhcf: Optional[str] = None
+    patient_illness: Optional[str] = None
+    eye_test: Optional[str] = None
+    bp_reading: Optional[str] = None
+    sugar_test: Optional[str] = None
+    proposed_visit_date: Optional[str] = None
+    transcript: Optional[str] = None
+    source: Optional[str] = None
+    created_at: Optional[str] = None

@@ -429,6 +429,28 @@ def init_db():
                 verified_at TIMESTAMP,
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             );
+
+            CREATE TABLE IF NOT EXISTS patient_encounters (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                patient_id INTEGER REFERENCES patients(id) ON DELETE CASCADE,
+                worker_name TEXT,
+                worker_email TEXT,
+                branch_name TEXT,
+                geo_location TEXT,
+                village_name TEXT,
+                household_number TEXT,
+                present_absent TEXT,
+                under_treatment TEXT,
+                aware_of_rhcf TEXT,
+                patient_illness TEXT,
+                eye_test TEXT,
+                bp_reading TEXT,
+                sugar_test TEXT,
+                proposed_visit_date TEXT,
+                transcript TEXT,
+                source TEXT DEFAULT 'field_visit',
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            );
         """)
 
         ensure_column(conn, "documents", "stored_path", "TEXT")
@@ -480,6 +502,9 @@ def init_db():
             CREATE INDEX IF NOT EXISTS idx_patients_created_at ON patients(created_at);
             CREATE INDEX IF NOT EXISTS idx_prescriptions_patient_id ON prescriptions(patient_id);
             CREATE INDEX IF NOT EXISTS idx_prescriptions_verified ON prescriptions(verified);
+            CREATE INDEX IF NOT EXISTS idx_encounters_patient_id ON patient_encounters(patient_id);
+            CREATE INDEX IF NOT EXISTS idx_encounters_created_at ON patient_encounters(created_at);
+            CREATE INDEX IF NOT EXISTS idx_encounters_village_name ON patient_encounters(village_name);
         """)
 
         # Retention: prune audit logs older than 90 days

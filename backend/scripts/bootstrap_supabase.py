@@ -245,6 +245,28 @@ CREATE TABLE IF NOT EXISTS prescriptions (
     verified_at TIMESTAMP,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
+
+CREATE TABLE IF NOT EXISTS patient_encounters (
+    id SERIAL PRIMARY KEY,
+    patient_id INTEGER REFERENCES patients(id) ON DELETE CASCADE,
+    worker_name TEXT,
+    worker_email TEXT,
+    branch_name TEXT,
+    geo_location TEXT,
+    village_name TEXT,
+    household_number TEXT,
+    present_absent TEXT,
+    under_treatment TEXT,
+    aware_of_rhcf TEXT,
+    patient_illness TEXT,
+    eye_test TEXT,
+    bp_reading TEXT,
+    sugar_test TEXT,
+    proposed_visit_date TEXT,
+    transcript TEXT,
+    source TEXT DEFAULT 'field_visit',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
 """
 
 INDEXES_SQL = [
@@ -282,6 +304,9 @@ INDEXES_SQL = [
     "CREATE INDEX IF NOT EXISTS idx_patients_created_at ON patients(created_at)",
     "CREATE INDEX IF NOT EXISTS idx_prescriptions_patient_id ON prescriptions(patient_id)",
     "CREATE INDEX IF NOT EXISTS idx_prescriptions_verified ON prescriptions(verified)",
+    "CREATE INDEX IF NOT EXISTS idx_encounters_patient_id ON patient_encounters(patient_id)",
+    "CREATE INDEX IF NOT EXISTS idx_encounters_created_at ON patient_encounters(created_at)",
+    "CREATE INDEX IF NOT EXISTS idx_encounters_village_name ON patient_encounters(village_name)",
 ]
 
 

@@ -2,9 +2,9 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { dashboardAPI, patientsAPI, notesAPI, reportsAPI, alertsAPI } from '@/lib/api';
+import { dashboardAPI, patientsAPI, notesAPI, reportsAPI, alertsAPI, analyticsAPI } from '@/lib/api';
 import { useTranslation } from '@/lib/i18n';
-import type { DashboardStats, PatientStats, Alert, Reminder, DailySummary, PendingAlert } from '@/lib/types';
+import type { DashboardStats, PatientStats, Alert, Reminder, DailySummary, PendingAlert, AnalyticsDashboard } from '@/lib/types';
 
 export default function DashboardPage() {
   const [stats, setStats] = useState<DashboardStats | null>(null);
@@ -16,6 +16,7 @@ export default function DashboardPage() {
   const [loading, setLoading] = useState(true);
   const [dailySummary, setDailySummary] = useState<DailySummary | null>(null);
   const [summaryLoading, setSummaryLoading] = useState(false);
+  const [analytics, setAnalytics] = useState<AnalyticsDashboard | null>(null);
   const { t } = useTranslation();
 
   useEffect(() => {
@@ -24,12 +25,13 @@ export default function DashboardPage() {
 
   async function loadDashboard() {
     try {
-      const [s, a, ps, rem, pa] = await Promise.all([
+      const [s, a, ps, rem, pa, an] = await Promise.all([
         dashboardAPI.stats().catch(() => null),
         patientsAPI.alerts().catch(() => ({ alerts: [] })),
         patientsAPI.stats().catch(() => null),
         notesAPI.pendingReminders().catch(() => []),
         alertsAPI.pending().catch(() => ({ alerts: [] })),
+        analyticsAPI.dashboard().catch(() => null),
       ]);
       if (s) setStats(s);
       if (a) setAlerts(a.alerts || []);
@@ -37,6 +39,7 @@ export default function DashboardPage() {
       const pending: Reminder[] = Array.isArray(rem) ? rem : [];
       setUrgentReminders(pending.filter((r) => r.title?.startsWith('URGENT')));
       if (pa) setPendingAlerts(pa.alerts || []);
+      if (an) setAnalytics(an);
     } catch (e) {
       console.error('Failed to load dashboard:', e);
     } finally {
@@ -68,13 +71,16 @@ export default function DashboardPage() {
     }
   }
 
-  const statCards = [
-    { key: 'dashboard.children', value: stats?.children_count || 0, icon: '👶', href: '/patients', color: 'bg-blue-50 text-blue-700' },
-    { key: 'dashboard.mothers', value: stats?.mothers_count || 0, icon: '🤰', href: '/patients', color: 'bg-pink-50 text-pink-700' },
-    { key: 'dashboard.visits', value: stats?.visits_count || 0, icon: '📍', href: '/reports', color: 'bg-green-50 text-green-700' },
-    { key: 'dashboard.reports', value: stats?.reports_count || 0, icon: '📋', href: '/reports', color: 'bg-purple-50 text-purple-700' },
-    { key: 'dashboard.documents', value: stats?.documents_count || 0, icon: '📄', href: '/scanner', color: 'bg-orange-50 text-orange-700' },
-    { key: 'dashboard.notes', value: stats?.notes_count || 0, icon: '📝', href: '/chat', color: 'bg-yellow-50 text-yellow-700' },
+  // KPI cards driven by analytics (fallback to legacy stats)
+  const kpiCards = [
+    { key: 'dashboard.total', value: analytics?.kpis?.total_patients ?? stats?.children_count ?? 0, icon: '👥', href: '/patients', color: 'bg-blue-50 text-blue-700' },
+    { key: 'dashboard.new_today', value: analytics?.kpis?.new_patients_today ?? 0, icon: '🆕', href: '/patients', color: 'bg-green-50 text-green-700' },
+    { key: 'dashboard.field_visits_today', value: analytics?.kpis?.field_visits_today ?? 0, icon: '📍', href: '/reports', color: 'bg-emerald-50 text-emerald-700' },
+    { key: 'dashboard.high_risk', value: analytics?.kpis?.high_risk_cases ?? patientStats?.mothers_high_risk ?? 0, icon: '🔴', href: '/patients', color: 'bg-red-50 text-red-700' },
+    { key: 'dashboard.followups_due', value: analytics?.kpis?.followups_due ?? 0, icon: '📋', href: '/tasks', color: 'bg-amber-50 text-amber-700' },
+    { key: 'dashboard.documents', value: analytics?.kpis?.documents_scanned ?? stats?.documents_count ?? 0, icon: '📄', href: '/scanner', color: 'bg-orange-50 text-orange-700' },
+    { key: 'dashboard.prescriptions', value: analytics?.kpis?.prescriptions_created ?? 0, icon: '💊', href: '/prescription', color: 'bg-rose-50 text-rose-700' },
+    { key: 'dashboard.encounters', value: analytics?.kpis?.total_encounters ?? 0, icon: '🏠', href: '/patients', color: 'bg-purple-50 text-purple-700' },
   ];
 
   if (loading) {
@@ -95,17 +101,17 @@ export default function DashboardPage() {
         <p className="text-gray-500 dark:text-gray-400 mt-1">{t('dashboard.welcome')}</p>
       </div>
 
-      {/* Stats Grid */}
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
-        {statCards.map((card) => (
+      {/* KPI Stats Grid */}
+      <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-8 gap-3">
+        {kpiCards.map((card) => (
           <Link
             key={card.key}
             href={card.href}
-            className={`${card.color} rounded-xl p-4 card-hover block`}
+            className={`${card.color} rounded-xl p-3 card-hover block`}
           >
-            <div className="text-2xl mb-1">{card.icon}</div>
-            <div className="text-2xl font-bold">{card.value}</div>
-            <div className="text-sm opacity-75">{t(card.key)}</div>
+            <div className="text-xl mb-1">{card.icon}</div>
+            <div className="text-xl font-bold">{card.value}</div>
+            <div className="text-xs opacity-75">{t(card.key)}</div>
           </Link>
         ))}
       </div>
@@ -154,81 +160,6 @@ export default function DashboardPage() {
           </div>
         </div>
       )}
-
-      {/* Daily AI Field Summary */}
-      <div className="bg-white dark:bg-gray-900 rounded-xl shadow-sm border dark:border-gray-700 p-4">
-        <div className="flex items-center justify-between mb-3">
-          <h2 className="text-lg font-semibold text-gray-800 dark:text-gray-200">📊 {t('dashboard.daily_summary')}</h2>
-          <button
-            onClick={() => generateDailySummary(!!dailySummary)}
-            disabled={summaryLoading}
-            className="px-4 py-1.5 bg-seva-600 text-white rounded-lg text-sm font-medium hover:bg-seva-700 disabled:opacity-50"
-          >
-            {summaryLoading ? t('dashboard.generating') : dailySummary ? t('dashboard.refresh') : t('dashboard.generate_summary')}
-          </button>
-        </div>
-        {dailySummary ? (
-          <div className="space-y-4">
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-              <div className="bg-green-50 rounded-lg p-3 text-center">
-                <div className="text-xl font-bold text-green-700">{dailySummary.households_visited}</div>
-                <div className="text-xs text-green-600">{t('dashboard.households')}</div>
-              </div>
-              <div className="bg-blue-50 rounded-lg p-3 text-center">
-                <div className="text-xl font-bold text-blue-700">{dailySummary.villages_covered.length}</div>
-                <div className="text-xs text-blue-600">{t('dashboard.villages')}</div>
-              </div>
-              <div className="bg-purple-50 rounded-lg p-3 text-center">
-                <div className="text-xl font-bold text-purple-700">{dailySummary.stats?.visits ?? 0}</div>
-                <div className="text-xs text-purple-600">{t('dashboard.visits_today')}</div>
-              </div>
-              <div className="bg-orange-50 rounded-lg p-3 text-center">
-                <div className="text-xl font-bold text-orange-700">{dailySummary.stats?.reports ?? 0}</div>
-                <div className="text-xs text-orange-600">{t('dashboard.reports_today')}</div>
-              </div>
-            </div>
-            {dailySummary.narrative && (
-              <p className="text-sm text-gray-700 leading-relaxed bg-gray-50 rounded-lg p-3">{dailySummary.narrative}</p>
-            )}
-            {dailySummary.health_trends && dailySummary.health_trends.length > 0 && (
-              <div>
-                <h3 className="text-sm font-semibold text-gray-700 mb-1">{t('dashboard.health_trends')}</h3>
-                <ul className="list-disc list-inside text-sm text-gray-600 space-y-0.5">
-                  {dailySummary.health_trends.map((trend, i) => <li key={i}>{trend}</li>)}
-                </ul>
-              </div>
-            )}
-            {dailySummary.high_priority_cases && dailySummary.high_priority_cases.length > 0 && (
-              <div>
-                <h3 className="text-sm font-semibold text-red-700 mb-1">🔴 {t('dashboard.high_priority_cases')}</h3>
-                <ul className="list-disc list-inside text-sm text-red-600 space-y-0.5">
-                  {dailySummary.high_priority_cases.map((c, i) => <li key={i}>{c}</li>)}
-                </ul>
-              </div>
-            )}
-            {dailySummary.recommended_followups && dailySummary.recommended_followups.length > 0 && (
-              <div>
-                <h3 className="text-sm font-semibold text-amber-700 mb-1">📋 {t('dashboard.recommended_followups')}</h3>
-                <ul className="list-disc list-inside text-sm text-amber-600 space-y-0.5">
-                  {dailySummary.recommended_followups.map((f, i) => <li key={i}>{f}</li>)}
-                </ul>
-              </div>
-            )}
-            {dailySummary.impact_stories && dailySummary.impact_stories.length > 0 && (
-              <div>
-                <h3 className="text-sm font-semibold text-yellow-700 mb-1">⭐ {t('dashboard.impact_stories')}</h3>
-                <ul className="space-y-1">
-                  {dailySummary.impact_stories.map((s, i) => (
-                    <li key={i} className="text-sm text-gray-700 pl-3 border-l-2 border-yellow-400">&ldquo;{s}&rdquo;</li>
-                  ))}
-                </ul>
-              </div>
-            )}
-          </div>
-        ) : (
-          <p className="text-sm text-gray-400">{t('dashboard.summary_prompt')}</p>
-        )}
-      </div>
 
       {/* Urgent AI Screening Reminders */}
       {urgentReminders.length > 0 && (
@@ -287,54 +218,24 @@ export default function DashboardPage() {
         </div>
       )}
 
-      {/* Patient Summary */}
-      {patientStats && (
-        <div className="bg-white dark:bg-gray-900 rounded-xl shadow-sm border dark:border-gray-700 p-4">
-          <h2 className="text-lg font-semibold text-gray-800 dark:text-gray-200 mb-3">📊 {t('dashboard.patient_summary')}</h2>
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-            <div className="bg-gray-50 rounded-lg p-3 text-center">
-              <div className="text-xl font-bold">{patientStats?.total ?? 0}</div>
-              <div className="text-xs text-gray-500">{t('dashboard.total')}</div>
-            </div>
-            <div className="bg-red-50 rounded-lg p-3 text-center">
-              <div className="text-xl font-bold text-red-700">{patientStats?.children_severe_underweight ?? 0}</div>
-              <div className="text-xs text-red-600">{t('dashboard.severe_underweight')}</div>
-            </div>
-            <div className="bg-orange-50 rounded-lg p-3 text-center">
-              <div className="text-xl font-bold text-orange-700">{patientStats?.mothers_high_risk ?? 0}</div>
-              <div className="text-xs text-orange-600">{t('dashboard.high_risk')}</div>
-            </div>
-            <div className="bg-yellow-50 rounded-lg p-3 text-center">
-              <div className="text-xl font-bold text-yellow-700">{patientStats?.mothers_near_delivery_30d ?? 0}</div>
-              <div className="text-xs text-yellow-600">{t('dashboard.near_delivery')}</div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* NGO Workflows */}
+      {/* Today's Field Work — patient-centric quick actions */}
       <div className="bg-white dark:bg-gray-900 rounded-xl shadow-sm border dark:border-gray-700 p-4">
-        <h2 className="text-lg font-semibold text-gray-800 dark:text-gray-200 mb-3">🔄 {t('dashboard.workflows')}</h2>
-        <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
-          <Link href="/field-form" className="bg-emerald-50 text-emerald-700 rounded-lg p-4 text-center card-hover block border border-emerald-100">
+        <h2 className="text-lg font-semibold text-gray-800 dark:text-gray-200 mb-3">🔄 {t('dashboard.field_work')}</h2>
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+          <Link href="/patients?action=add" className="bg-blue-50 text-blue-700 rounded-lg p-4 text-center card-hover block border border-blue-100">
+            <div className="text-2xl mb-1">🏥</div>
+            <div className="text-sm font-semibold">{t('dashboard.add_patient')}</div>
+            <div className="text-xs opacity-70 mt-1">{t('dashboard.add_patient_desc')}</div>
+          </Link>
+          <Link href="/patients?action=visit" className="bg-emerald-50 text-emerald-700 rounded-lg p-4 text-center card-hover block border border-emerald-100">
             <div className="text-2xl mb-1">📋</div>
-            <div className="text-sm font-semibold">{t('dashboard.field_form')}</div>
-            <div className="text-xs opacity-70 mt-1">{t('dashboard.field_form_desc')}</div>
+            <div className="text-sm font-semibold">{t('dashboard.record_visit')}</div>
+            <div className="text-xs opacity-70 mt-1">{t('dashboard.record_visit_desc')}</div>
           </Link>
-          <Link href="/transcribe" className="bg-indigo-50 text-indigo-700 rounded-lg p-4 text-center card-hover block border border-indigo-100">
-            <div className="text-2xl mb-1">🎙️</div>
-            <div className="text-sm font-semibold">{t('dashboard.transcribe')}</div>
-            <div className="text-xs opacity-70 mt-1">{t('dashboard.transcribe_desc')}</div>
-          </Link>
-          <Link href="/survey" className="bg-teal-50 text-teal-700 rounded-lg p-4 text-center card-hover block border border-teal-100">
-            <div className="text-2xl mb-1">📋</div>
-            <div className="text-sm font-semibold">{t('dashboard.survey')}</div>
-            <div className="text-xs opacity-70 mt-1">{t('dashboard.survey_desc')}</div>
-          </Link>
-          <Link href="/survey?mode=feedback" className="bg-amber-50 text-amber-700 rounded-lg p-4 text-center card-hover block border border-amber-100">
-            <div className="text-2xl mb-1">💬</div>
-            <div className="text-sm font-semibold">{t('dashboard.feedback')}</div>
-            <div className="text-xs opacity-70 mt-1">{t('dashboard.feedback_desc')}</div>
+          <Link href="/scanner" className="bg-orange-50 text-orange-700 rounded-lg p-4 text-center card-hover block border border-orange-100">
+            <div className="text-2xl mb-1">📸</div>
+            <div className="text-sm font-semibold">{t('dashboard.scan_doc')}</div>
+            <div className="text-xs opacity-70 mt-1">{t('dashboard.scan_doc_desc')}</div>
           </Link>
           <Link href="/prescription" className="bg-rose-50 text-rose-700 rounded-lg p-4 text-center card-hover block border border-rose-100">
             <div className="text-2xl mb-1">💊</div>
@@ -344,35 +245,220 @@ export default function DashboardPage() {
         </div>
       </div>
 
+      {/* Analytics: Patient Distribution + Follow-ups side by side */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        {/* Patients by Type */}
+        {analytics && analytics.patients_by_type && analytics.patients_by_type.length > 0 && (
+          <div className="bg-white dark:bg-gray-900 rounded-xl shadow-sm border dark:border-gray-700 p-4">
+            <h2 className="text-lg font-semibold text-gray-800 dark:text-gray-200 mb-3">📊 {t('dashboard.patient_summary')}</h2>
+            <div className="space-y-3">
+              {analytics.patients_by_type.map((pt) => {
+                const total = analytics.patients_by_type.reduce((s, p) => s + p.count, 0) || 1;
+                const pct = Math.round((pt.count / total) * 100);
+                const typeLabel = t(`patients.type_${pt.type}`) || pt.type;
+                const barColor = pt.type === 'child' ? 'bg-blue-500' : pt.type === 'mother' ? 'bg-pink-500' : pt.type === 'adult' ? 'bg-green-500' : 'bg-amber-500';
+                return (
+                  <div key={pt.type}>
+                    <div className="flex items-center justify-between text-sm mb-1">
+                      <span className="font-medium text-gray-700 dark:text-gray-300">{typeLabel}</span>
+                      <span className="text-gray-500">{pt.count} ({pct}%)</span>
+                    </div>
+                    <div className="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-2.5">
+                      <div className={`${barColor} h-2.5 rounded-full`} style={{ width: `${pct}%` }} />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+            <div className="mt-3 pt-3 border-t dark:border-gray-700 grid grid-cols-2 gap-3">
+              <div className="bg-red-50 rounded-lg p-2 text-center">
+                <div className="text-lg font-bold text-red-700">{patientStats?.children_severe_underweight ?? 0}</div>
+                <div className="text-xs text-red-600">{t('dashboard.severe_underweight')}</div>
+              </div>
+              <div className="bg-orange-50 rounded-lg p-2 text-center">
+                <div className="text-lg font-bold text-orange-700">{patientStats?.mothers_high_risk ?? 0}</div>
+                <div className="text-xs text-orange-600">{t('dashboard.high_risk')}</div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Follow-up Status */}
+        {analytics && analytics.followups && (
+          <div className="bg-white dark:bg-gray-900 rounded-xl shadow-sm border dark:border-gray-700 p-4">
+            <h2 className="text-lg font-semibold text-gray-800 dark:text-gray-200 mb-3">📋 {t('dashboard.followups')}</h2>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="bg-amber-50 rounded-lg p-3 text-center">
+                <div className="text-2xl font-bold text-amber-700">{analytics.followups.overdue}</div>
+                <div className="text-xs text-amber-600">{t('dashboard.overdue')}</div>
+              </div>
+              <div className="bg-blue-50 rounded-lg p-3 text-center">
+                <div className="text-2xl font-bold text-blue-700">{analytics.followups.upcoming_7d}</div>
+                <div className="text-xs text-blue-600">{t('dashboard.upcoming_7d')}</div>
+              </div>
+              <div className="bg-green-50 rounded-lg p-3 text-center">
+                <div className="text-2xl font-bold text-green-700">{analytics.followups.completed}</div>
+                <div className="text-xs text-green-600">{t('dashboard.completed')}</div>
+              </div>
+              <div className="bg-gray-50 rounded-lg p-3 text-center">
+                <div className="text-2xl font-bold text-gray-700">{analytics.followups.total}</div>
+                <div className="text-xs text-gray-500">{t('dashboard.total')}</div>
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Analytics: Vitals + Village Coverage */}
+      {analytics && (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          {/* Vitals Summary */}
+          {analytics.vitals_summary && (
+            <div className="bg-white dark:bg-gray-900 rounded-xl shadow-sm border dark:border-gray-700 p-4">
+              <h2 className="text-lg font-semibold text-gray-800 dark:text-gray-200 mb-3">🩺 {t('dashboard.vitals_summary')}</h2>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="bg-red-50 rounded-lg p-3 text-center">
+                  <div className="text-xl font-bold text-red-700">{analytics.vitals_summary.bp_abnormal}/{analytics.vitals_summary.bp_total}</div>
+                  <div className="text-xs text-red-600">{t('dashboard.abnormal_bp')}</div>
+                </div>
+                <div className="bg-orange-50 rounded-lg p-3 text-center">
+                  <div className="text-xl font-bold text-orange-700">{analytics.vitals_summary.sugar_abnormal}/{analytics.vitals_summary.sugar_total}</div>
+                  <div className="text-xs text-orange-600">{t('dashboard.abnormal_sugar')}</div>
+                </div>
+                <div className="bg-blue-50 rounded-lg p-3 text-center">
+                  <div className="text-xl font-bold text-blue-700">{analytics.vitals_summary.eye_test_done}</div>
+                  <div className="text-xs text-blue-600">{t('dashboard.eye_tests')}</div>
+                </div>
+                <div className="bg-green-50 rounded-lg p-3 text-center">
+                  <div className="text-xl font-bold text-green-700">{analytics.vitals_summary.under_treatment}</div>
+                  <div className="text-xs text-green-600">{t('dashboard.under_treatment')}</div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Village Coverage */}
+          {analytics.village_coverage && analytics.village_coverage.length > 0 && (
+            <div className="bg-white dark:bg-gray-900 rounded-xl shadow-sm border dark:border-gray-700 p-4">
+              <h2 className="text-lg font-semibold text-gray-800 dark:text-gray-200 mb-3">🏘️ {t('dashboard.village_coverage')}</h2>
+              <div className="space-y-2 max-h-48 overflow-y-auto">
+                {analytics.village_coverage.slice(0, 10).map((v, i) => (
+                  <div key={i} className="flex items-center justify-between p-2 bg-gray-50 dark:bg-gray-800 rounded-lg">
+                    <div className="flex items-center gap-2">
+                      <span className="text-sm font-medium text-gray-700 dark:text-gray-300">{v.village_name}</span>
+                    </div>
+                    <div className="flex items-center gap-3 text-xs text-gray-500">
+                      <span>📍 {v.visits} {t('dashboard.visits_count')}</span>
+                      <span>👥 {v.unique_patients} {t('dashboard.patients_label')}</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Daily AI Field Summary */}
+      <div className="bg-white dark:bg-gray-900 rounded-xl shadow-sm border dark:border-gray-700 p-4">
+        <div className="flex items-center justify-between mb-3">
+          <h2 className="text-lg font-semibold text-gray-800 dark:text-gray-200">📊 {t('dashboard.daily_summary')}</h2>
+          <button
+            onClick={() => generateDailySummary(!!dailySummary)}
+            disabled={summaryLoading}
+            className="px-4 py-1.5 bg-seva-600 text-white rounded-lg text-sm font-medium hover:bg-seva-700 disabled:opacity-50"
+          >
+            {summaryLoading ? t('dashboard.generating') : dailySummary ? t('dashboard.refresh') : t('dashboard.generate_summary')}
+          </button>
+        </div>
+        {dailySummary ? (
+          <div className="space-y-4">
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+              <div className="bg-green-50 rounded-lg p-3 text-center">
+                <div className="text-xl font-bold text-green-700">{dailySummary.households_visited}</div>
+                <div className="text-xs text-green-600">{t('dashboard.households')}</div>
+              </div>
+              <div className="bg-blue-50 rounded-lg p-3 text-center">
+                <div className="text-xl font-bold text-blue-700">{dailySummary.villages_covered.length}</div>
+                <div className="text-xs text-blue-600">{t('dashboard.villages')}</div>
+              </div>
+              <div className="bg-purple-50 rounded-lg p-3 text-center">
+                <div className="text-xl font-bold text-purple-700">{dailySummary.stats?.visits ?? 0}</div>
+                <div className="text-xs text-purple-600">{t('dashboard.visits_today')}</div>
+              </div>
+              <div className="bg-orange-50 rounded-lg p-3 text-center">
+                <div className="text-xl font-bold text-orange-700">{dailySummary.stats?.reports ?? 0}</div>
+                <div className="text-xs text-orange-600">{t('dashboard.reports_today')}</div>
+              </div>
+            </div>
+            {dailySummary.narrative && (
+              <p className="text-sm text-gray-700 leading-relaxed bg-gray-50 rounded-lg p-3">{dailySummary.narrative}</p>
+            )}
+            {dailySummary.health_trends && dailySummary.health_trends.length > 0 && (
+              <div>
+                <h3 className="text-sm font-semibold text-gray-700 mb-1">{t('dashboard.health_trends')}</h3>
+                <ul className="list-disc list-inside text-sm text-gray-600 space-y-0.5">
+                  {dailySummary.health_trends.map((trend, i) => <li key={i}>{trend}</li>)}
+                </ul>
+              </div>
+            )}
+            {dailySummary.high_priority_cases && dailySummary.high_priority_cases.length > 0 && (
+              <div>
+                <h3 className="text-sm font-semibold text-red-700 mb-1">🔴 {t('dashboard.high_priority_cases')}</h3>
+                <ul className="list-disc list-inside text-sm text-red-600 space-y-0.5">
+                  {dailySummary.high_priority_cases.map((c, i) => <li key={i}>{c}</li>)}
+                </ul>
+              </div>
+            )}
+          </div>
+        ) : (
+          <p className="text-sm text-gray-400">{t('dashboard.summary_prompt')}</p>
+        )}
+      </div>
+
       {/* Quick Actions */}
       <div className="bg-white dark:bg-gray-900 rounded-xl shadow-sm border dark:border-gray-700 p-4">
         <h2 className="text-lg font-semibold text-gray-800 dark:text-gray-200 mb-3">⚡ {t('dashboard.quick_actions')}</h2>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+          <Link href="/patients" className="bg-blue-50 text-blue-700 rounded-lg p-3 text-center card-hover block">
+            <div className="text-2xl mb-1">🏥</div>
+            <div className="text-sm font-medium">{t('dashboard.view_patients')}</div>
+          </Link>
           <Link href="/chat" className="bg-seva-50 text-seva-700 rounded-lg p-3 text-center card-hover block">
             <div className="text-2xl mb-1">💬</div>
             <div className="text-sm font-medium">{t('dashboard.ask_ai')}</div>
           </Link>
-          <Link href="/patients" className="bg-blue-50 text-blue-700 rounded-lg p-3 text-center card-hover block">
-            <div className="text-2xl mb-1">📏</div>
-            <div className="text-sm font-medium">{t('dashboard.add_patient')}</div>
-          </Link>
-          <Link href="/scanner" className="bg-orange-50 text-orange-700 rounded-lg p-3 text-center card-hover block">
-            <div className="text-2xl mb-1">📸</div>
-            <div className="text-sm font-medium">{t('dashboard.scan_doc')}</div>
-          </Link>
-          <Link href="/nutrition" className="bg-purple-50 text-purple-700 rounded-lg p-3 text-center card-hover block">
-            <div className="text-2xl mb-1">🥗</div>
-            <div className="text-sm font-medium">{t('dashboard.nutrition')}</div>
-          </Link>
-          <Link href="/audit" className="bg-slate-50 text-slate-700 rounded-lg p-3 text-center card-hover block">
+          <Link href="/reports" className="bg-purple-50 text-purple-700 rounded-lg p-3 text-center card-hover block">
             <div className="text-2xl mb-1">📋</div>
-            <div className="text-sm font-medium">{t('dashboard.audit_logs')}</div>
+            <div className="text-sm font-medium">{t('dashboard.reports')}</div>
+          </Link>
+          <Link href="/tasks" className="bg-green-50 text-green-700 rounded-lg p-3 text-center card-hover block">
+            <div className="text-2xl mb-1">✅</div>
+            <div className="text-sm font-medium">{t('nav.tasks')}</div>
           </Link>
         </div>
       </div>
 
-      {/* Recent Visits */}
-      {stats?.recent_visits && stats.recent_visits.length > 0 && (
+      {/* Recent Activity */}
+      {analytics && analytics.recent_activity && analytics.recent_activity.length > 0 && (
+        <div className="bg-white dark:bg-gray-900 rounded-xl shadow-sm border dark:border-gray-700 p-4">
+          <h2 className="text-lg font-semibold text-gray-800 dark:text-gray-200 mb-3">📍 {t('dashboard.recent_activity')}</h2>
+          <div className="space-y-2">
+            {analytics.recent_activity.slice(0, 10).map((item, i) => (
+              <div key={i} className="flex items-center justify-between p-2 bg-gray-50 dark:bg-gray-800 rounded-lg">
+                <div className="flex items-center gap-2">
+                  <span className="text-sm">{item.action === 'patient_created' ? '🏥' : '📋'}</span>
+                  <span className="font-medium text-sm text-gray-900 dark:text-gray-100">{item.detail}</span>
+                </div>
+                <span className="text-xs text-gray-400">{item.created_at ? new Date(item.created_at).toLocaleDateString() : ''}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Legacy Recent Visits (fallback) */}
+      {!analytics?.recent_activity?.length && stats?.recent_visits && stats.recent_visits.length > 0 && (
         <div className="bg-white dark:bg-gray-900 rounded-xl shadow-sm border dark:border-gray-700 p-4">
           <h2 className="text-lg font-semibold text-gray-800 dark:text-gray-200 mb-3">📍 {t('dashboard.recent_visits')}</h2>
           <div className="space-y-2">

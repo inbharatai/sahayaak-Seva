@@ -5,6 +5,8 @@ import type {
   Task, EmailItem, EmailSummary, PendingAlert,
   TranscribeLongResult, ExtractResult, ExtractionMode,
   Patient, PatientFormData, PatientStats, PatientAlert, Prescription,
+  PatientEncounter, EncounterFormData, PatientWithEncounterFormData,
+  AnalyticsDashboard, PatientTrendPoint, AnalyticsVitals, WorkerPerformance,
   AudioCaptureDiagnostics, SurveySentimentAnalytics,
 } from './types';
 
@@ -435,6 +437,40 @@ export const patientsAPI = {
     request<Prescription>(`/api/patients/prescriptions/${rxId}/verify`, {
       method: 'PUT', body: JSON.stringify({ doctor_name, doctor_registration }),
     }),
+};
+
+// Patient Encounters (field visits linked to a patient)
+export const encountersAPI = {
+  list: (patientId: number, limit = 50, offset = 0) =>
+    request<PatientEncounter[]>(`/api/patients/${patientId}/encounters?limit=${limit}&offset=${offset}`),
+  create: (patientId: number, data: EncounterFormData) =>
+    request<PatientEncounter>(`/api/patients/${patientId}/encounters`, {
+      method: 'POST', body: JSON.stringify(data),
+    }),
+  get: (patientId: number, encounterId: number) =>
+    request<PatientEncounter>(`/api/patients/${patientId}/encounters/${encounterId}`),
+  update: (patientId: number, encounterId: number, data: EncounterFormData) =>
+    request<PatientEncounter>(`/api/patients/${patientId}/encounters/${encounterId}`, {
+      method: 'PUT', body: JSON.stringify(data),
+    }),
+  delete: (patientId: number, encounterId: number) =>
+    request(`/api/patients/${patientId}/encounters/${encounterId}`, { method: 'DELETE' }),
+  createWithPatient: (data: PatientWithEncounterFormData) =>
+    request<{ patient: Patient; encounters: PatientEncounter[] }>('/api/patients/create-with-encounter', {
+      method: 'POST', body: JSON.stringify(data),
+    }),
+};
+
+// Analytics
+export const analyticsAPI = {
+  dashboard: () =>
+    request<AnalyticsDashboard>('/api/analytics/dashboard'),
+  patientTrends: (days = 30) =>
+    request<{ trend: PatientTrendPoint[]; days: number }>(`/api/analytics/patient-trends?days=${days}`),
+  vitals: () =>
+    request<AnalyticsVitals>('/api/analytics/vitals'),
+  workerPerformance: () =>
+    request<{ workers: WorkerPerformance[] }>('/api/analytics/worker-performance'),
 };
 
 // Government Schemes

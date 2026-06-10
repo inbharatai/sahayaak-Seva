@@ -5,29 +5,38 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useTranslation } from '@/lib/i18n';
 
+// Core navigation — patient-centric workflow
 const navItems = [
   { href: '/dashboard', key: 'nav.dashboard', icon: '📊' },
   { href: '/chat', key: 'nav.chat', icon: '💬' },
-  // --- NGO Workflows ---
-  { href: '/transcribe', key: 'nav.transcribe', icon: '🎙️', section: 'nav.section_workflows' },
-  { href: '/field-form', key: 'nav.field_form', icon: '📋' },
-  { href: '/survey', key: 'nav.survey', icon: '📝' },
+  // --- Field Work (patient-centric) ---
+  { href: '/patients', key: 'nav.patients', icon: '🏥', section: 'nav.section_field_data' },
   { href: '/prescription', key: 'nav.prescription', icon: '💊' },
   { href: '/scanner', key: 'nav.scanner', icon: '📄' },
-  // --- Field Data ---
-  { href: '/patients', key: 'nav.patients', icon: '🏥', section: 'nav.section_field_data' },
   { href: '/reports', key: 'nav.reports', icon: '📋' },
   { href: '/tasks', key: 'nav.tasks', icon: '✅' },
   // --- Resources ---
   { href: '/nutrition', key: 'nav.nutrition', icon: '🥗', section: 'nav.section_resources' },
-  { href: '/email', key: 'nav.email', icon: '📧' },
   { href: '/audit', key: 'nav.audit', icon: '🔍' },
   { href: '/settings', key: 'nav.settings', icon: '⚙️' },
+] as const;
+
+// Experimental / admin-only workflows — hidden by default
+// Enable via NEXT_PUBLIC_SHOW_EXPERIMENTAL=true to see /transcribe, /field-form, /survey, /feedback
+const experimentalItems = [
+  { href: '/transcribe', key: 'nav.transcribe', icon: '🎙️' },
+  { href: '/field-form', key: 'nav.field_form', icon: '📋' },
+  { href: '/survey', key: 'nav.survey', icon: '📝' },
+  { href: '/email', key: 'nav.email', icon: '📧' },
 ] as const;
 
 export default function Sidebar({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) {
   const pathname = usePathname();
   const { t } = useTranslation();
+
+  // Show experimental workflows only when feature flag is enabled
+  const showExperimental = process.env.NEXT_PUBLIC_SHOW_EXPERIMENTAL === 'true';
+  const allItems = showExperimental ? [...navItems, ...experimentalItems] : navItems;
 
   return (
     <>
@@ -35,7 +44,7 @@ export default function Sidebar({ isOpen, onClose }: { isOpen: boolean; onClose:
         <div className="fixed inset-0 bg-black/50 z-40 md:hidden" onClick={onClose} aria-hidden="true" />
       )}
       <aside
-        className={`fixed top-0 left-0 h-full w-64 bg-white dark:bg-gray-900 shadow-xl z-50 transform transition-transform duration-300 
+        className={`fixed top-0 left-0 h-full w-64 bg-white dark:bg-gray-900 shadow-xl z-50 transform transition-transform duration-300
           ${isOpen ? 'translate-x-0' : '-translate-x-full'} md:translate-x-0 md:static md:z-auto`}
         role="navigation"
         aria-label={t('app.name') + ' navigation'}
@@ -53,7 +62,7 @@ export default function Sidebar({ isOpen, onClose }: { isOpen: boolean; onClose:
         </div>
 
         <nav className="p-3 space-y-1 overflow-y-auto h-[calc(100%-80px)] scrollbar-thin">
-          {navItems.map((item) => {
+          {allItems.map((item) => {
             const isActive = pathname === item.href;
             return (
               <div key={item.href}>
