@@ -1,14 +1,19 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
-import { patientsAPI, reportsAPI } from '@/lib/api';
+import { patientsAPI, encountersAPI, reportsAPI } from '@/lib/api';
 import { addToOfflineQueue, isOnline } from '@/lib/offline';
 import { useTranslation } from '@/lib/i18n';
 import { mediaToScreeningImage } from '@/lib/media';
+import { getWorkerProfile } from '@/lib/settings';
+import { useGeoLocation } from '@/hooks/useGeoLocation';
+import { getSupportedTranscriptionLanguage } from '@/lib/transcription';
 import MedicalDisclaimer from '@/components/MedicalDisclaimer';
 import ConversationRecorder from '@/components/ConversationRecorder';
 import PatientMediaVault from '@/components/PatientMediaVault';
-import type { Patient, PatientType, GrowthResult, ScreeningResult, PatientStats, PatientAlert, Prescription, PrescriptionDraft } from '@/lib/types';
+import VoiceFillButton, { type VoiceFieldMap } from '@/components/VoiceFillButton';
+import NewVisitForm from '@/components/NewVisitForm';
+import type { Patient, PatientType, GrowthResult, ScreeningResult, PatientStats, PatientAlert, Prescription, PrescriptionDraft, PatientEncounter } from '@/lib/types';
 
 const PATIENT_TYPES: PatientType[] = ['child', 'mother', 'adult', 'elderly'];
 
@@ -48,9 +53,35 @@ export default function PatientsPage() {
 
   // Patient detail expansion
   const [expandedPatientId, setExpandedPatientId] = useState<number | null>(null);
-  const [detailTab, setDetailTab] = useState<'overview' | 'prescriptions'>('overview');
+  const [detailTab, setDetailTab] = useState<'overview' | 'visits' | 'prescriptions'>('overview');
   const [prescriptions, setPrescriptions] = useState<Prescription[]>([]);
   const [rxLoading, setRxLoading] = useState(false);
+  const [encounters, setEncounters] = useState<PatientEncounter[]>([]);
+  const [encountersLoading, setEncountersLoading] = useState(false);
+  const [showNewVisit, setShowNewVisit] = useState(false);
+
+  // Voice-fill for Add Patient form
+  const geo = useGeoLocation(true);
+  const PATIENT_VOICE_MAP: VoiceFieldMap = {
+    patient_name: 'name',
+    patient_gender: 'gender',
+    patient_age: 'age',
+    patient_mobile_number: 'phone',
+    village_name: 'address',
+    rha_name: 'guardian_name',
+    rha_email: 'guardian_phone',
+  };
+  const handlePatientVoiceExtracted = useCallback((fields: Record<string, string>) => {
+    setForm((f) => {
+      const updated = { ...f };
+      for (const [formKey, value] of Object.entries(fields)) {
+        if (formKey in updated) {
+          (updated as Record<string, string>)[formKey] = value;
+        }
+      }
+      return updated;
+    });
+  }, []);
 
   const loadPatients = useCallback(async () => {
     try {
@@ -84,7 +115,10 @@ export default function PatientsPage() {
     setExpandedPatientId(patientId);
     setDetailTab('overview');
     setPrescriptions([]);
+    setEncounters([]);
+    setShowNewVisit(false);
     loadPrescriptions(patientId);
+    loadEncounters(patientId);
   }
 
   async function loadPrescriptions(patientId: number) {
@@ -94,6 +128,15 @@ export default function PatientsPage() {
       setPrescriptions(data);
     } catch { /* optional */ }
     finally { setRxLoading(false); }
+  }
+
+  async function loadEncounters(patientId: number) {
+    setEncountersLoading(true);
+    try {
+      const data = await encountersAPI.list(patientId);
+      setEncounters(data);
+    } catch { /* optional */ }
+    finally { setEncountersLoading(false); }
   }
 
   function parseDraft(rx: Prescription): PrescriptionDraft | null {
@@ -341,6 +384,16 @@ export default function PatientsPage() {
         <form onSubmit={handleSubmit} className="bg-white rounded-xl border p-4 space-y-4">
           <h2 className="font-semibold text-gray-800">{editId ? (t('patients.edit_patient') || 'Edit Patient') : (t('patients.register_new') || 'Register New Patient')}</h2>
 
+          {/* Voice Fill (only for new patient, not edit) */}
+          {!editId && (
+            <VoiceFillButton
+              fieldMap={PATIENT_VOICE_MAP}
+              onExtracted={handlePatientVoiceExtracted}
+              locale={locale}
+              className="bg-blue-50 rounded-xl border border-blue-200 p-4"
+            />
+          )}
+
           {/* Patient type selector */}
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">{t('patients.patient_type') || 'Patient Type'} *</label>
@@ -538,6 +591,10 @@ export default function PatientsPage() {
                     className={`px-4 py-2 text-sm font-medium border-b-2 transition ${detailTab === 'overview' ? 'border-seva-500 text-seva-600' : 'border-transparent text-gray-500 hover:text-gray-700'}`}>
                     {t('patients.tab_overview')}
                   </button>
+                  <button onClick={() => setDetailTab('visits')}
+                    className={`px-4 py-2 text-sm font-medium border-b-2 transition ${detailTab === 'visits' ? 'border-blue-500 text-blue-600' : 'border-transparent text-gray-500 hover:text-gray-700'}`}>
+                    🏥 Visits
+                  </button>
                   <button onClick={() => { setDetailTab('prescriptions'); if (prescriptions.length === 0 && !rxLoading) loadPrescriptions(patient.id); }}
                     className={`px-4 py-2 text-sm font-medium border-b-2 transition ${detailTab === 'prescriptions' ? 'border-teal-500 text-teal-600' : 'border-transparent text-gray-500 hover:text-gray-700'}`}>
                     💊 {t('patients.tab_prescriptions')}
@@ -622,6 +679,89 @@ export default function PatientsPage() {
                     )}
 
                     <PatientMediaVault patient={patient} />
+                  </div>
+                )}
+
+                {/* Visits Tab */}
+                {detailTab === 'visits' && (
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between">
+                      <h3 className="text-sm font-semibold text-gray-700">🏥 Field Visits</h3>
+                      <button
+                        onClick={() => setShowNewVisit(!showNewVisit)}
+                        className="px-3 py-1.5 bg-blue-600 text-white rounded-lg text-xs font-medium hover:bg-blue-700 transition"
+                      >
+                        {showNewVisit ? 'Cancel' : '+ New Visit'}
+                      </button>
+                    </div>
+
+                    {showNewVisit && (
+                      <NewVisitForm
+                        patientId={patient.id}
+                        onSaved={(enc) => {
+                          setEncounters(prev => [enc, ...prev]);
+                          setShowNewVisit(false);
+                          loadEncounters(patient.id);
+                        }}
+                        onCancel={() => setShowNewVisit(false)}
+                      />
+                    )}
+
+                    {encountersLoading && (
+                      <div className="flex justify-center py-4">
+                        <div className="animate-spin w-6 h-6 border-3 border-blue-500 border-t-transparent rounded-full" />
+                      </div>
+                    )}
+
+                    {!encountersLoading && encounters.length === 0 && !showNewVisit && (
+                      <div className="text-center py-8 text-gray-400">
+                        <p className="text-2xl mb-2">🏥</p>
+                        <p className="text-sm">No visits recorded yet.</p>
+                        <p className="text-xs mt-1">Tap <strong>+ New Visit</strong> to record a field visit.</p>
+                      </div>
+                    )}
+
+                    {encounters.map((enc) => (
+                      <div key={enc.id} className="rounded-lg border p-4 bg-gray-50 space-y-2">
+                        <div className="flex items-center justify-between">
+                          <div className="flex items-center gap-2">
+                            <span className="text-sm font-semibold text-gray-800">
+                              Visit #{enc.id}
+                            </span>
+                            {enc.source && (
+                              <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-700">
+                                {enc.source}
+                              </span>
+                            )}
+                            {enc.present_absent && (
+                              <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${enc.present_absent === 'Present' ? 'bg-green-100 text-green-700' : 'bg-amber-100 text-amber-700'}`}>
+                                {enc.present_absent}
+                              </span>
+                            )}
+                          </div>
+                          <span className="text-xs text-gray-400">
+                            {enc.created_at ? new Date(enc.created_at).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : ''}
+                          </span>
+                        </div>
+                        <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-4 gap-y-1 text-xs text-gray-600">
+                          {enc.worker_name && <div><span className="font-medium text-gray-500">Worker:</span> {enc.worker_name}</div>}
+                          {enc.branch_name && <div><span className="font-medium text-gray-500">Branch:</span> {enc.branch_name}</div>}
+                          {enc.village_name && <div><span className="font-medium text-gray-500">Village:</span> {enc.village_name}</div>}
+                          {enc.household_number && <div><span className="font-medium text-gray-500">Household:</span> {enc.household_number}</div>}
+                          {enc.under_treatment && <div><span className="font-medium text-gray-500">Treatment:</span> {enc.under_treatment}</div>}
+                          {enc.aware_of_rhcf && <div><span className="font-medium text-gray-500">Aware RHCF:</span> {enc.aware_of_rhcf}</div>}
+                          {enc.eye_test && <div><span className="font-medium text-gray-500">Eye:</span> {enc.eye_test}</div>}
+                          {enc.bp_reading && <div><span className="font-medium text-gray-500">BP:</span> {enc.bp_reading}</div>}
+                          {enc.sugar_test && <div><span className="font-medium text-gray-500">Sugar:</span> {enc.sugar_test}</div>}
+                          {enc.proposed_visit_date && <div><span className="font-medium text-gray-500">Next Visit:</span> {enc.proposed_visit_date}</div>}
+                        </div>
+                        {enc.patient_illness && (
+                          <div className="text-xs text-gray-700 bg-white rounded p-2 border">
+                            <span className="font-medium text-gray-500">Illness:</span> {enc.patient_illness}
+                          </div>
+                        )}
+                      </div>
+                    ))}
                   </div>
                 )}
 

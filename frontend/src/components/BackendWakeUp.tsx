@@ -31,22 +31,6 @@ export default function BackendWakeUp({ children }: { children: React.ReactNode 
   const [backendDown, setBackendDown] = useState(false);
   const [dismissed, setDismissed] = useState(false);
 
-  // Configuration error takes priority — no point pinging a bad URL
-  if (isApiMisconfigured) {
-    return (
-      <>
-        {children}
-        <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 max-w-md rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-800 shadow-lg">
-          <p className="font-medium">⚠️ Configuration Error</p>
-          <p className="mt-1">{apiMisconfiguredMessage}</p>
-          <p className="mt-1 text-xs text-red-600">
-            Current API URL: <code className="bg-red-100 px-1 rounded">{getApiBaseUrl() || '(empty)'}</code>
-          </p>
-        </div>
-      </>
-    );
-  }
-
   // In dev mode with no NEXT_PUBLIC_API_URL, skip the health check —
   // the backend is expected to be on localhost.
   const isDev = typeof window !== 'undefined' &&
@@ -54,6 +38,8 @@ export default function BackendWakeUp({ children }: { children: React.ReactNode 
   const skipHealthCheck = isDev && (!process.env.NEXT_PUBLIC_API_URL || API_BASE.includes('localhost'));
 
   useEffect(() => {
+    // Don't ping if misconfigured — handled in render below
+    if (isApiMisconfigured) return;
     if (skipHealthCheck) return;
 
     let cancelled = false;
@@ -78,6 +64,22 @@ export default function BackendWakeUp({ children }: { children: React.ReactNode 
     ping();
     return () => { cancelled = true; };
   }, [skipHealthCheck]);
+
+  // Configuration error takes priority — no point pinging a bad URL
+  if (isApiMisconfigured) {
+    return (
+      <>
+        {children}
+        <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 max-w-md rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-800 shadow-lg">
+          <p className="font-medium">⚠️ Configuration Error</p>
+          <p className="mt-1">{apiMisconfiguredMessage}</p>
+          <p className="mt-1 text-xs text-red-600">
+            Current API URL: <code className="bg-red-100 px-1 rounded">{getApiBaseUrl() || '(empty)'}</code>
+          </p>
+        </div>
+      </>
+    );
+  }
 
   return (
     <>
