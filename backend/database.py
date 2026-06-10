@@ -528,22 +528,27 @@ def init_db():
     if USE_POSTGRES:
         # Auto-create tables and indexes on PostgreSQL — safe to run every startup
         # since all statements use IF NOT EXISTS.
-        with get_db() as conn:
-            for stmt in _PG_SCHEMA_SQL.split(";"):
-                stmt = stmt.strip()
-                if stmt:
+        import logging
+        _log = logging.getLogger("sahaayak")
+        try:
+            with get_db() as conn:
+                for stmt in _PG_SCHEMA_SQL.split(";"):
+                    stmt = stmt.strip()
+                    if stmt:
+                        try:
+                            conn.execute(stmt)
+                        except Exception as e:
+                            _log.warning(f"init_db: CREATE TABLE skipped: {e}")
+                for idx_sql in _PG_INDEXES_SQL:
                     try:
-                        conn.execute(stmt)
+                        conn.execute(idx_sql)
                     except Exception as e:
-                        import logging
-                        logging.getLogger("sahaayak").warning(f"init_db: CREATE TABLE skipped: {e}")
-            for idx_sql in _PG_INDEXES_SQL:
-                try:
-                    conn.execute(idx_sql)
-                except Exception as e:
-                    import logging
-                    logging.getLogger("sahaayak").warning(f"init_db: CREATE INDEX skipped: {e}")
-            _ensure_pg_columns(conn)
+                        _log.warning(f"init_db: CREATE INDEX skipped: {e}")
+                _ensure_pg_columns(conn)
+                _log.info("init_db: PostgreSQL schema verified")
+        except Exception as e:
+            _log.error(f"init_db: PostgreSQL schema init failed: {e}")
+            # Don't crash — the app can still serve requests once the DB comes up
         return
     with get_db() as conn:
         conn.executescript("""
