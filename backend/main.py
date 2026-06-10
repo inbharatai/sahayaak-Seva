@@ -523,6 +523,55 @@ def health_check():
     }
 
 
+@app.get("/api/health/db")
+def health_check_db():
+    """Diagnostic endpoint that tests database connectivity and returns details."""
+    from database import get_db, USE_POSTGRES
+    result: dict = {
+        "db_mode": "postgres" if USE_POSTGRES else "sqlite",
+    }
+    try:
+        with get_db() as conn:
+            row = conn.execute(
+                "SELECT COUNT(*) as cnt FROM patients"
+            ).fetchone()
+            result["patients_count"] = dict(row) if row else 0
+            result["db_status"] = "connected"
+
+            # Check if patient_encounters table exists
+            if USE_POSTGRES:
+                try:
+                    enc_row = conn.execute(
+                        "SELECT COUNT(*) as cnt FROM patient_encounters"
+                    ).fetchone()
+                    result["encounters_count"] = dict(enc_row) if enc_row else 0
+                    result["encounters_table"] = "exists"
+                except Exception as e:
+                    result["encounters_table"] = f"missing: {e}"
+                    result["encounters_error_type"] = type(e).__name__
+
+            # List all tables
+            if USE_POSTGRES:
+                tables = [
+                    dict(r) for r in conn.execute(
+                        "SELECT tablename FROM pg_tables WHERE schemaname = 'public' ORDER BY tablename"
+                    ).fetchall()
+                ]
+            else:
+                tables = [
+                    dict(r) for r in conn.execute(
+                        "SELECT name as tablename FROM sqlite_master WHERE type='table' ORDER BY name"
+                    ).fetchall()
+                ]
+            result["tables"] = tables
+
+    except Exception as e:
+        result["db_status"] = "error"
+        result["error"] = str(e)
+        result["error_type"] = type(e).__name__
+    return result
+
+
 @app.get("/api/audit-logs")
 def audit_logs(
     limit: int = Query(50, ge=1, le=500, description="Rows per page"),
