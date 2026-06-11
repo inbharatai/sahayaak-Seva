@@ -26,8 +26,8 @@ class ChildResponse(BaseModel):
     guardian_phone: Optional[str]
     classification: Optional[str]
     notes: Optional[str]
-    created_at: Optional[str]
-    updated_at: Optional[str]
+    created_at: Optional[datetime] = None
+    updated_at: Optional[datetime] = None
 
 
 # --- Mothers ---
@@ -49,13 +49,13 @@ class MotherResponse(BaseModel):
     age: Optional[int]
     phone: Optional[str]
     address: Optional[str]
-    due_date: Optional[str]
-    last_visit: Optional[str]
+    due_date: Optional[date] = None
+    last_visit: Optional[date] = None
     health_notes: Optional[str]
     risk_level: Optional[str]
     num_children: Optional[int]
-    created_at: Optional[str]
-    updated_at: Optional[str]
+    created_at: Optional[datetime] = None
+    updated_at: Optional[datetime] = None
 
 
 # --- Visits ---
@@ -74,11 +74,11 @@ class VisitResponse(BaseModel):
     visit_type: str
     mother_id: Optional[int]
     child_id: Optional[int]
-    visit_date: str
+    visit_date: date
     notes: Optional[str]
     worker_name: Optional[str]
     location: Optional[str]
-    created_at: Optional[str]
+    created_at: Optional[datetime] = None
 
 
 # --- Notes ---
@@ -95,8 +95,8 @@ class NoteResponse(BaseModel):
     content: str
     category: Optional[str]
     tags: Optional[str]
-    created_at: Optional[str]
-    updated_at: Optional[str]
+    created_at: Optional[datetime] = None
+    updated_at: Optional[datetime] = None
 
 
 # --- Documents ---
@@ -118,10 +118,10 @@ class DocumentResponse(BaseModel):
     doctor_name: Optional[str] = None
     doctor_registration: Optional[str] = None
     doctor_notes: Optional[str] = None
-    reviewed_at: Optional[str] = None
+    reviewed_at: Optional[datetime] = None
     related_mother_id: Optional[int]
     related_child_id: Optional[int]
-    created_at: Optional[str]
+    created_at: Optional[datetime] = None
 
 
 class DocumentAnalysisUpdate(BaseModel):
@@ -148,11 +148,11 @@ class ReminderResponse(BaseModel):
     id: int
     title: str
     description: Optional[str]
-    due_date: str
+    due_date: datetime
     is_completed: int
     notified: int
     category: Optional[str]
-    created_at: Optional[str]
+    created_at: Optional[datetime] = None
 
 
 # --- Chat ---
@@ -193,8 +193,8 @@ class MemoryResponse(BaseModel):
     key: str
     value: str
     category: Optional[str]
-    created_at: Optional[str]
-    updated_at: Optional[str]
+    created_at: Optional[datetime] = None
+    updated_at: Optional[datetime] = None
 
 
 # --- Reports ---
@@ -218,8 +218,8 @@ class ReportResponse(BaseModel):
     mothers_count: Optional[int]
     visits_count: Optional[int]
     worker_name: Optional[str]
-    report_date: str
-    created_at: Optional[str]
+    report_date: date
+    created_at: Optional[datetime] = None
 
 
 # --- Nutrition ---
@@ -257,12 +257,12 @@ class TaskResponse(BaseModel):
     id: int
     title: str
     description: str
-    due_at: str
+    due_at: datetime
     priority: str
     status: str
     notified: int
-    created_at: Optional[str]
-    updated_at: Optional[str]
+    created_at: Optional[datetime] = None
+    updated_at: Optional[datetime] = None
 
 
 # --- Email ---
@@ -391,10 +391,7 @@ class FieldSurveyResponse(BaseModel):
     sugar_test: Optional[str] = None
     proposed_visit_date: Optional[str] = None
     transcript: Optional[str] = None
-    created_at: Optional[str] = None
-
-
-# --- Patients (unified beneficiaries) ---
+    created_at: Optional[datetime] = None
 class PatientCreate(BaseModel):
     type: Literal["child", "mother", "adult", "elderly"] = "adult"
     name: str = Field(..., min_length=1, max_length=200)
@@ -429,14 +426,14 @@ class PatientResponse(BaseModel):
     weight: Optional[float]
     height: Optional[float]
     classification: Optional[str]
-    due_date: Optional[str]
-    last_visit: Optional[str]
+    due_date: Optional[date] = None
+    last_visit: Optional[date] = None
     risk_level: Optional[str]
     num_children: Optional[int]
     health_notes: Optional[str]
     notes: Optional[str]
-    created_at: Optional[str]
-    updated_at: Optional[str]
+    created_at: Optional[datetime] = None
+    updated_at: Optional[datetime] = None
 
 
 # --- Prescriptions ---
@@ -459,11 +456,8 @@ class PrescriptionResponse(BaseModel):
     verified: int
     doctor_name: Optional[str]
     doctor_registration: Optional[str]
-    verified_at: Optional[str]
-    created_at: Optional[str]
-
-
-# --- Patient Encounters ---
+    verified_at: Optional[datetime] = None
+    created_at: Optional[datetime] = None
 class PatientEncounterCreate(BaseModel):
     patient_id: int
     worker_name: Optional[str] = Field(None, max_length=200)
@@ -503,4 +497,6 @@ class PatientEncounterResponse(BaseModel):
     proposed_visit_date: Optional[str] = None
     transcript: Optional[str] = None
     source: Optional[str] = None
-    created_at: Optional[str] = None
+    created_at: Optional[datetime] = None
+
+# --- Patients (unified beneficiaries) ---
