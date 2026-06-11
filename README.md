@@ -23,7 +23,7 @@
 
 <!-- Badge Row 1 -->
 [![Private](https://img.shields.io/badge/Private_Enterprise_Repo-FF0000?style=for-the-badge&logo=github&logoColor=white)]()
-[![Version](https://img.shields.io/badge/v3.2.0-059669?style=for-the-badge&label=version)](https://github.com/inbharatai/RHCF-Seva/releases)
+[![Version](https://img.shields.io/badge/v3.3.0-059669?style=for-the-badge&label=version)](https://github.com/inbharatai/RHCF-Seva/releases)
 [![Build](https://img.shields.io/badge/passing-047857?style=for-the-badge&logo=github-actions&logoColor=white&label=build)]()
 [![License](https://img.shields.io/badge/MIT-000080?style=for-the-badge&label=license)](LICENSE)
 
@@ -38,7 +38,7 @@
 ![Sarvam AI](https://img.shields.io/badge/Sarvam_AI-FF9933?style=flat-square&logoColor=white)
 ![Claude](https://img.shields.io/badge/Claude-6B4FBB?style=flat-square&logo=anthropic&logoColor=white)
 ![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=flat-square&logo=typescript&logoColor=white)
-![SQLite](https://img.shields.io/badge/SQLite-003B57?style=flat-square&logo=sqlite&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?style=flat-square&logo=postgresql&logoColor=white)
 ![Tailwind](https://img.shields.io/badge/Tailwind_CSS-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white)
 ![Supabase](https://img.shields.io/badge/Supabase-3FCF8E?style=flat-square&logo=supabase&logoColor=white)
 ![APScheduler](https://img.shields.io/badge/APScheduler-FF6B35?style=flat-square)
@@ -59,7 +59,7 @@
 
 ## What is Sahaayak Seva?
 
-**Sahaayak Seva** (&#2360;&#2361;&#2366;&#2351;&#2325; &#2360;&#2375;&#2357;&#2366; -- *"Helpful Service"* in Hindi) is an AI-powered field assistant designed for **India's 1.4 million Community Health Workers**. It combines child growth monitoring, maternal health tracking, AI chat, voice I/O, document scanning, visual health screening, a patient media vault, government scheme lookup, nutrition guidance, and multilingual workflows -- built for low-bandwidth, high-impact environments with a shipped UI in **English, Hindi, and Bengali** today.
+**Sahaayak Seva** (&#2360;&#2361;&#2366;&#2351;&#2325; &#2360;&#2375;&#2357;&#2366; -- *"Helpful Service"* in Hindi) is an AI-powered field assistant designed for **India's 1.4 million Community Health Workers**. It combines child growth monitoring, maternal health tracking, AI chat, voice I/O, document scanning, visual health screening, a patient media vault, government scheme lookup, nutrition guidance, and multilingual workflows -- built for low-bandwidth, high-impact environments with a shipped UI in **English, Hindi, and Bengali**.
 
 <div align="center">
 
@@ -72,11 +72,11 @@
 - **OpenAI GPT-4o** -- Document OCR (Vision), visual health screening, chat reasoning, nutrition advice, and scheme lookups.
 - **Offline-first** -- Child/mother tracking, notes, reminders, reports, and nutrition guides work fully without any API key.
 
-**Current implementation notes:**
-- **Patient Media & Imaging Vault (MVP)** is now integrated into the patient profile and extends the existing `documents` workflow instead of creating a second disconnected storage system.
-- **Storage today** uses the app's private backend file path plus document metadata in the database. Supabase Storage and signed URLs are future hardening steps, not current source behavior.
-- **Ethical guardrails** are enforced in-product: X-ray and ultrasound uploads are stored with mandatory doctor review, and the app does not present them as final AI diagnosis.
-- **Scope boundary**: MVP supports images, PDFs, and videos. DICOM is intentionally deferred.
+**Database:** Supports both **PostgreSQL** (via `DATABASE_URL` -- used on Railway) and **SQLite** (local development fallback). All routers use the same parameterized SQL regardless of engine.
+
+**Ethical guardrails:** X-ray and ultrasound uploads are stored with mandatory doctor review, and the app does not present them as final AI diagnosis. AI health responses always include safety disclaimers.
+
+**Scope boundary:** MVP supports images, PDFs, and videos. DICOM is intentionally deferred.
 
 <br/>
 
@@ -95,7 +95,7 @@
 <br/>
 
 <details>
-<summary><b>Full Feature List -- 16 capabilities (click to expand)</b></summary>
+<summary><b>Full Feature List -- 14 capabilities (click to expand)</b></summary>
 
 <br/>
 
@@ -104,7 +104,7 @@
 | **Child Growth Monitoring** | WHO weight-for-age classification for children 0-72 months | Auto-alerts for underweight children; visual AI screening from photos |
 | **Maternal Health Tracking** | Risk assessment for pregnant and lactating mothers | Flags high-risk pregnancies based on age, history, and checkup frequency |
 | **AI Visual Health Screening** | Camera-based anomaly detection for children and mothers | Detects signs of malnutrition, anaemia, skin conditions, oedema, eye problems; auto-creates urgent reminders for high-risk findings |
-| **Patient Media & Imaging Vault (MVP)** | Patient-linked storage for images, PDFs, videos, and imaging records | Reuses existing document storage path, supports doctor review, and can add reviewed media summaries into reports |
+| **Patient Media & Imaging Vault** | Patient-linked storage for images, PDFs, videos, and imaging records | Reuses existing document storage path, supports doctor review, and can add reviewed media summaries into reports |
 | **AI Chat Assistant** | Context-aware Q&A on health, nutrition, and government programs | GPT-4o with persistent memory across sessions |
 | **GPT-4o Vision Document Scanner** | Extract text from Aadhaar, ration cards, health records, prescriptions | GPT-4o Vision OCR with auto-category detection, image preprocessing, multilingual script support |
 | **Government Schemes** | Six major schemes: POSHAN, PMMVY, JSY, PMAY, ICDS, JSSK | AI-enriched search using live `.gov.in` web results |
@@ -135,8 +135,8 @@
 <tr>
 <td align="center"><h3>70+</h3><sub>API Endpoints</sub></td>
 <td align="center"><h3>13</h3><sub>Languages</sub></td>
-<td align="center"><h3>18</h3><sub>Routers</sub></td>
-<td align="center"><h3>10</h3><sub>Core Pages</sub></td>
+<td align="center"><h3>20</h3><sub>Routers</sub></td>
+<td align="center"><h3>12</h3><sub>Nav Items</sub></td>
 <td align="center"><h3>10</h3><sub>Security Layers</sub></td>
 <td align="center"><h3>6</h3><sub>Gov Schemes</sub></td>
 </tr>
@@ -144,7 +144,7 @@
 
 <br/>
 
-**v3.2 Released** &nbsp;&middot;&nbsp; **Patient-Centric Workflow** &nbsp;&middot;&nbsp; **Patient Encounters API** &nbsp;&middot;&nbsp; **Analytics Dashboard** &nbsp;&middot;&nbsp; **Clean Navigation** &nbsp;&middot;&nbsp; **Feature Flags**
+**v3.3 Released** &nbsp;&middot;&nbsp; **Patient-Centric Workflow** &nbsp;&middot;&nbsp; **PostgreSQL + SQLite** &nbsp;&middot;&nbsp; **Railway + Render Deploy** &nbsp;&middot;&nbsp; **Streamlined Navigation**
 
 </div>
 
@@ -199,25 +199,34 @@
 
 <br/>
 
-## What's New in v3.2
+## What's New in v3.3
 
 | Upgrade | Before | After |
 |:--------|:-------|:------|
-| **Patient-Centric Navigation** | 14 pages scattered across NGO Workflows, Field Data, Resources | **10 focused pages** — Patients is the center; Transcribe, Survey, Feedback hidden by default |
-| **Patient Encounters** | Field Form saved to a separate `field_survey_responses` table, disconnected from patients | **`patient_encounters` table** — every field visit is linked to a patient via `patient_id`, enabling longitudinal history |
-| **Create-With-Encounter API** | No way to create patient + visit data in one call | **`POST /api/patients/create-with-encounter`** — voice-fill creates a patient and their first encounter atomically |
-| **Analytics Dashboard** | Simple stat cards (children, mothers, visits) | **8 KPI cards** + patient type distribution + follow-up status + vitals summary + village coverage + recent activity — all from `GET /api/analytics/dashboard` |
-| **Feature Flags** | All pages visible to all users | **`NEXT_PUBLIC_SHOW_EXPERIMENTAL`** — Transcribe, Field Form, Survey, Email hidden by default; set to `true` to show |
-| **Encounter CRUD** | No way to manage visit records per patient | **Full CRUD** at `/api/patients/{id}/encounters` — list, create, read, update, delete |
-| **Analytics Endpoints** | No analytics beyond basic dashboard stats | **`/api/analytics/dashboard`**, **`/patient-trends`**, **`/vitals`**, **`/worker-performance`** — deterministic SQL, no AI hallucination |
-| **Dashboard UX** | "NGO Workflows" with 5 cards including Transcribe, Survey, Feedback | **"Today's Field Work"** with 4 patient-centric actions: Add Patient, Record Visit, Scan Document, Create Prescription |
+| **Streamlined Navigation** | Transcribe & Field Form pages in sidebar | **Removed** -- voice transcription still available inline in Prescription and Survey workflows |
+| **Field Survey Module Removed** | Separate `field_survey_responses` table, `/api/field-survey/` endpoints | **Replaced by Patient Encounters** -- `patient_encounters` table linked to patients via `patient_id` |
+| **PostgreSQL + SQLite** | SQLite only | **Dual engine** -- PostgreSQL via `DATABASE_URL` (production), SQLite fallback (local dev) |
+| **Railway Deployment** | Render only | **Railway CI/CD** via GitHub Actions with `--path-as-root` monorepo support |
+| **Daily Summary Fixed** | Queried deleted `field_survey_responses` table | Uses `patient_encounters` for field activity aggregation |
+| **Partial Updates** | PUT endpoints required all fields (422 on missing fields) | **`ChildUpdate`/`MotherUpdate` models** -- only sent fields are changed |
+
+<details>
+<summary><b>v3.2 Changes (click to expand)</b></summary>
+
+| Upgrade | Before | After |
+|:--------|:-------|:------|
+| **Patient-Centric Navigation** | 14 pages scattered across NGO Workflows, Field Data, Resources | **12 focused nav items** -- Patients is the center; clean two-section layout |
+| **Patient Encounters** | Field Form saved to a separate `field_survey_responses` table, disconnected from patients | **`patient_encounters` table** -- every field visit is linked to a patient via `patient_id`, enabling longitudinal history |
+| **Create-With-Encounter API** | No way to create patient + visit data in one call | **`POST /api/patients/create-with-encounter`** -- voice-fill creates a patient and their first encounter atomically |
+| **Analytics Dashboard** | Simple stat cards (children, mothers, visits) | **8 KPI cards** + patient type distribution + follow-up status + vitals summary + village coverage + recent activity |
+| **Encounter CRUD** | No way to manage visit records per patient | **Full CRUD** at `/api/patients/{id}/encounters` -- list, create, read, update, delete |
+| **Analytics Endpoints** | No analytics beyond basic dashboard stats | **`/api/analytics/dashboard`**, **`/patient-trends`**, **`/vitals`**, **`/worker-performance`** -- deterministic SQL, no AI hallucination |
+| **Dashboard UX** | "NGO Workflows" with 5 cards | **"Today's Field Work"** with 4 patient-centric actions: Add Patient, Record Visit, Scan Document, Create Prescription |
+
+</details>
 
 <details>
 <summary><b>v3.1 Changes (click to expand)</b></summary>
-
-| Upgrade | Before | After |
-|:--------|:-------|:------|
-| **Patient Media & Imaging Vault** | OCR and imaging lived as disconnected document actions | **Patient-linked media vault** -- images, PDFs, videos, doctor review status, and report handoff inside patient profiles |
 
 | Upgrade | Before | After |
 |:--------|:-------|:------|
@@ -227,6 +236,8 @@
 | **Reminder Creation Alerts** | Silent creation | **Instant email confirmation** when a reminder is created |
 | **Calendar Settings UI** | Not available | **Settings page card** -- connect/disconnect Google Calendar with Gmail App Password |
 | **Notification Architecture** | Client-side only | **Server-side APScheduler** with graceful degradation if not installed |
+
+</details>
 
 <details>
 <summary><b>v3.0 Changes (click to expand)</b></summary>
@@ -254,7 +265,6 @@
 | **Auto-Category Detection** | User must select document type | AI identifies document type on first pass, re-runs with specialized prompt |
 | **Visual Health Screening** | Not available | Camera-based anomaly detection -- malnutrition, anaemia, skin conditions, oedema |
 | **Screening Intelligence** | N/A | Subject-specific sign checklists (child vs. mother), auto-reminders for high-risk |
-| **Camera Capture** | File picker only | Scanner page includes an in-app camera workflow; direct `capture="environment"` attributes are not currently wired in source |
 | **Deployment** | Local only | Render Blueprint (render.yaml) for one-click cloud deployment |
 | **Configurable Storage** | Hardcoded paths | `SAHAAYAK_DB_PATH` and `SAHAAYAK_UPLOAD_DIR` env vars for cloud storage |
 
@@ -280,7 +290,7 @@
 
 | Decision | Reason |
 |:---------|:-------|
-| **No ORM** | Intentional raw SQLite for minimal dependencies and full control |
+| **No ORM** | Intentional raw SQL (works identically on PostgreSQL and SQLite) for minimal dependencies and full control |
 | **AI via `utils/ai.py` + `utils/sarvam.py`** | All AI calls go through dedicated modules -- routers never import AI clients directly |
 | **Sarvam AI for Speech & Translation** | India-first TTS (Bulbul v3), STT (Saaras v3), Translation (Mayura v1) with graceful fallbacks |
 | **GPT-4o Vision as sole OCR** | Reads all Indian scripts, handwritten text, and degraded documents |
@@ -289,6 +299,7 @@
 | **WHO Growth Engine** | Built-in weight-for-age classification using official WHO reference data |
 | **Parameterized Queries** | All SQL uses parameterized inputs -- no string interpolation, ever |
 | **Magic-Byte Validation** | File uploads validated by content bytes, not client-reported MIME headers |
+| **PostgreSQL + SQLite dual engine** | Set `DATABASE_URL` for PostgreSQL (production), omit it for SQLite (local dev) |
 
 <br/>
 
@@ -302,30 +313,30 @@ RHCF-Seva/
 |
 +-- backend/
 |   +-- main.py                    # FastAPI app, CORS, security middleware, rate limiting
-|   +-- database.py                # SQLite setup, schema, migrations (configurable path)
+|   +-- database.py                # PostgreSQL/SQLite setup, schema, migrations
 |   +-- models.py                  # Pydantic request/response models
 |   +-- requirements.txt           # Python dependencies
 |   +-- routers/
 |   |   +-- chat.py                # AI chat + memory management
 |   |   +-- children.py            # Child CRUD + growth + visual screening
-|   |   +-- mothers.py             # Mother CRUD + risk + visual screening
+|   |   +-- mothers.py             # Mother CRUD + risk assessment + visual screening
 |   |   +-- patients.py            # Unified patient CRUD + visual screening + media vault + prescriptions
 |   |   +-- encounters.py          # Patient encounter CRUD + create-with-encounter
 |   |   +-- analytics.py           # Analytics dashboard + patient trends + vitals + worker performance
-|   |   +-- field_survey.py        # Legacy field survey (hidden from UI, backend preserved)
 |   |   +-- notes.py               # Notes + reminders + iCal export + calendar sync
 |   |   +-- nutrition.py           # AI nutrition advice + guides
 |   |   +-- schemes.py             # Government scheme lookup + web search
-|   |   +-- reports.py             # Visits + reports + dashboard stats
+|   |   +-- reports.py             # Visits + reports + dashboard stats + daily summary
 |   |   +-- ocr.py                 # GPT-4o Vision scanner + auto-category detection
 |   |   +-- translation.py         # Multilingual translation
-|   |   +-- voice.py               # STT + TTS + voice Q&A
+|   |   +-- voice.py               # STT + TTS + voice Q&A + long-form transcription
 |   |   +-- news.py                # Multilingual news feed
 |   |   +-- calendar.py            # Google Calendar CalDAV sync
 |   |   +-- email.py               # Gmail IMAP/SMTP integration
 |   |   +-- push.py                # Web push notifications (VAPID)
 |   |   +-- alerts.py              # Pending alerts aggregator
-|   |   +-- tasks.py               # Task management
+|   |   +-- tasks.py                # Task management
+|   |   +-- fhir.py                 # FHIR-compliant data export
 |   +-- utils/
 |       +-- ai.py                  # OpenAI client, GPT-4o Vision, health screening, preprocessing
 |       +-- sarvam.py              # Sarvam AI: Bulbul TTS, Saaras STT, Mayura Translation
@@ -352,20 +363,22 @@ RHCF-Seva/
 |       |   +-- dashboard/         # Analytics dashboard with KPIs, vitals, village coverage
 |       |   +-- chat/              # AI assistant
 |       |   +-- patients/          # Unified patient module (child/mother/adult/elderly)
-|       |   +-- prescription/       # Prescription workflow
+|       |   +-- prescription/       # Prescription workflow (voice transcription built in)
 |       |   +-- scanner/           # Document scanner
+|       |   +-- survey/            # Survey & feedback (voice transcription built in)
 |       |   +-- reports/           # Reports and visits
 |       |   +-- tasks/             # Task management
+|       |   +-- email/             # Email integration
 |       |   +-- nutrition/         # Nutrition guides
+|       |   +-- audit/             # Audit logs
 |       |   +-- settings/          # App settings
-|       |   +-- field-form/        # Voice-powered field form (experimental, hidden by default)
-|       |   +-- transcribe/        # Long audio transcription (experimental, hidden by default)
-|       |   +-- survey/            # Survey & feedback (experimental, hidden by default)
+|       |   +-- feedback/          # Feedback (deep link, not in sidebar)
 |       +-- components/            # Reusable UI components
 |       +-- hooks/                 # Custom React hooks
 |       +-- lib/                   # API client, i18n, offline, media, PDF
-|       +-- locales/               # 12 language translation files
+|       +-- locales/               # 3 locale files (en, hi, bn)
 |
++-- .github/workflows/deploy.yml   # Railway CI/CD (auto-deploy on push to main)
 +-- render.yaml                    # Render Blueprint -- one-click cloud deploy
 +-- CLAUDE.md                      # AI assistant project context
 +-- LICENSE
@@ -493,6 +506,15 @@ Point the camera at a child or mother -- GPT-4o Vision analyzes the photo for vi
 - Refuses to analyze document photos -- asks for actual person photos
 - Output in any of the 13 supported languages
 
+### Voice-First Workflows
+
+Voice transcription is built directly into the **Prescription** and **Survey** workflows -- no separate page needed:
+
+1. **Record** audio in any Indian language (Sarvam Saaras v3)
+2. **Transcribe** automatically with speaker diarization support
+3. **Extract** structured data from transcript (prescription draft, survey Q&A, feedback sentiment)
+4. **Review & edit** before saving -- confidence indicators flag uncertain fields
+
 <br/>
 
 <img src="https://capsule-render.vercel.app/api?type=rect&color=gradient&customColorList=12,20,28&height=2&section=header" width="100%"/>
@@ -513,7 +535,8 @@ Point the camera at a child or mother -- GPT-4o Vision analyzes the photo for vi
 ### Backend
 ![Python](https://img.shields.io/badge/Python_3.12-3776AB?style=for-the-badge&logo=python&logoColor=white)
 ![FastAPI](https://img.shields.io/badge/FastAPI-009688?style=for-the-badge&logo=fastapi&logoColor=white)
-![SQLite](https://img.shields.io/badge/SQLite_(WAL)-003B57?style=for-the-badge&logo=sqlite&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?style=for-the-badge&logo=postgresql&logoColor=white)
+![SQLite](https://img.shields.io/badge/SQLite_Fallback-003B57?style=for-the-badge&logo=sqlite&logoColor=white)
 ![Pydantic](https://img.shields.io/badge/Pydantic_v2-E92063?style=for-the-badge&logo=pydantic&logoColor=white)
 ![APScheduler](https://img.shields.io/badge/APScheduler-FF6B35?style=for-the-badge)
 ![CalDAV](https://img.shields.io/badge/CalDAV_(Google_Calendar)-4285F4?style=for-the-badge&logo=googlecalendar&logoColor=white)
@@ -560,7 +583,11 @@ Point the camera at a child or mother -- GPT-4o Vision analyzes the photo for vi
 
 <br/>
 
-**Translation Quality Modes:** &nbsp; `Literal` &nbsp;&middot;&nbsp; `Natural` &nbsp;&middot;&nbsp; `Formal`
+**UI locales shipped:** English, Hindi, Bengali (3 locale files)
+
+**AI language support:** All 13 languages via Sarvam AI (TTS/STT/Translation) and OpenAI (chat/OCR)
+
+**Translation Quality Modes:** &nbsp; `Literal` &middot; `Natural` &middot; `Formal`
 
 **GPT-4o Vision OCR:** Reads all 12 scripts including handwritten text, stamps, and degraded documents
 
@@ -575,10 +602,10 @@ Point the camera at a child or mother -- GPT-4o Vision analyzes the photo for vi
 ## API Reference
 
 > [!NOTE]
-> Full interactive API docs at [`/docs`](http://localhost:8005/docs) (Swagger UI) when running locally. The backend exposes **70+ REST endpoints** across **18 routers**.
+> Full interactive API docs at [`/docs`](http://localhost:8005/docs) (Swagger UI) when running locally. The backend exposes **70+ REST endpoints** across **20 routers**.
 
 <details>
-<summary><b>Complete API -- 18 Domains (click to expand)</b></summary>
+<summary><b>Complete API -- 20 Domains (click to expand)</b></summary>
 
 <br/>
 
@@ -586,7 +613,7 @@ Point the camera at a child or mother -- GPT-4o Vision analyzes the photo for vi
 |:-------|:-------------|:------------|
 | **Chat** | `POST /api/chat/` &middot; `GET/POST/DELETE /api/chat/memory` | AI conversation with persistent memory context |
 | **Patients** | `GET/POST/PUT/DELETE /api/patients/` &middot; `POST .../visual-screening` &middot; `GET .../stats/summary` &middot; `GET .../alerts/all` | Unified patient module (child/mother/adult/elderly) |
-| **Patient Encounters** | `GET/POST /api/patients/{id}/encounters` &middot; `GET/PUT/DELETE .../{eid}` &middot; `POST /api/patients/create-with-encounter` | Field visit records linked to patients — longitudinal encounter history |
+| **Patient Encounters** | `GET/POST /api/patients/{id}/encounters` &middot; `GET/PUT/DELETE .../{eid}` &middot; `POST /api/patients/create-with-encounter` | Field visit records linked to patients -- longitudinal encounter history |
 | **Analytics** | `GET /api/analytics/dashboard` &middot; `GET .../patient-trends` &middot; `GET .../vitals` &middot; `GET .../worker-performance` | KPIs, patient distribution, visit trends, vitals, village coverage, follow-ups |
 | **Children** | `GET/POST/PUT/DELETE /api/children/` &middot; `POST .../assess-growth` | Legacy child CRUD (backward compatible) |
 | **Mothers** | `GET/POST/PUT/DELETE /api/mothers/` &middot; `GET .../alerts/all` | Legacy mother CRUD (backward compatible) |
@@ -594,15 +621,16 @@ Point the camera at a child or mother -- GPT-4o Vision analyzes the photo for vi
 | **Notes** | `GET/POST/PUT/DELETE /api/notes/` &middot; `GET/POST/PUT/DELETE .../reminders` &middot; `GET .../ical` | Field notes, reminders with iCal export |
 | **Nutrition** | `POST /api/nutrition/advice` &middot; `GET .../categories` &middot; `GET .../quick-guide/{category}` | AI nutrition advice + offline quick guides |
 | **Schemes** | `GET /api/schemes/list` &middot; `POST .../info` &middot; `GET .../info/{id}` | Government scheme lookup with AI-enriched search |
-| **Reports** | `GET/POST/DELETE /api/reports/visits` &middot; `GET/POST/DELETE /api/reports/` &middot; `GET .../dashboard/stats` | Field visits, reports, dashboard statistics |
-| **Voice** | `POST /api/voice/transcribe` &middot; `POST .../speak` &middot; `POST .../ask` | Sarvam Saaras STT, Bulbul TTS, voice Q&A |
+| **Reports** | `GET/POST/DELETE /api/reports/visits` &middot; `GET/POST/DELETE /api/reports/` &middot; `GET .../dashboard/stats` &middot; `GET .../daily-summary` | Field visits, reports, dashboard statistics, AI daily summary |
+| **Voice** | `POST /api/voice/transcribe` &middot; `POST .../speak` &middot; `POST .../ask` &middot; `POST .../transcribe-long` | Sarvam Saaras STT, Bulbul TTS, voice Q&A, long-form transcription |
 | **Translation** | `POST /api/translation/` &middot; `GET .../languages` | Sarvam Mayura translation (12 languages) |
-| **Field Survey** | `GET/POST/DELETE /api/field-survey/` | Legacy field survey (hidden from UI, backend preserved) |
-| **Calendar** | `GET/POST/DELETE /api/calendar/credentials` &middot; `GET/POST/DELETE /api/calendar/events` | Google Calendar sync via CalDAV |
-| **Email** | `GET/POST/DELETE /api/email/credentials` &middot; `GET /api/email/inbox` &middot; `POST /api/email/send` | Gmail IMAP/SMTP integration |
+| **Calendar** | `GET/POST/DELETE /api/calendar/credentials` &middot; `GET/POST/DELETE /api/calendar/events` &middot; `GET .../status` | Google Calendar sync via CalDAV |
+| **Email** | `GET/POST/DELETE /api/email/credentials` &middot; `GET /api/email/inbox` &middot; `POST /api/email/send` &middot; `GET .../status` | Gmail IMAP/SMTP integration |
 | **Push** | `POST /api/push/subscribe` &middot; `DELETE /api/push/subscribe` | Web push notifications (VAPID) |
 | **Alerts** | `GET /api/alerts/pending` | Aggregated pending alerts |
 | **Tasks** | `GET/POST/PUT/DELETE /api/tasks/` | Task management |
+| **News** | `GET /api/news/feed` &middot; `GET .../categories` &middot; `DELETE .../cache` | Multilingual news & Seva feed |
+| **FHIR** | `GET /api/fhir/...` | FHIR-compliant data export |
 
 **Auth:** Routes require API key via `x-api-key` header when `SAHAAYAK_REQUIRE_API_KEY=true`. Health and root endpoints are always public.
 
@@ -641,13 +669,53 @@ Point the camera at a child or mother -- GPT-4o Vision analyzes the photo for vi
 
 ## Deployment
 
-### Render (Recommended)
+### Railway (CI/CD -- Recommended)
 
-The repo includes a [`render.yaml`](render.yaml) Blueprint for one-click deployment of both backend and frontend.
+The repo includes a GitHub Actions workflow (`.github/workflows/deploy.yml`) that auto-deploys both services on every push to `main`.
+
+```bash
+# 1. Push to GitHub -- Railway deploys automatically
+git push origin main
+
+# 2. First-time setup: connect GitHub repo to Railway services
+# 3. Set rootDirectory: backend/ → rhcf-seva-api, frontend/ → rhcf-seva-web
+# 4. Set secrets: OPENAI_API_KEY, SARVAM_API_KEY, SAHAAYAK_API_KEY
+# 5. Set DATABASE_URL for PostgreSQL
+```
+
+| Service | Runtime | Root Directory | Details |
+|:--------|:--------|:---------------|:--------|
+| `rhcf-seva-api` | Python 3.12 | `backend/` | FastAPI backend with PostgreSQL |
+| `rhcf-seva-web` | Node 20 | `frontend/` | Next.js frontend (standalone build) |
+
+**Monorepo note:** The deploy workflow uses `railway up . --path-as-root` to upload the full monorepo so `rootDirectory` settings resolve correctly.
+
+<details>
+<summary><b>Manual Railway CLI Deploy (click to expand)</b></summary>
+
+```bash
+# Install Railway CLI
+npm install -g @railway/cli
+
+# Login
+railway login
+
+# Deploy backend (from project root)
+railway up . --path-as-root --service rhcf-seva-api --environment production --detach
+
+# Deploy frontend (from project root)
+railway up . --path-as-root --service rhcf-seva-web --environment production --detach
+```
+
+</details>
+
+### Render (Alternative)
+
+The repo includes a [`render.yaml`](render.yaml) Blueprint for one-click deployment.
 
 ```bash
 # 1. Push to GitHub
-# 2. Go to render.com -> New Blueprint Instance
+# 2. Go to render.com → New Blueprint Instance
 # 3. Connect your repo -- Render auto-detects render.yaml
 # 4. Set secrets: OPENAI_API_KEY, SARVAM_API_KEY, SAHAAYAK_API_KEY, NEXT_PUBLIC_API_KEY
 # 5. Deploy
@@ -655,28 +723,10 @@ The repo includes a [`render.yaml`](render.yaml) Blueprint for one-click deploym
 
 | Service | Runtime | Details |
 |:--------|:--------|:--------|
-| `sahaayakseva-api` | Python | FastAPI backend with 1 GB persistent disk at `/data` |
-| `sahaayakseva` | Node | Next.js frontend (standalone build) |
+| `rhcf-seva-api` | Python | FastAPI backend with 1 GB persistent disk at `/data` |
+| `rhcf-seva-web` | Node | Next.js frontend (standalone build) |
 
 The persistent disk stores your SQLite database and uploaded documents -- they survive redeployments.
-
-<details>
-<summary><b>Manual Render Deploy (click to expand)</b></summary>
-
-**Backend:**
-- Web Service with root dir: `backend`
-- Build: `pip install -r requirements.txt`
-- Start: `uvicorn main:app --host 0.0.0.0 --port $PORT`
-- Add persistent disk mounted at `/data`
-- Env vars: `SAHAAYAK_DB_PATH=/data/sahaayakseva.db`, `SAHAAYAK_UPLOAD_DIR=/data/uploads/documents`
-
-**Frontend:**
-- Web Service with root dir: `frontend`
-- Build: `npm install && npm run build`
-- Start: `npm start`
-- Env vars: `NEXT_PUBLIC_API_URL=https://your-backend.onrender.com`
-
-</details>
 
 <br/>
 
@@ -702,6 +752,7 @@ The persistent disk stores your SQLite database and uploaded documents -- they s
 | `SARVAM_STT_MODEL` | No | STT model (default: `saaras:v3`) |
 | `SARVAM_TRANSLATE_MODEL` | No | Translation model (default: `mayura:v1`) |
 | `SERPER_API_KEY` | No | Live web search for schemes and news |
+| `DATABASE_URL` | Prod | PostgreSQL connection string (omit for SQLite) |
 | `SAHAAYAK_API_KEY` | Prod | API key for protected routes |
 | `SAHAAYAK_REQUIRE_API_KEY` | No | `true`/`false` -- enforce API key auth (default: false) |
 | `SAHAAYAK_DB_PATH` | No | SQLite path (default: `backend/sahaayakseva.db`) |
@@ -720,7 +771,6 @@ The persistent disk stores your SQLite database and uploaded documents -- they s
 | `NEXT_PUBLIC_API_URL` | Yes | Backend URL (default: `http://localhost:8005`) |
 | `NEXT_PUBLIC_API_KEY` | Prod | Must match `SAHAAYAK_API_KEY` on backend |
 | `NEXT_PUBLIC_ALLOW_DEMO_MODE` | No | `true` = skip auth when Supabase is unconfigured |
-| `NEXT_PUBLIC_SHOW_EXPERIMENTAL` | No | `true` = show Transcribe, Field Form, Survey, Email in sidebar (default: `false`) |
 | `NEXT_PUBLIC_SUPABASE_URL` | No | Supabase project URL |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | No | Supabase anonymous key |
 
@@ -752,7 +802,7 @@ The persistent disk stores your SQLite database and uploaded documents -- they s
 5. **Open** a Pull Request
 
 > [!NOTE]
-> **Project conventions:** No ORM (raw SQLite) &middot; Never hardcode English strings (use `t()`) &middot; All AI calls through `utils/ai.py` or `utils/sarvam.py` &middot; Parameterized SQL queries only &middot; Audit every mutation with `log_action()` &middot; Magic-byte validation on file uploads &middot; Add translations for all 13 locales
+> **Project conventions:** No ORM (raw SQL) &middot; Never hardcode English strings (use `t()`) &middot; All AI calls through `utils/ai.py` or `utils/sarvam.py` &middot; Parameterized SQL queries only &middot; Audit every mutation with `log_action()` &middot; Magic-byte validation on file uploads &middot; Add translations for all shipped locales
 
 <br/>
 
@@ -793,7 +843,7 @@ This project is licensed under the **MIT License** -- see the [LICENSE](LICENSE)
 ![Sarvam AI](https://img.shields.io/badge/Sarvam_AI-FF9933?style=flat-square&logoColor=white)
 ![GPT-4o](https://img.shields.io/badge/GPT--4o-412991?style=flat-square&logo=openai&logoColor=white)
 ![Claude](https://img.shields.io/badge/Claude-6B4FBB?style=flat-square&logo=anthropic&logoColor=white)
-![SQLite](https://img.shields.io/badge/SQLite-003B57?style=flat-square&logo=sqlite&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?style=flat-square&logo=postgresql&logoColor=white)
 ![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=flat-square&logo=typescript&logoColor=white)
 ![Tailwind](https://img.shields.io/badge/Tailwind-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white)
 
@@ -806,5 +856,3 @@ This project is licensed under the **MIT License** -- see the [LICENSE](LICENSE)
 </div>
 
 <img src="https://capsule-render.vercel.app/api?type=waving&color=gradient&customColorList=12,20,28&height=100&section=footer" width="100%"/>
-
-
