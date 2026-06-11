@@ -446,20 +446,6 @@ export const calendarAPI = {
     request('/api/calendar/events/' + encodeURIComponent(event_uid), { method: 'DELETE' }),
 };
 
-// Field Survey
-export const fieldSurveyAPI = {
-  list: (limit = 100, offset = 0) =>
-    request<import('./types').FieldSurveyResponse[]>(`/api/field-survey/?limit=${limit}&offset=${offset}`),
-  create: (data: Record<string, unknown>) =>
-    request<import('./types').FieldSurveyResponse>('/api/field-survey/', {
-      method: 'POST', body: JSON.stringify(data),
-    }),
-  get: (responseId: string) =>
-    request<import('./types').FieldSurveyResponse>(`/api/field-survey/${encodeURIComponent(responseId)}`),
-  delete: (responseId: string) =>
-    request(`/api/field-survey/${encodeURIComponent(responseId)}`, { method: 'DELETE' }),
-};
-
 // Patients (unified)
 export const patientsAPI = {
   list: (type?: string, limit = 100, offset = 0) => {

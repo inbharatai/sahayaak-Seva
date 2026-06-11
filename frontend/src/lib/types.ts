@@ -391,36 +391,6 @@ export interface SurveyResult {
   summary: string | null;
 }
 
-// --- Field Survey Response ---
-export interface FieldSurveyData {
-  response_id: string;
-  date_time: string;
-  rha_email?: string | null;
-  rha_name?: string | null;
-  branch_name?: string | null;
-  geo_location?: string | null;
-  village_name?: string | null;
-  household_number?: string | null;
-  patient_name?: string | null;
-  patient_gender?: string | null;
-  patient_age?: number | null;
-  patient_mobile_number?: string | null;
-  present_absent?: string | null;
-  under_treatment?: string | null;
-  aware_of_rhcf?: string | null;
-  patient_illness?: string | null;
-  eye_test?: string | null;
-  bp_reading?: string | null;
-  sugar_test?: string | null;
-  proposed_visit_date?: string | null;
-  transcript?: string | null;
-}
-
-export interface FieldSurveyResponse extends FieldSurveyData {
-  id: number;
-  created_at: string;
-}
-
 // --- Daily Summary ---
 export interface DailySummaryStats {
   visits: number;

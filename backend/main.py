@@ -18,7 +18,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from database import init_db, get_db
-from routers import chat, voice, ocr, translation, nutrition, reports, notes, tasks, email, push, alerts, calendar, field_survey, patients, children, mothers, schemes, news, fhir, encounters, analytics
+from routers import chat, voice, ocr, translation, nutrition, reports, notes, tasks, email, push, alerts, calendar, patients, children, mothers, schemes, news, fhir, encounters, analytics
 from utils.audit import get_audit_logs, log_action, get_audit_entity_types
 from utils.api_response import legacy_or_strict_error, strict_error_payload, wants_strict_errors
 from utils.growth import classify_growth
@@ -79,7 +79,6 @@ API_ENDPOINTS = {
     "push": "/api/push",
     "alerts": "/api/alerts",
     "calendar": "/api/calendar",
-    "field_survey": "/api/field-survey",
     "patients": "/api/patients",
     "children": "/api/children",
     "mothers": "/api/mothers",
@@ -453,7 +452,6 @@ app.include_router(email.router)
 app.include_router(push.router)
 app.include_router(alerts.router)
 app.include_router(calendar.router)
-app.include_router(field_survey.router)
 app.include_router(patients.router)
 app.include_router(encounters.router)
 app.include_router(analytics.router)

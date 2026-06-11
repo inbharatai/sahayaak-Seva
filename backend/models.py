@@ -368,55 +368,6 @@ class ExtractResponse(BaseModel):
     editable: bool = True
 
 
-# --- Field Survey Responses ---
-class FieldSurveyCreate(BaseModel):
-    response_id: str = Field(..., min_length=1, max_length=100)
-    date_time: str = Field(..., min_length=1)
-    rha_email: Optional[str] = Field(None, max_length=200)
-    rha_name: Optional[str] = Field(None, max_length=200)
-    branch_name: Optional[str] = Field(None, max_length=200)
-    geo_location: Optional[str] = Field(None, max_length=100)
-    village_name: Optional[str] = Field(None, max_length=200)
-    household_number: Optional[str] = Field(None, max_length=50)
-    patient_name: Optional[str] = Field(None, max_length=200)
-    patient_gender: Optional[Literal["Male", "Female", "Other"]] = None
-    patient_age: Optional[int] = Field(None, ge=0, le=150)
-    patient_mobile_number: Optional[str] = Field(None, max_length=15)
-    present_absent: Optional[Literal["Present", "Absent"]] = None
-    under_treatment: Optional[Literal["RHCF", "Others", "No"]] = None
-    aware_of_rhcf: Optional[Literal["Y", "N"]] = None
-    patient_illness: Optional[str] = Field(None, max_length=2000)
-    eye_test: Optional[Literal["Y", "N"]] = None
-    bp_reading: Optional[str] = Field(None, max_length=20)
-    sugar_test: Optional[str] = Field(None, max_length=20)
-    proposed_visit_date: Optional[str] = Field(None, max_length=20)
-    transcript: Optional[str] = Field(None, max_length=50000)
-
-
-class FieldSurveyResponse(BaseModel):
-    id: int
-    response_id: str
-    date_time: str
-    rha_email: Optional[str] = None
-    rha_name: Optional[str] = None
-    branch_name: Optional[str] = None
-    geo_location: Optional[str] = None
-    village_name: Optional[str] = None
-    household_number: Optional[str] = None
-    patient_name: Optional[str] = None
-    patient_gender: Optional[str] = None
-    patient_age: Optional[int] = None
-    patient_mobile_number: Optional[str] = None
-    present_absent: Optional[str] = None
-    under_treatment: Optional[str] = None
-    aware_of_rhcf: Optional[str] = None
-    patient_illness: Optional[str] = None
-    eye_test: Optional[str] = None
-    bp_reading: Optional[str] = None
-    sugar_test: Optional[str] = None
-    proposed_visit_date: Optional[str] = None
-    transcript: Optional[str] = None
-    created_at: Optional[datetime] = None
 class PatientCreate(BaseModel):
     type: Literal["child", "mother", "adult", "elderly"] = "adult"
     name: str = Field(..., min_length=1, max_length=200)

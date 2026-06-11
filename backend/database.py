@@ -414,32 +414,6 @@ CREATE TABLE IF NOT EXISTS app_config (
     value TEXT NOT NULL
 );
 
-CREATE TABLE IF NOT EXISTS field_survey_responses (
-    id SERIAL PRIMARY KEY,
-    response_id TEXT NOT NULL UNIQUE,
-    date_time TEXT NOT NULL,
-    rha_email TEXT,
-    rha_name TEXT,
-    branch_name TEXT,
-    geo_location TEXT,
-    village_name TEXT,
-    household_number TEXT,
-    patient_name TEXT,
-    patient_gender TEXT,
-    patient_age INTEGER,
-    patient_mobile_number TEXT,
-    present_absent TEXT,
-    under_treatment TEXT,
-    aware_of_rhcf TEXT,
-    patient_illness TEXT,
-    eye_test TEXT,
-    bp_reading TEXT,
-    sugar_test TEXT,
-    proposed_visit_date TEXT,
-    transcript TEXT,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-);
-
 CREATE TABLE IF NOT EXISTS prescriptions (
     id SERIAL PRIMARY KEY,
     patient_id INTEGER REFERENCES patients(id) ON DELETE CASCADE,
@@ -503,8 +477,6 @@ _PG_INDEXES_SQL = [
     "CREATE INDEX IF NOT EXISTS idx_tasks_due_at ON tasks(due_at)",
     "CREATE INDEX IF NOT EXISTS idx_vector_memory_namespace ON vector_memory(namespace)",
     "CREATE INDEX IF NOT EXISTS idx_push_subscriptions_user_ref ON push_subscriptions(user_ref)",
-    "CREATE INDEX IF NOT EXISTS idx_field_survey_response_id ON field_survey_responses(response_id)",
-    "CREATE INDEX IF NOT EXISTS idx_field_survey_created_at ON field_survey_responses(created_at)",
     "CREATE INDEX IF NOT EXISTS idx_patients_type ON patients(type)",
     "CREATE INDEX IF NOT EXISTS idx_patients_name ON patients(name)",
     "CREATE INDEX IF NOT EXISTS idx_patients_created_at ON patients(created_at)",
@@ -739,32 +711,6 @@ def init_db():
                 value TEXT NOT NULL
             );
 
-            CREATE TABLE IF NOT EXISTS field_survey_responses (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                response_id TEXT NOT NULL UNIQUE,
-                date_time TEXT NOT NULL,
-                rha_email TEXT,
-                rha_name TEXT,
-                branch_name TEXT,
-                geo_location TEXT,
-                village_name TEXT,
-                household_number TEXT,
-                patient_name TEXT,
-                patient_gender TEXT,
-                patient_age INTEGER,
-                patient_mobile_number TEXT,
-                present_absent TEXT,
-                under_treatment TEXT,
-                aware_of_rhcf TEXT,
-                patient_illness TEXT,
-                eye_test TEXT,
-                bp_reading TEXT,
-                sugar_test TEXT,
-                proposed_visit_date TEXT,
-                transcript TEXT,
-                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-            );
-
             CREATE TABLE IF NOT EXISTS patients (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 type TEXT NOT NULL DEFAULT 'adult' CHECK(type IN ('child','mother','adult','elderly')),
@@ -866,8 +812,6 @@ def init_db():
             CREATE INDEX IF NOT EXISTS idx_tasks_due_at ON tasks(due_at);
             CREATE INDEX IF NOT EXISTS idx_vector_memory_namespace ON vector_memory(namespace);
             CREATE INDEX IF NOT EXISTS idx_push_subscriptions_user_ref ON push_subscriptions(user_ref);
-            CREATE INDEX IF NOT EXISTS idx_field_survey_response_id ON field_survey_responses(response_id);
-            CREATE INDEX IF NOT EXISTS idx_field_survey_created_at ON field_survey_responses(created_at);
             CREATE INDEX IF NOT EXISTS idx_patients_type ON patients(type);
             CREATE INDEX IF NOT EXISTS idx_patients_name ON patients(name);
             CREATE INDEX IF NOT EXISTS idx_patients_created_at ON patients(created_at);

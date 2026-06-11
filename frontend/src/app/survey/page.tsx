@@ -49,17 +49,6 @@ function SurveyPageInner() {
 
   const isFeedback = mode === 'feedback';
 
-  // Accept transcript handoff from /transcribe page
-  useEffect(() => {
-    try {
-      const handoff = sessionStorage.getItem('transcribe_handoff');
-      if (handoff) {
-        setTranscript(handoff);
-        sessionStorage.removeItem('transcribe_handoff');
-      }
-    } catch { /* SSR or quota */ }
-  }, []);
-
   // Reset results when mode changes
   function handleModeChange(newMode: SurveyMode) {
     setMode(newMode);

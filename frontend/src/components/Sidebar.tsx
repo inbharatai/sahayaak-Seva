@@ -13,8 +13,6 @@ const navItems = [
   { href: '/patients', key: 'nav.patients', icon: '🏥', section: 'nav.section_field_data' },
   { href: '/prescription', key: 'nav.prescription', icon: '💊' },
   { href: '/scanner', key: 'nav.scanner', icon: '📄' },
-  { href: '/transcribe', key: 'nav.transcribe', icon: '🎙️' },
-  { href: '/field-form', key: 'nav.field_form', icon: '📋' },
   { href: '/survey', key: 'nav.survey', icon: '📝' },
   { href: '/reports', key: 'nav.reports', icon: '📋' },
   { href: '/tasks', key: 'nav.tasks', icon: '✅' },

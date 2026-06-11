@@ -42,17 +42,6 @@ export default function PrescriptionPage() {
   const [verifying, setVerifying] = useState(false);
   const [prescriptionId, setPrescriptionId] = useState<number | null>(null);
 
-  // Accept transcript handoff from /transcribe page
-  useEffect(() => {
-    try {
-      const handoff = sessionStorage.getItem('transcribe_handoff');
-      if (handoff) {
-        setTranscript(handoff);
-        sessionStorage.removeItem('transcribe_handoff');
-      }
-    } catch { /* SSR or quota */ }
-  }, []);
-
   // Load patients list for selector
   useEffect(() => {
     setPatientsLoading(true);
