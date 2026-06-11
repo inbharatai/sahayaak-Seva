@@ -18,8 +18,7 @@ jobs:
         run: npm install -g @railway/cli@latest
 
       - name: Deploy frontend
-        run: railway up --service rhcf-seva-web --environment production --project 694b8b99-13ba-456d-b507-86584a3bd993 --detach
-        working-directory: frontend
+        run: railway up . --path-as-root --service rhcf-seva-web --environment production --project 694b8b99-13ba-456d-b507-86584a3bd993 --detach
 
   deploy-backend:
     name: Deploy Backend (rhcf-seva-api)
@@ -33,5 +32,4 @@ jobs:
         run: npm install -g @railway/cli@latest
 
       - name: Deploy backend
-        run: railway up --service rhcf-seva-api --environment production --project 694b8b99-13ba-456d-b507-86584a3bd993 --detach
-        working-directory: backend
+        run: railway up . --path-as-root --service rhcf-seva-api --environment production --project 694b8b99-13ba-456d-b507-86584a3bd993 --detach
