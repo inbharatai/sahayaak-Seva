@@ -13,30 +13,24 @@ const navItems = [
   { href: '/patients', key: 'nav.patients', icon: '🏥', section: 'nav.section_field_data' },
   { href: '/prescription', key: 'nav.prescription', icon: '💊' },
   { href: '/scanner', key: 'nav.scanner', icon: '📄' },
+  { href: '/transcribe', key: 'nav.transcribe', icon: '🎙️' },
+  { href: '/field-form', key: 'nav.field_form', icon: '📋' },
+  { href: '/survey', key: 'nav.survey', icon: '📝' },
   { href: '/reports', key: 'nav.reports', icon: '📋' },
   { href: '/tasks', key: 'nav.tasks', icon: '✅' },
+  { href: '/email', key: 'nav.email', icon: '📧' },
   // --- Resources ---
   { href: '/nutrition', key: 'nav.nutrition', icon: '🥗', section: 'nav.section_resources' },
   { href: '/audit', key: 'nav.audit', icon: '🔍' },
   { href: '/settings', key: 'nav.settings', icon: '⚙️' },
 ] as const;
 
-// Experimental / admin-only workflows — hidden by default
-// Enable via NEXT_PUBLIC_SHOW_EXPERIMENTAL=true to see /transcribe, /field-form, /survey, /feedback
-const experimentalItems = [
-  { href: '/transcribe', key: 'nav.transcribe', icon: '🎙️' },
-  { href: '/field-form', key: 'nav.field_form', icon: '📋' },
-  { href: '/survey', key: 'nav.survey', icon: '📝' },
-  { href: '/email', key: 'nav.email', icon: '📧' },
-] as const;
-
 export default function Sidebar({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) {
   const pathname = usePathname();
   const { t } = useTranslation();
 
-  // Show experimental workflows only when feature flag is enabled
-  const showExperimental = process.env.NEXT_PUBLIC_SHOW_EXPERIMENTAL === 'true';
-  const allItems = showExperimental ? [...navItems, ...experimentalItems] : navItems;
+  // All navigation items are always visible
+  const allItems = navItems;
 
   return (
     <>
