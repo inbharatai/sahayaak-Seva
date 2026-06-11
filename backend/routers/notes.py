@@ -231,11 +231,15 @@ def _ics_escape(text: str) -> str:
     return text.replace("\n", "\\n")
 
 
-def _format_ics_datetime(dt_str: str) -> str:
-    """Convert ISO datetime string to iCal TZID-free UTC format."""
+def _format_ics_datetime(dt_val) -> str:
+    """Convert ISO datetime string or datetime object to iCal TZID-free UTC format."""
+    # PostgreSQL returns datetime objects; SQLite returns strings
+    if isinstance(dt_val, datetime):
+        return dt_val.strftime("%Y%m%dT%H%M%SZ")
+    dt_str = str(dt_val).replace("Z", "").replace("+00:00", "")
     for fmt in ("%Y-%m-%dT%H:%M:%S.%f", "%Y-%m-%dT%H:%M:%S", "%Y-%m-%d %H:%M:%S", "%Y-%m-%d"):
         try:
-            dt = datetime.strptime(dt_str.replace("Z", "").replace("+00:00", ""), fmt)
+            dt = datetime.strptime(dt_str, fmt)
             return dt.strftime("%Y%m%dT%H%M%SZ")
         except ValueError:
             continue

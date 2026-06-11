@@ -1,7 +1,7 @@
 from datetime import date, timedelta, datetime, timezone
 from fastapi import APIRouter, HTTPException, UploadFile, File, Form
 from fastapi import Query
-from models import MotherCreate, MotherResponse
+from models import MotherCreate, MotherUpdate, MotherResponse
 from database import get_db
 from utils.audit import log_action
 from utils.api_response import paginated
@@ -120,22 +120,53 @@ def get_mother(mother_id: int):
 
 
 @router.put("/{mother_id}", response_model=MotherResponse)
-def update_mother(mother_id: int, mother: MotherCreate):
-    risk = _assess_risk(mother)
-
+def update_mother(mother_id: int, mother: MotherUpdate):
+    """Partial update — only fields that are sent will be changed."""
     with get_db() as conn:
-        existing = conn.execute("SELECT id FROM mothers WHERE id = ?", (mother_id,)).fetchone()
+        existing = conn.execute("SELECT * FROM mothers WHERE id = ?", (mother_id,)).fetchone()
         if not existing:
             raise HTTPException(status_code=404, detail="Mother not found")
 
-        conn.execute(
-            """UPDATE mothers SET name=?, age=?, phone=?, address=?, due_date=?, last_visit=?,
-            health_notes=?, risk_level=?, num_children=?, updated_at=CURRENT_TIMESTAMP WHERE id=?""",
-            (mother.name, mother.age, mother.phone, mother.address,
-             str(mother.due_date) if mother.due_date else None,
-             str(mother.last_visit) if mother.last_visit else None,
-             mother.health_notes, risk, mother.num_children, mother_id)
+        # Merge: keep existing values for fields not provided
+        current = dict(existing)
+        updates = mother.model_dump(exclude_none=True)
+        if not updates:
+            # Nothing to update — return current record
+            return current
+
+        # Build SET clause dynamically from provided fields
+        set_parts = []
+        values = []
+        field_map = {
+            "name": "name", "age": "age", "phone": "phone", "address": "address",
+            "due_date": "due_date", "last_visit": "last_visit",
+            "health_notes": "health_notes", "num_children": "num_children",
+        }
+        for py_field, db_col in field_map.items():
+            if py_field in updates:
+                set_parts.append(f"{db_col} = ?")
+                val = updates[py_field]
+                # Convert date objects to strings for DB storage
+                if isinstance(val, date):
+                    val = str(val)
+                values.append(val)
+
+        # Recompute risk_level if relevant fields changed
+        merged = {**current, **updates}
+        risk = _assess_risk_from_fields(
+            name=merged.get("name", ""),
+            health_notes=merged.get("health_notes"),
+            risk_level=merged.get("risk_level", "normal"),
+            due_date=merged.get("due_date"),
+            num_children=merged.get("num_children", 0),
         )
+        set_parts.append("risk_level = ?")
+        values.append(risk)
+        set_parts.append("updated_at = CURRENT_TIMESTAMP")
+        values.append(mother_id)
+
+        sql = f"UPDATE mothers SET {', '.join(set_parts)} WHERE id = ?"
+        conn.execute(sql, values)
         row = conn.execute("SELECT * FROM mothers WHERE id = ?", (mother_id,)).fetchone()
 
     log_action("update_mother", "mother", entity_id=mother_id)
@@ -193,7 +224,13 @@ def get_alerts():
             (str(today), str(today + timedelta(days=30)))
         ).fetchall()
         for m in near_due:
-            days_left = (date.fromisoformat(m["due_date"]) - today).days
+            due = m["due_date"]
+            # due_date may be stored as a full ISO datetime or a plain date
+            try:
+                due_date_val = datetime.fromisoformat(due).date() if "T" in str(due) else date.fromisoformat(str(due))
+            except (ValueError, TypeError):
+                due_date_val = date.fromisoformat(str(due)[:10])
+            days_left = (due_date_val - today).days
             alerts.append({
                 "type": "near_delivery",
                 "severity": "warning",
@@ -205,7 +242,12 @@ def get_alerts():
         # Missed checkups (last visit > 30 days ago)
         all_mothers = conn.execute("SELECT * FROM mothers WHERE last_visit IS NOT NULL").fetchall()
         for m in all_mothers:
-            last = date.fromisoformat(m["last_visit"])
+            last_visit_raw = m["last_visit"]
+            # last_visit may be stored as a full ISO datetime or a plain date
+            try:
+                last = datetime.fromisoformat(str(last_visit_raw)).date() if "T" in str(last_visit_raw) else date.fromisoformat(str(last_visit_raw))
+            except (ValueError, TypeError):
+                last = date.fromisoformat(str(last_visit_raw)[:10])
             if (today - last).days > 30:
                 alerts.append({
                     "type": "missed_checkup",
@@ -234,30 +276,49 @@ def mothers_stats():
 
 def _assess_risk(mother: MotherCreate) -> str:
     """Assess pregnancy risk level based on available data."""
+    return _assess_risk_from_fields(
+        name=mother.name,
+        health_notes=mother.health_notes,
+        risk_level=mother.risk_level or "normal",
+        due_date=mother.due_date,
+        num_children=mother.num_children or 0,
+        age=mother.age,
+    )
+
+
+def _assess_risk_from_fields(
+    name: str = "",
+    health_notes: str | None = None,
+    risk_level: str = "normal",
+    due_date=None,
+    num_children: int = 0,
+    age: int | None = None,
+) -> str:
+    """Assess pregnancy risk level from individual fields (supports partial updates)."""
     risk_factors = 0
 
-    if mother.age and (mother.age <= 18 or mother.age >= 35):
+    if age and (age <= 18 or age >= 35):
         risk_factors += 1
 
-    if mother.health_notes:
+    if health_notes:
         high_risk_keywords = [
             "diabetes", "hypertension", "bp", "bleeding", "anemia",
             "hiv", "hepatitis", "preeclampsia", "eclampsia", "placenta",
             "twins", "multiple", "previous cesarean", "c-section"
         ]
-        notes_lower = mother.health_notes.lower()
+        notes_lower = health_notes.lower()
         for keyword in high_risk_keywords:
             if keyword in notes_lower:
                 risk_factors += 1
 
-    if mother.num_children and mother.num_children >= 4:
+    if num_children and num_children >= 4:
         risk_factors += 1
 
     if risk_factors >= 2:
         return "high"
     elif risk_factors == 1:
         return "moderate"
-    return "normal"
+    return risk_level if risk_level in ("high", "moderate", "critical") else "normal"
 
 
 @router.post("/{mother_id}/visual-screening")

@@ -20,6 +20,13 @@ def _get_credentials():
     return json.loads(row["value"])
 
 
+@router.get("/status")
+def email_status():
+    """Health-check: report whether email credentials are configured."""
+    creds = _get_credentials()
+    return {"configured": creds is not None, "email": creds.get("email") if creds else None}
+
+
 @router.get("/credentials")
 def check_credentials():
     creds = _get_credentials()

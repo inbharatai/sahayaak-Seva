@@ -1,7 +1,7 @@
 from datetime import datetime, timedelta, timezone
 from fastapi import APIRouter, HTTPException, UploadFile, File, Form
 from fastapi import Query
-from models import ChildCreate, ChildResponse, GrowthInput
+from models import ChildCreate, ChildUpdate, ChildResponse, GrowthInput
 from database import get_db
 from utils.growth import classify_growth
 from utils.audit import log_action
@@ -101,21 +101,46 @@ def get_child(child_id: int):
 
 
 @router.put("/{child_id}", response_model=ChildResponse)
-def update_child(child_id: int, child: ChildCreate):
-    growth = classify_growth(child.age_months, child.weight, child.height)
-
+def update_child(child_id: int, child: ChildUpdate):
+    """Partial update — only fields that are sent will be changed."""
     with get_db() as conn:
-        existing = conn.execute("SELECT id FROM children WHERE id = ?", (child_id,)).fetchone()
+        existing = conn.execute("SELECT * FROM children WHERE id = ?", (child_id,)).fetchone()
         if not existing:
             raise HTTPException(status_code=404, detail="Child not found")
 
-        conn.execute(
-            """UPDATE children SET name=?, age_months=?, weight=?, height=?, gender=?,
-            guardian_name=?, guardian_phone=?, classification=?, notes=?, updated_at=CURRENT_TIMESTAMP
-            WHERE id=?""",
-            (child.name, child.age_months, child.weight, child.height, child.gender,
-             child.guardian_name, child.guardian_phone, growth["classification"], child.notes, child_id)
-        )
+        # Merge: keep existing values for fields not provided
+        current = dict(existing)
+        updates = child.model_dump(exclude_none=True)
+        if not updates:
+            # Nothing to update — return current record
+            return current
+
+        # Build SET clause dynamically from provided fields
+        set_parts = []
+        values = []
+        field_map = {
+            "name": "name", "age_months": "age_months", "weight": "weight",
+            "height": "height", "gender": "gender", "guardian_name": "guardian_name",
+            "guardian_phone": "guardian_phone", "notes": "notes",
+        }
+        for py_field, db_col in field_map.items():
+            if py_field in updates:
+                set_parts.append(f"{db_col} = ?")
+                values.append(updates[py_field])
+
+        # Recompute classification if weight/height/age_months changed
+        age_m = updates.get("age_months", current["age_months"])
+        w = updates.get("weight", current["weight"])
+        h = updates.get("height", current["height"])
+        growth = classify_growth(age_m, w, h)
+        set_parts.append("classification = ?")
+        values.append(growth["classification"])
+
+        set_parts.append("updated_at = CURRENT_TIMESTAMP")
+        values.append(child_id)
+
+        sql = f"UPDATE children SET {', '.join(set_parts)} WHERE id = ?"
+        conn.execute(sql, values)
         row = conn.execute("SELECT * FROM children WHERE id = ?", (child_id,)).fetchone()
 
     log_action("update_child", "child", entity_id=child_id)

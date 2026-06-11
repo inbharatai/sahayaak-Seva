@@ -15,6 +15,18 @@ class ChildCreate(BaseModel):
     notes: Optional[str] = Field(None, max_length=2000)
 
 
+class ChildUpdate(BaseModel):
+    """Partial update — only sent fields will be changed."""
+    name: Optional[str] = Field(None, min_length=1, max_length=200)
+    age_months: Optional[int] = Field(None, ge=0, le=72)
+    weight: Optional[float] = Field(None, gt=0, le=50)
+    height: Optional[float] = Field(None, gt=0, le=200)
+    gender: Optional[str] = None
+    guardian_name: Optional[str] = Field(None, max_length=200)
+    guardian_phone: Optional[str] = Field(None, max_length=15)
+    notes: Optional[str] = Field(None, max_length=2000)
+
+
 class ChildResponse(BaseModel):
     id: int
     name: str
@@ -41,6 +53,19 @@ class MotherCreate(BaseModel):
     health_notes: Optional[str] = Field(None, max_length=2000)
     risk_level: Optional[str] = Field("normal", pattern="^(normal|moderate|high|critical)$")
     num_children: Optional[int] = Field(0, ge=0, le=20)
+
+
+class MotherUpdate(BaseModel):
+    """Partial update — only sent fields will be changed."""
+    name: Optional[str] = Field(None, min_length=1, max_length=200)
+    age: Optional[int] = Field(None, ge=14, le=60)
+    phone: Optional[str] = Field(None, max_length=15)
+    address: Optional[str] = Field(None, max_length=500)
+    due_date: Optional[date] = None
+    last_visit: Optional[date] = None
+    health_notes: Optional[str] = Field(None, max_length=2000)
+    risk_level: Optional[str] = Field(None, pattern="^(normal|moderate|high|critical)$")
+    num_children: Optional[int] = Field(None, ge=0, le=20)
 
 
 class MotherResponse(BaseModel):
