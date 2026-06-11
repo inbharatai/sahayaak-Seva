@@ -16,7 +16,6 @@ PAGED_ENDPOINTS = [
     "/api/patients/",
     "/api/children/",
     "/api/mothers/",
-    "/api/field-survey/",
     "/api/reports/",
     "/api/reports/visits",
     "/api/tasks/",

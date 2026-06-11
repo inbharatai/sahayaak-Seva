@@ -398,10 +398,10 @@ def daily_summary(
             (f"{day}%",),
         ).fetchall()
 
-        # Gather today's field survey responses
-        surveys = conn.execute(
-            "SELECT * FROM field_survey_responses WHERE date_time LIKE ? OR created_at LIKE ? ORDER BY created_at",
-            (f"{day}%", f"{day}%"),
+        # Gather today's patient encounters (field visits)
+        encounters = conn.execute(
+            "SELECT * FROM patient_encounters WHERE created_at LIKE ? ORDER BY created_at",
+            (f"{day}%",),
         ).fetchall()
 
         # Gather today's reports (feedback, survey, prescription)
@@ -416,7 +416,7 @@ def daily_summary(
         high_risk = conn.execute("SELECT COUNT(*) as cnt FROM patients WHERE type = 'mother' AND risk_level = 'high'").fetchone()["cnt"]
 
     visits_list = [dict(v) for v in visits]
-    surveys_list = [dict(s) for s in surveys]
+    encounters_list = [dict(e) for e in encounters]
     reports_list = [dict(r) for r in reports_today]
 
     # Build context for AI
@@ -427,10 +427,10 @@ def daily_summary(
         for v in visits_list[:20]:
             context_parts.append(f"  - {v.get('visit_type','?')} at {v.get('location','?')}: {(v.get('notes') or '')[:200]}")
 
-    if surveys_list:
-        context_parts.append(f"\n--- FIELD SURVEYS TODAY ({len(surveys_list)}) ---")
-        for s in surveys_list[:20]:
-            context_parts.append(f"  - Village: {s.get('village_name','?')}, Patient: {s.get('patient_name','?')}, Illness: {s.get('patient_illness','?')}, Treatment: {s.get('under_treatment','?')}")
+    if encounters_list:
+        context_parts.append(f"\n--- FIELD ENCOUNTERS TODAY ({len(encounters_list)}) ---")
+        for e in encounters_list[:20]:
+            context_parts.append(f"  - Village: {e.get('village_name','?')}, Worker: {e.get('worker_name','?')}, Illness: {e.get('patient_illness','?')}, Treatment: {e.get('under_treatment','?')}")
 
     if reports_list:
         context_parts.append(f"\n--- REPORTS SAVED TODAY ({len(reports_list)}) ---")
@@ -441,7 +441,7 @@ def daily_summary(
     context_text = _sanitize_external("\n".join(context_parts), max_chars=8000)
 
     # No data at all → return empty summary, don't waste an AI call
-    if not visits_list and not surveys_list and not reports_list:
+    if not visits_list and not encounters_list and not reports_list:
         result = {
             "date": day,
             "households_visited": 0,
@@ -486,7 +486,7 @@ def daily_summary(
 
     result = {
         "date": day,
-        "households_visited": parsed.get("households_visited", len(surveys_list)),
+        "households_visited": parsed.get("households_visited", len(encounters_list)),
         "villages_covered": parsed.get("villages_covered", []),
         "health_trends": parsed.get("health_trends", []),
         "sentiment_overview": parsed.get("sentiment_overview"),
@@ -496,7 +496,7 @@ def daily_summary(
         "narrative": parsed.get("narrative", "Summary generation completed."),
         "stats": {
             "visits": len(visits_list),
-            "surveys": len(surveys_list),
+            "encounters": len(encounters_list),
             "reports": len(reports_list),
             "children_total": children_total,
             "mothers_total": mothers_total,
